@@ -1,5 +1,7 @@
 # Skalix Tool
 
+Sitio web: **[skalix.com.ar](https://skalix.com.ar)**
+
 Transmitir en **Twitch y TikTok al mismo tiempo**, desde una sola ventana.
 
 Pide una clave nueva de TikTok y la carga sola en OBS, abre los programas que
