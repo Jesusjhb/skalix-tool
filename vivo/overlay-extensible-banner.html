@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Banner del Extensible</title>
+<!-- 25 nov 2026 · «Banner del Extensible». Chucho aprobó ola7-banner-extensible.png («Todos con sus 3 estilos») y pidió un formato más: la barra de borde a borde.
+     Muestra la regla del Extensible (subathon): «1 MONEDA = 10 SEGUNDOS» y la línea chica «Cada regalo alarga el directo». Es solo un cartel: el streamer lo pone a mano en su escena.
+     estiloBanner:   'pildora' (de fábrica: cápsula de cristal con la moneda) | 'cinta' (reloj y cinta violeta con la regla) | 'numero' (la cifra gigante en rosa).
+     formatoBanner:  'horizontal' (de fábrica) | 'vertical' (bloque apilado, como el de la derecha de la imagen) | 'barra' (banda de borde a borde para usar de DIVISOR, p. ej. en el directo vertical de TikTok:
+                     cámara arriba, barra en el medio, juego abajo; también en horizontal). El formato va en una clave aparte para no mezclarlo con el estilo (3 × 3 = 9 combinaciones).
+     piel: 'skalix' (de fábrica) | 'ciudad' | 'battle' | 'bloques' | 'shooter' (pieles.css: cambian los COLORES del cristal; la moneda, el reloj, el rosa de la cifra y el dorado de «SEGUNDOS» no cambian).
+     ?estilo=, ?formato= y ?piel= mandan sobre la config.
+     Tamaños recomendados (ancho × alto, con el brillo incluido; medidos el 25 nov; se escala a TODO EL ANCHO de la ventana y el alto lo pone el contenido, anclado arriba):
+       pildora horizontal 1068 × 284   cinta horizontal 1068 × 302   numero horizontal 1068 × 268
+       pildora vertical 348 × 362      cinta vertical 348 × 362      numero vertical 348 × 342   (más alto no corta nada: lo que sobra queda transparente)
+       barra: 1080 × 150 (directo vertical: ocupa los 1080 de ancho)   1920 × 180 (horizontal: ocupa los 1920 de ancho). Es el ÚNICO formato sin margen: llega a los bordes.
+     · De dónde sale la regla: el MISMO estado del Extensible, GET /api/subathon → { reglas:{ modoMonedas, segPorMoneda, monedas100 }, boost:{mult,hasta}|null, horaFeliz:{ahoraActiva,mult} }.
+         N = reglas.segPorMoneda si modoMonedas === 'moneda'; si es 'bloques', monedas100 / 100.   Con boost u hora feliz activos (si están los dos gana el MAYOR, como en el motor) N se multiplica y sale el chip «×2».
+         Formato de N: entero si es entero (con punto de miles); si no, hasta 2 decimales con coma (1,5).  N < 1 se muestra al revés para que sea legible: 0,6 s por moneda → «10 MONEDAS = 6 SEGUNDOS» (1 → 10 → 100 → 1.000 monedas, el primero que da 1 o más).
+         1 SEGUNDO / N SEGUNDOS.   Sin regla (0 s por moneda) o sin estado todavía = lienzo transparente.
+       Se consulta cada 3 s (un solo setTimeout por vez, como el Extensible) y, si hay un boost, una vez más justo cuando vence. El Extensible no tiene canal SSE: no se inventa uno.
+     · Online (o.html): postMessage { subathon: estado } y { config: { 'extensible-banner': {…} } }; con uno de ellos no se pide nada por red.
+     · ?vista = ejemplo QUIETO, CERO red (?n=<s por moneda, 10 de fábrica>, ?mult=2 para el chip, ?estilo= ?formato= ?piel=). ?vista&demo = bucle de ejemplo (cambia la regla y el boost). ?remoto = sin red ni ejemplo. ?fondo=verde para pruebas.
+     · Pro: igual que el Extensible (id 'extensible-banner' va en SOLO_PRO del servidor; el candado lo pone el servidor, esta página no mira el plan).
+     · Rendimiento: en reposo 0 rAF (uno solo al entrar), 0 animaciones infinitas, 0 filtros animados (los drop-shadow son estáticos). Solo transform y opacity. _comun.js (opcional) da SKX.liviano y SKX.oculto. -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Poppins", "Geist", "Segoe UI", system-ui, sans-serif; font-weight: 800; color: var(--p-texto); }
+  #lienzo { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; padding: 24px; pointer-events: none; }
+  #lienzo.sinmargen { padding: 0; }
+  #lienzo:empty { display: none; }
+  :root { --oro-g: linear-gradient(180deg, var(--p-oro-claro) 0%, var(--p-oro) 55%, rgba(var(--p-oro-rgb), .82) 100%);
+          --rosa-g: linear-gradient(180deg, #ff8fe6 0%, #ff3fc7 50%, #ff1fa8 100%); }   /* el rosa y el dorado de las cifras son del diseño: no cambian con la piel */
+
+  /* ── entra con opacidad + un poco de subida y queda quieto ── */
+  .cnt { position: relative; opacity: 0; transform: translateY(10px); transition: opacity .4s ease-out, transform .4s ease-out; }
+  .cnt.ok { opacity: 1; transform: none; }
+  body.liviano .cnt { transition: none; opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .cnt { transition: none; opacity: 1; transform: none; } }
+
+  /* ── piezas comunes ── */
+  .bn { box-sizing: border-box; white-space: nowrap; }
+  .bn .pn { position: absolute; inset: 0; box-sizing: border-box; border: 3px solid rgba(var(--p-acento-2-rgb), .9); overflow: hidden;
+    background: radial-gradient(70% 90% at 12% 0%, rgba(var(--p-acento-rgb), .5), transparent 70%), linear-gradient(180deg, rgba(var(--p-acento-rgb), .3) 0%, rgba(var(--p-panel-rgb), .93) 42%, rgba(var(--p-panel-rgb), .97) 100%), var(--p-panel-2);
+    box-shadow: 0 0 2px rgba(255, 255, 255, .8), 0 0 14px rgba(var(--p-borde-rgb), .85), 0 0 34px rgba(var(--p-borde-rgb), .45), inset 0 0 22px rgba(var(--p-acento-rgb), .45), inset 0 2px 0 rgba(255, 255, 255, .22); }
+  .bn .pn::after { content: ''; position: absolute; left: 4%; right: 4%; top: 0; height: 38%; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, 0)); }
+  .bn .chipx { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 5px 26px 6px; border-radius: 999px; font: 800 30px/1.1 "Poppins", sans-serif; letter-spacing: .02em; color: var(--b-tx, #fff);
+    background: linear-gradient(180deg, rgba(var(--p-acento-2-rgb), .75), rgba(var(--p-acento-osc, 90, 0, 160), .9)); background: linear-gradient(180deg, var(--p-acento-2), var(--p-acento-osc));
+    border: 2px solid rgba(var(--p-acento-2-rgb), .95); box-shadow: 0 0 12px rgba(var(--p-borde-rgb), .8), inset 0 1px 0 rgba(255, 255, 255, .35); }
+  .bn .mult { position: absolute; right: 26px; top: 14px; padding: 3px 16px 4px; border-radius: 999px; font: 800 28px/1.1 "Poppins", sans-serif; color: #241703;
+    background: var(--oro-g); box-shadow: 0 0 12px rgba(var(--p-oro-rgb), .65), inset 0 0 0 2px rgba(255, 244, 205, .55); }
+  .bn .mult:empty { display: none; }
+  .bn .iz { color: var(--b-tx, #fff); text-shadow: 0 3px 0 rgba(0, 0, 0, .3), 0 0 16px rgba(255, 255, 255, .18); display: inline-block; transform-origin: 50% 50%; }
+  .bn .va { display: inline-block; transform-origin: 50% 50%; background-image: var(--rosa-g); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; padding: 0 .04em;
+    filter: drop-shadow(0 3px 0 rgba(60, 0, 40, .45)) drop-shadow(0 0 14px rgba(255, 47, 185, .55)); }
+  .bn .un { display: inline-block; transform-origin: 50% 50%; background-image: var(--oro-g); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; padding: 0 .04em;
+    filter: drop-shadow(0 3px 0 rgba(60, 20, 0, .45)) drop-shadow(0 0 12px rgba(var(--p-oro-rgb), .4)); }
+  .bn .por { display: inline-block; color: var(--b-tx, #fff); text-shadow: 0 2px 0 rgba(0, 0, 0, .35); transform-origin: 50% 50%; }
+  .bn .sb { display: inline-block; font-family: "Geist", "Poppins", sans-serif; font-weight: 600; color: var(--b-tx, rgba(255, 255, 255, .92)); text-shadow: 0 2px 0 rgba(0, 0, 0, .35); transform-origin: 50% 50%; }
+  .bn .sb, .bn .g1, .bn .g2, .bn .cnw { position: relative; }   /* el panel es absoluto: sin esto taparía el texto que no es posicionado */
+  .bn .reg .va { font-size: 1.16em; line-height: .9; }   /* en las líneas corridas la cifra rosa va un poco más grande, como en la imagen */
+  .bn .ico { flex: none; position: relative; }
+  .bn .ico svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .5)) drop-shadow(0 0 10px rgba(var(--p-oro-rgb), .4)); }
+  .bn .reloj svg { filter: drop-shadow(0 0 10px rgba(var(--p-borde-rgb), .9)) drop-shadow(0 0 24px rgba(var(--p-borde-rgb), .5)); }
+  .bn .reg { position: relative; width: max-content; max-width: none; display: flex; align-items: center; justify-content: center; transform-origin: 50% 50%; }
+
+  /* ═════════ HORIZONTAL ═════════ (diseño 1020 u de ancho) */
+  .bn.horizontal { width: 1020px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .bn.horizontal .chipx { top: 14px; }
+  /* cápsula */
+  .bn.pildora.horizontal { height: 232px; padding-top: 52px; }
+  .bn.pildora.horizontal .pn { border-radius: 116px; }
+  .bn.pildora.horizontal .reg { gap: 14px; font-size: 66px; line-height: 1.05; }
+  .bn.pildora.horizontal .reg > span { margin-right: 4px; }
+  .bn.pildora.horizontal .ico { width: 124px; height: 124px; margin: -14px 0 -14px 0; }
+  .bn.pildora.horizontal .sb { font-size: 34px; margin-top: 2px; }
+  /* cinta */
+  .bn.cinta.horizontal { height: 250px; padding: 44px 40px 0 150px; border-radius: 40px; }
+  .bn.cinta.horizontal .pn { border-radius: 40px; }
+  .bn.cinta.horizontal .chipx { left: calc(50% + 60px); }
+  .bn.cinta.horizontal .ico.reloj { z-index: 2; position: absolute; left: 34px; top: 50%; width: 146px; height: 146px; margin-top: -70px; }
+  .bn.cinta.horizontal .cn { position: relative; padding: 8px 56px 8px 34px; margin-top: 8px; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 50%, 100% 100%, 0 100%, 20px 50%);
+    background: linear-gradient(180deg, rgba(var(--p-acento-2-rgb), .75), rgba(var(--p-acento-osc, 90, 0, 160), .95)); background: linear-gradient(180deg, var(--p-acento-2) -40%, var(--p-acento-osc) 120%); }
+  .bn.cinta.horizontal .cnw { filter: drop-shadow(0 0 10px rgba(var(--p-borde-rgb), .8)); }
+  .bn.cinta.horizontal .reg { gap: 14px; font-size: 54px; line-height: 1.05; }
+  .bn.cinta.horizontal .sb { font-size: 38px; margin-top: 12px; }
+  /* cifra grande */
+  .bn.numero.horizontal { height: 216px; flex-direction: row; justify-content: flex-start; padding: 40px 32px 0 40px; border-radius: 34px; }
+  .bn.numero.horizontal .pn { border-radius: 34px; }
+  .bn.numero.horizontal .chipx { left: 36px; top: 14px; transform: none; font-size: 26px; padding: 4px 22px 5px; }
+  .bn.numero.horizontal .reg { justify-content: flex-start; gap: 14px; transform-origin: 0 50%; }   /* 25 nov: va pegado a la izquierda; si se achica, se achica desde ahí (antes, desde el centro, «SEGUNDOS» se salía por la derecha) */
+  .bn.numero.horizontal .ico { width: 112px; height: 112px; margin: 4px -6px 0 -8px; }
+  .bn.numero.horizontal .g1 { display: flex; flex-direction: column; align-items: flex-start; margin-top: 16px; }
+  .bn.numero.horizontal .iz { font-size: 64px; line-height: 1.05; }
+  .bn.numero.horizontal .g1 .sb { font-size: 30px; margin-top: 4px; }
+  .bn.numero.horizontal .va { font-size: 184px; line-height: 1; margin: 0 6px 0 4px; }
+  .bn.numero.horizontal .g2 { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 22px; }   /* 25 nov: sin «POR MONEDA» (repetía la regla); «SEGUNDOS» queda en la línea de «1 MONEDA =» */
+  .bn.numero.horizontal .un { font-size: 40px; line-height: 1.1; }
+  .bn.numero.horizontal .por { font-size: 31px; line-height: 1.1; }
+  .bn.numero.horizontal .g1 .sb2 { display: none; }
+
+  /* ═════════ VERTICAL ═════════ (diseño 300 u de ancho: bloque apilado) */
+  .bn.vertical { width: 300px; display: flex; flex-direction: column; align-items: center; padding: 50px 18px 16px; border-radius: 38px; text-align: center; }
+  .bn.vertical .pn { border-radius: 38px; }
+  .bn.vertical .chipx { font-size: 24px; padding: 4px 22px 5px; top: 14px; }
+  .bn.vertical .mult { right: 14px; top: 56px; font-size: 24px; }
+  .bn.vertical .ico { width: 56px; height: 56px; margin: -4px 0 -2px; }
+  .bn.vertical .reg { flex-direction: column; gap: 0; width: 100%; }
+  .bn.vertical .g1, .bn.vertical .g2 { display: flex; flex-direction: column; align-items: center; }
+  .bn.vertical .iz { font-size: 33px; line-height: 1.1; }
+  .bn.vertical .va { font-size: 76px; line-height: 1; margin: 0 0 -2px; }
+  .bn.vertical .un { font-size: 29px; line-height: 1.1; }
+  .bn.vertical .por { font-size: 24px; line-height: 1.1; }
+  .bn.vertical .sb { font-size: 21px; line-height: 1.15; margin-top: 4px; white-space: normal; max-width: 196px; }
+  .bn.vertical.numero .va { font-size: 104px; line-height: .95; }
+  .bn.vertical .sb1 { display: none; }
+  .bn.vertical.numero .ico { display: none; }
+  .bn.vertical.numero { padding-top: 56px; }
+  .bn.vertical.numero .mult { top: 14px; }
+  .bn.vertical.numero.conmult .chipx { left: 18px; transform: none; }   /* 25 nov: con «×2» el chip EXTENSIBLE se corre a la izquierda para no taparse */
+  .bn.vertical.cinta .cn, .bn.vertical.cinta .cnw { display: contents; }
+
+  /* ═════════ BARRA ═════════ (de borde a borde; divisor del directo vertical: 1080 × 150, o 1920 × 180 en horizontal)
+     El contenido vive en .in, de (ancho / --u) × (alto / --u) u, y se escala por --u: así la barra del 1920 no se ve diminuta. */
+  .bn.barra { position: relative; width: calc(var(--W) * 1px); height: calc(var(--H) * 1px); }
+  .bn.barra .pn { border-left: 0; border-right: 0; border-radius: 0; }
+  .bn.barra .pn::after { left: 0; right: 0; border-radius: 0; }
+  .bn.barra .in { position: absolute; left: 50%; top: 50%; width: calc(var(--W) / var(--u) * 1px); height: 150px; margin-top: -75px; transform: translateX(-50%) scale(var(--u)); transform-origin: 50% 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .bn.barra .chipx { top: 8px; font-size: 22px; padding: 3px 20px 4px; }
+  .bn.barra .mult { top: 8px; right: 24px; font-size: 22px; }
+  .bn.barra .reg { gap: 14px; }
+  .bn.barra .ico { width: 80px; height: 80px; }
+  .bn.barra .sb { font-size: 27px; line-height: 1.1; margin-top: 2px; }
+  .bn.barra.pildora .in { padding-top: 32px; box-sizing: border-box; }
+  .bn.barra.pildora .reg { font-size: 56px; line-height: 1.05; }
+  .bn.barra.pildora .ico { width: 76px; height: 76px; margin-right: 2px; }
+  .bn.barra.cinta .in { padding-top: 34px; box-sizing: border-box; }
+  .bn.barra.cinta .reg { font-size: 52px; line-height: 1.05; }
+  .bn.barra.cinta .cnw { filter: drop-shadow(0 0 10px rgba(var(--p-borde-rgb), .8)); display: flex; align-items: center; }
+  .bn.barra.cinta .cn { padding: 4px 58px 4px 40px; clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 50%, 100% 100%, 0 100%, 20px 50%);
+    background: linear-gradient(180deg, var(--p-acento-2) -40%, var(--p-acento-osc) 120%); }
+  .bn.barra.cinta .ico.reloj { position: relative; width: 84px; height: 84px; margin-right: -22px; z-index: 2; }
+  .bn.barra.numero .in { flex-direction: row; justify-content: center; padding-top: 20px; box-sizing: border-box; }
+  .bn.barra.numero .chipx { left: 24px; transform: none; font-size: 20px; }
+  .bn.barra.numero .reg { gap: 14px; }
+  .bn.barra.numero .ico { width: 80px; height: 80px; }
+  .bn.barra.numero .g1 { display: flex; flex-direction: column; align-items: flex-start; }
+  .bn.barra.numero .iz { font-size: 50px; line-height: 1.05; }
+  .bn.barra.numero .g1 .sb { font-size: 25px; margin-top: 4px; }
+  .bn.barra.numero .va { font-size: 122px; line-height: 1; margin: 0 4px; }
+  .bn.barra.numero .g2 { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 34px; }
+  .bn.barra.numero .un { font-size: 40px; line-height: 1.1; }
+  .bn.barra.numero .por { font-size: 30px; line-height: 1.1; }
+  .bn.barra.numero .sb2 { display: none; }
+  /* ================= 10 dic 2026 · 297: personalización (color, color2, fondo, sinfondo, letra, txtChip, txtSub). Los colores se ponen como variables de la piel en <html> (así valen para las 3 formas y los 3 formatos);
+     las clases b-sin / b-f / b-car solo existen si la clave está: sin ellas el banner queda idéntico a hoy. El rosa de la cifra y el dorado de «SEGUNDOS» siguen siendo del diseño. ================= */
+  @font-face { font-family: "Unbounded"; src: url("fuentes/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url("fuentes/lilita-one-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  body.b-sin .bn .pn { background: none; border-color: transparent; box-shadow: none; }
+  body.b-sin .bn .pn::after { display: none; }
+  body.b-sin .bn .iz, body.b-sin .bn .por, body.b-sin .bn .sb { text-shadow: 0 2px 10px rgba(0, 0, 0, .75), 0 0 3px rgba(0, 0, 0, .6); }
+  body.b-f .bn .chipx, body.b-f .bn .mult, body.b-f .bn .iz, body.b-f .bn .va, body.b-f .bn .un, body.b-f .bn .por, body.b-f .bn .sb { font-family: var(--b-f); }
+  body.b-car .bn .chipx, body.b-car .bn .mult, body.b-car .bn .iz, body.b-car .bn .va, body.b-car .bn .un, body.b-car .bn .por, body.b-car .bn .sb { font-weight: 400; }
+  body.b-car .bn .chipx, body.b-car .bn .iz, body.b-car .bn .por, body.b-car .bn .sb { -webkit-text-stroke: .12em #14001f; paint-order: stroke fill; text-shadow: 0 .06em 0 #14001f; }
+  /* 16 dic 2026 · #651: más apartados (Fondo, Borde y brillo, Adorno, Texto). Cada clase solo existe si la persona eligió algo: sin ellas el banner queda idéntico a hoy. */
+  body.b-op1 .bn .pn { opacity: .7; }
+  body.b-op2 .bn .pn { opacity: .4; }
+  body.b-bf .bn .pn { border-width: 1px; }
+  body.b-cb .bn .pn { border-color: var(--b-cb); }
+  body.b-bs .bn .pn { border-color: transparent; box-shadow: none; }
+  body.b-er .bn .pn, body.b-er .bn .pn::after { border-radius: 0 !important; }
+  body.b-er .bn .pn::after { left: 0; right: 0; }
+  body.b-em .bn .pn { border-radius: 28px !important; }
+  body.b-sinad .bn .ico { display: none; }
+  body.b-sinad .bn.cinta.horizontal { padding-left: 40px; }
+  body.b-sinad .bn.cinta.horizontal .chipx { left: 50%; }
+  body.b-may .bn .sb, body.b-may .bn .chipx { text-transform: uppercase; }
+  .bn .sb, .bn .chipx { zoom: var(--b-tz, 1); }
+</style>
+<link rel="stylesheet" href="animaciones.css">   <!-- 16 dic 2026 · #651: animaciones por parte (después del CSS propio) -->
+</head>
+<body>
+<div id="lienzo"></div>
+<script src="animaciones-texto.js"></script>
+<script>
+(function () {
+  'use strict';
+  const ID = 'extensible-banner';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU, REMOTO = P.has('remoto');   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista (sin bucle)
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+
+  // _comun.js es opcional (SKX.liviano / SKX.oculto). Sin él se lee ?liviano=1.
+  const LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV) || sinMov.matches;
+  const oculto = () => !!(window.__skxOculto && window.__skxOculto());
+  const origenOk = (o) => { if (o === location.origin) return true; try { const u = new URL(o); return /(^|\.)skalix\.localhost$/.test(u.hostname) && u.port === location.port && u.protocol === location.protocol; } catch (e) { return false; } };
+
+  const ESTILOS = ['pildora', 'cinta', 'numero'], FORMATOS = ['horizontal', 'vertical', 'barra'];
+  const ANCHO = { horizontal: 1068, vertical: 348 };   // ancho de diseño (con 24 u de margen para el brillo); la barra usa el ancho de la ventana (ver ajustar)
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { estiloBanner: 'pildora', formatoBanner: 'horizontal', piel: 'skalix' };
+  const pielActual = () => { const q = P.get('piel'); return PIELES.indexOf(q) >= 0 ? q : (PIELES.indexOf(CFG.piel) >= 0 ? CFG.piel : 'skalix'); };
+  const aplicarPiel = () => document.documentElement.setAttribute('data-piel', pielActual());
+  aplicarPiel();
+  const estiloActual = () => { const q = P.get('estilo'); return ESTILOS.indexOf(q) >= 0 ? q : (ESTILOS.indexOf(CFG.estiloBanner) >= 0 ? CFG.estiloBanner : 'pildora'); };
+  const formatoActual = () => { const q = P.get('formato'); return FORMATOS.indexOf(q) >= 0 ? q : (FORMATOS.indexOf(CFG.formatoBanner) >= 0 ? CFG.formatoBanner : 'horizontal'); };
+
+  // 16 dic 2026 · #651: animaciones por parte (mismas que el Temporizador). Sin nada elegido no hace nada. Fondo = el panel · Adorno = moneda o reloj · Texto = pastilla y línea chica · Contenido = la regla
+  const ANIM_NADA = { config() { }, entra() { }, sale() { return Promise.resolve(true); }, limpiar() { }, texto() { }, rehecho() { } };
+  const anim = window.SkxAnim && SkxAnim.montar ? SkxAnim.montar({ partes: [['fondo', '.pn', 'caja'], ['imagen', '.ico', 'i'], ['titulo', '.chipx, .sb', 't'], ['numero', '.iz, .va, .un, .por', 't']], vista: VISTA || DEMO }) : ANIM_NADA;
+  const lienzo = document.getElementById('lienzo');
+  const miles = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  // entero si es entero; si no, hasta 2 decimales con coma (0,6)
+  const num = (v) => { const r = Math.round(v * 100) / 100; return Number.isInteger(r) ? miles(r) : String(r).replace('.', ','); };
+
+  let estado = null, nodo = null, tBoost = 0, tPoll = 0, enLinea = false, cfgTimer = 0, huella = '';
+  // ---- 10 dic 2026 · 297: personalización común. Vacío = de fábrica (EXTENSIBLE / «Cada regalo alarga el directo», piel tal cual) ----
+  const HEX = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const RGB = (hex) => [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(', ');
+  const MEZ = (hex, t, base) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(i, 2), 16) * (1 - t) + base * t).toString(16).padStart(2, '0')).join('');   // mezcla con blanco (255) o negro (0)
+  const TXT = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+  const LETRAS = { Gst: '"Geist", "Segoe UI", system-ui, sans-serif', Unb: '"Unbounded", "Geist", system-ui, sans-serif', Car: '"Lilita One", "Geist", "Segoe UI", sans-serif' };
+  const PERS = { color: '', color2: '', fondo: '', sin: false, letra: 'Pop', chip: '', sub: '', bd: 'normal', es: 'normal', op: 'normal', cb: '', ad: 'si', ca: '', ct: '', tz: 'normal', may: false };   // 16 dic 2026 · #651: borde, esquinas, transparencia, adorno y texto
+  const txtChip = () => PERS.chip || 'EXTENSIBLE', txtSub = () => PERS.sub || 'Cada regalo alarga el directo';
+  function aplicarPers(m) {
+    const n = { color: HEX(m.color), color2: HEX(m.color2), fondo: HEX(m.fondo), sin: m.sinfondo === true || m.sinfondo === 'true' || m.sinfondo === 1 || m.sinfondo === '1',
+      letra: m.letra === 'Gst' || m.letra === 'Unb' || m.letra === 'Car' ? m.letra : 'Pop', chip: TXT(m.txtChip, 14), sub: TXT(m.txtSub, 40),
+      bd: m.bordeBanner === 'fino' || m.bordeBanner === 'sin' ? m.bordeBanner : 'normal', es: m.esquinasBanner === 'rectas' || m.esquinasBanner === 'medias' ? m.esquinasBanner : 'normal', op: m.opacidadBanner === 'media' || m.opacidadBanner === 'mucha' ? m.opacidadBanner : 'normal',
+      cb: HEX(m.colorBordeBanner), ad: m.adornoBanner === 'no' ? 'no' : 'si', ca: HEX(m.colorAdorno), ct: HEX(m.colorTextoBanner), tz: m.tamTextoBanner === 'chico' || m.tamTextoBanner === 'grande' ? m.tamTextoBanner : 'normal', may: m.mayusBanner === true || m.mayusBanner === 'true' };
+    if (['color', 'color2', 'fondo', 'sin', 'letra', 'chip', 'sub', 'bd', 'es', 'op', 'cb', 'ad', 'ca', 'ct', 'tz', 'may'].every((k) => n[k] === PERS[k])) return false;
+    const letraCambia = n.letra !== PERS.letra; Object.assign(PERS, n);
+    const r = document.documentElement.style, b = document.body, v = (k, x) => { if (x) r.setProperty(k, x); else r.removeProperty(k); };
+    const c = n.color, c2 = n.color2, fo = n.fondo;
+    // color → acento, borde y brillo (y, si no hay color2, también el 2.º tono del borde y del chip); color2 → 2.º tono del borde y del chip
+    v('--p-acento', c); v('--p-acento-rgb', c && RGB(c)); v('--p-acento-claro', c && MEZ(c, .4, 255)); v('--p-borde', c); v('--p-borde-rgb', c && RGB(c));
+    const d = c2 || c; v('--p-acento-2', d); v('--p-acento-2-rgb', d && RGB(d)); v('--p-acento-osc', d && MEZ(d, .45, 0));
+    v('--p-panel-rgb', fo && RGB(fo)); v('--p-panel-1', fo && MEZ(fo, .12, 255)); v('--p-panel-2', fo && MEZ(fo, .4, 0));
+    b.style.setProperty('--b-f', LETRAS[n.letra] || ''); if (!LETRAS[n.letra]) b.style.removeProperty('--b-f');
+    const ca = n.ca; v('--ad-l', ca && MEZ(ca, .6, 255)); v('--ad-m', ca); v('--ad-d', ca && MEZ(ca, .35, 0)); v('--ad-m2', ca && MEZ(ca, .12, 0)); v('--ad-d2', ca && MEZ(ca, .55, 0));   // 16 dic 2026 · #651: color del adorno (moneda y reloj)
+    v('--b-cb', n.cb); v('--b-tx', n.ct); v('--b-tz', n.tz === 'chico' ? '.85' : n.tz === 'grande' ? '1.2' : '');
+    b.classList.toggle('b-op1', n.op === 'media'); b.classList.toggle('b-op2', n.op === 'mucha'); b.classList.toggle('b-bf', n.bd === 'fino'); b.classList.toggle('b-bs', n.bd === 'sin'); b.classList.toggle('b-cb', !!n.cb);
+    b.classList.toggle('b-er', n.es === 'rectas'); b.classList.toggle('b-em', n.es === 'medias'); b.classList.toggle('b-sinad', n.ad === 'no'); b.classList.toggle('b-may', n.may);
+    b.classList.toggle('b-sin', n.sin); b.classList.toggle('b-f', n.letra !== 'Pop'); b.classList.toggle('b-car', n.letra === 'Car');
+    if (nodo) {   // en vivo: los rótulos y la medida de los textos se rehacen sobre lo que ya está dibujado
+      nodo.querySelectorAll('.chipx').forEach((e) => { e.textContent = txtChip(); });
+      nodo.querySelectorAll('.sb').forEach((e) => { e.textContent = txtSub(); });
+      ajustarTextos(formatoActual());
+      if (letraCambia && document.fonts && document.fonts.load) document.fonts.load('800 40px ' + (n.letra === 'Unb' ? '"Unbounded"' : n.letra === 'Car' ? '"Lilita One"' : '"Geist"')).then(() => { if (nodo) ajustarTextos(formatoActual()); }, () => { });
+    }
+    return true;
+  }
+
+  // ---- la regla: N segundos por moneda (con boost u hora feliz) → lo que se escribe ----
+  function regla(e) {
+    const r = e && e.reglas; if (!r) return null;
+    let N = r.modoMonedas === 'bloques' ? (Number(r.monedas100) || 0) / 100 : (r.segPorMoneda != null ? Number(r.segPorMoneda) : (Number(r.monedas100) || 0) / 100);
+    if (!isFinite(N) || N <= 0) return null;
+    const mb = e.boost && Date.now() < Number(e.boost.hasta) ? (Number(e.boost.mult) || 1) : 1;
+    const mh = e.horaFeliz && e.horaFeliz.ahoraActiva ? (Number(e.horaFeliz.mult) || 1) : 1;
+    const m = Math.max(1, mb, mh);                                   // si están los dos gana el MAYOR (no se multiplican entre sí), igual que el motor
+    N *= m;
+    let k = 1;
+    if (N < 1) { k = 1000; for (const c of [10, 100, 1000]) { if (Math.round(N * c * 100) / 100 >= 1) { k = c; break; } } }
+    const v = Math.round(N * k * 100) / 100;
+    return { iz: (k === 1 ? '1 MONEDA' : miles(k) + ' MONEDAS') + ' =', va: num(v), un: v === 1 ? 'SEGUNDO' : 'SEGUNDOS',
+      por: k === 1 ? 'POR MONEDA' : 'POR ' + miles(k) + ' MONEDAS', mult: m > 1 ? '×' + num(m) : '' };
+  }
+
+  // ---- arte propio (SVG): moneda dorada y reloj ----
+  const GR = 'g' + Math.floor(Math.random() * 1e6);
+  function moneda() {
+    return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs>' +
+      '<linearGradient id="' + GR + 'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--ad-l,#fff3b0)"/><stop offset=".42" style="stop-color:var(--ad-m,#ffc53d)"/><stop offset="1" style="stop-color:var(--ad-d,#b8780f)"/></linearGradient>' +
+      '<linearGradient id="' + GR + 'b" x1="1" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--ad-l,#fff3b0)"/><stop offset=".5" style="stop-color:var(--ad-m2,#e29a14)"/><stop offset="1" style="stop-color:var(--ad-d2,#8a5300)"/></linearGradient></defs>' +
+      '<g transform="rotate(-18 50 50)">' +
+      '<ellipse cx="57" cy="52" rx="35" ry="43" style="fill:var(--ad-d2,#8a5300)"/>' +
+      '<ellipse cx="53" cy="50" rx="35" ry="43" fill="url(#' + GR + 'b)"/>' +
+      '<ellipse cx="46" cy="48" rx="35" ry="43" fill="url(#' + GR + 'a)" style="stroke:var(--ad-d2,#7a4a00)" stroke-width="1.6" stroke-opacity=".55"/>' +
+      '<ellipse cx="46" cy="48" rx="26" ry="34" fill="none" style="stroke:var(--ad-l,#fff1a8)" stroke-width="3.4" stroke-opacity=".85"/>' +
+      '<ellipse cx="46" cy="48" rx="22" ry="29" fill="none" style="stroke:var(--ad-d,#a86a00)" stroke-width="1.2" stroke-opacity=".5"/>' +
+      '<path d="M26 30Q34 14 52 12" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-opacity=".75"/></g></svg>';
+  }
+  function reloj() {
+    return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="' + GR + 'r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" style="stop-color:var(--ad-l,#e3cbff)"/><stop offset="1" style="stop-color:var(--ad-m,var(--p-acento-claro))"/></linearGradient></defs>' +
+      '<circle cx="50" cy="50" r="46" fill="rgba(70,20,130,.38)"/>' +
+      '<circle cx="50" cy="50" r="44" fill="none" stroke="url(#' + GR + 'r)" stroke-width="5.5"/>' +
+      '<circle cx="50" cy="50" r="36" fill="none" style="stroke:var(--ad-m,var(--p-acento-2))" stroke-width="1.5" stroke-opacity=".5"/>' +
+      '<path d="M50 50V24M50 50L68 63" fill="none" stroke="url(#' + GR + 'r)" stroke-width="6.5" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#fff"/></svg>';
+  }
+
+  // ---- los tres materiales × tres formatos ----
+  const T = {   // piezas de texto (se llenan en pintar)
+    iz: '<span class="iz"></span>', va: '<span class="va"></span>', un: '<span class="un"></span>', por: '<span class="por"></span>',
+    sb: (c) => '<span class="sb ' + c + '"></span>',
+  };
+  const BASE = '<div class="pn"></div><div class="chipx">EXTENSIBLE</div><div class="mult"></div>';
+  function html(est, fmt) {
+    const coin = '<div class="ico">' + moneda() + '</div>', clock = '<div class="ico reloj">' + reloj() + '</div>';
+    let cuerpo;
+    if (est === 'pildora') {
+      cuerpo = fmt === 'vertical'
+        ? coin + '<div class="reg"><div class="g1">' + T.iz + '</div>' + T.va + '<div class="g2">' + T.un + '</div></div>' + T.sb('sb2')
+        : '<div class="reg">' + coin + T.iz + T.va + T.un + '</div>' + T.sb('sb2');
+    } else if (est === 'cinta') {
+      cuerpo = fmt === 'vertical'
+        ? clock + '<div class="reg"><div class="g1">' + T.iz + '</div>' + T.va + '<div class="g2">' + T.un + '</div></div>' + T.sb('sb2')
+        : clock + '<div class="cnw"><div class="cn"><div class="reg">' + T.iz + T.va + T.un + '</div></div></div>' + T.sb('sb2');
+      if (fmt === 'barra') cuerpo = '<div class="cnw">' + clock + '<div class="cn"><div class="reg">' + T.iz + T.va + T.un + '</div></div></div>' + T.sb('sb2');
+    } else {   // numero
+      cuerpo = fmt === 'vertical'
+        ? '<div class="reg"><div class="g1">' + T.iz + '</div>' + T.va + '<div class="g2">' + T.un + '</div></div>' + T.sb('sb2')
+        : '<div class="reg">' + coin + '<div class="g1">' + T.iz + T.sb('sb1') + '</div>' + T.va + '<div class="g2">' + T.un + '</div></div>';
+      if (fmt === 'vertical') cuerpo = cuerpo.replace('<div class="reg">', '<div class="reg">');
+    }
+    if (fmt === 'barra') cuerpo = '<div class="in">' + '<div class="chipx">EXTENSIBLE</div>' + '<div class="mult"></div>' + cuerpo + '</div>';
+    return fmt === 'barra' ? '<div class="pn"></div>' + cuerpo : BASE + cuerpo;
+  }
+  function textos(r) {
+    const q = (c) => nodo.querySelectorAll(c);
+    q('.iz').forEach((e) => { e.textContent = r.iz; });
+    q('.va').forEach((e) => { e.textContent = r.va; });
+    q('.un').forEach((e) => { e.textContent = r.un; });
+    q('.por').forEach((e) => { e.textContent = r.por; });
+    q('.sb').forEach((e) => { e.textContent = txtSub(); });
+    q('.chipx').forEach((e) => { e.textContent = txtChip(); });   // 10 dic 2026 · 297: txtChip / txtSub
+    q('.mult').forEach((e) => { e.textContent = r.mult; });
+    nodo.classList.toggle('conmult', !!r.mult);
+    anim.rehecho('titulo'); anim.rehecho('numero');   // 16 dic 2026 · #651: si el texto se cambió, la animación por letra se prepara de nuevo
+  }
+  // lo que no entra en su caja se achica (nunca se parte una palabra); se mide con el texto FINAL
+  function ajustarTextos(fmt) {
+    const fit = (e, max) => { e.style.transform = 'none'; const w = e.offsetWidth; e.style.transform = w > max ? 'scale(' + (max / w) + ')' : 'none'; };
+    const ancho = (c) => (c ? c.clientWidth : 0);
+    if (fmt === 'vertical') {
+      nodo.querySelectorAll('.iz, .va, .un, .por').forEach((e) => fit(e, 252));
+    } else if (fmt === 'horizontal') {
+      const reg = nodo.querySelector('.reg'), pad = nodo.classList.contains('cinta') ? 190 + 84 : nodo.classList.contains('numero') ? 100 : 80;
+      const cn = nodo.querySelector('.cn');
+      if (cn) { cn.style.transform = 'none'; }
+      fit(reg, ancho(nodo) - pad - (cn ? 0 : 0));
+      if (PERS.sub) nodo.querySelectorAll('.sb').forEach((e) => fit(e, ancho(nodo) - 80));   // 10 dic 2026 · 297: la línea chica propia no se desborda
+    } else {   // barra: el ancho útil es el de .in
+      const reg = nodo.querySelector('.reg'), inn = nodo.querySelector('.in');
+      const extra = nodo.classList.contains('numero') ? 150 : nodo.classList.contains('cinta') ? 240 : 80;
+      fit(nodo.classList.contains('cinta') ? nodo.querySelector('.cnw') : reg, inn.clientWidth - extra);
+      if (PERS.sub) nodo.querySelectorAll('.sb').forEach((e) => fit(e, inn.clientWidth - 80));   // 10 dic 2026 · 297
+    }
+  }
+  // 16 dic 2026 · #48 (medidas fijas): la caja de OBS es UNA por familia y cada estilo va centrado adentro, sin agrandarse para llenarla.
+  // Fuentes que ya existían: con la ventana de la forma del estilo (su medida vieja) se ve igual que antes (llena el ancho). Ventana con la forma de la caja nueva: escala la caja entera (centrado, sin pasar de su tamaño). Cualquier otra forma: entra entera y centrada.
+  function encajar(d, c) {
+    const W = innerWidth, H = innerHeight > 10 ? innerHeight : W * d[1] / d[0], a = Math.min(W / d[0], H / d[1]), kc = Math.min(W / c[0], H / c[1]);
+    const s = Math.abs((W / H) / (d[0] / d[1]) - 1) < .002 ? a : Math.abs((W / H) / (c[0] / c[1]) - 1) < .01 ? Math.min(a, kc) : Math.min(a, Math.max(1, kc));
+    return 'translate(' + ((W - d[0] * s) / 2) + 'px, ' + ((H - d[1] * s) / 2) + 'px) scale(' + s + ')';
+  }
+  const CAJA_B = { horizontal: [1068, 302], vertical: [348, 362] }, ALTO_B = { 'horizontal|pildora': 284, 'horizontal|cinta': 302, 'horizontal|numero': 268, 'vertical|pildora': 362, 'vertical|cinta': 362, 'vertical|numero': 342 };   // = overlays.js (TAM_ESTILO['extensible-banner']); ALTO_B = lo que mide cada estilo (medido el 25 nov)
+  function ajustar() {
+    const fmt = formatoActual();
+    if (fmt === 'barra') {
+      const W = innerWidth >= 1500 ? 1920 : 1080, u = W === 1920 ? 1.2 : 1, H = W === 1920 ? 180 : 150;
+      lienzo.classList.add('sinmargen'); lienzo.style.width = W + 'px'; lienzo.style.transform = 'scale(' + (innerWidth / W) + ')';
+      lienzo.style.setProperty('--W', W); lienzo.style.setProperty('--u', u); lienzo.style.setProperty('--H', H);
+    } else {
+      const d = [ANCHO[fmt], ALTO_B[fmt + '|' + estiloActual()] || CAJA_B[fmt][1]];   // 16 dic 2026 · #48: la caja es fija por formato (Horizontal 1068 × 302 · Vertical 348 × 362); el estilo va centrado adentro, sin agrandarse
+      lienzo.classList.remove('sinmargen'); lienzo.style.width = d[0] + 'px'; lienzo.style.transform = encajar(d, CAJA_B[fmt]);
+    }
+  }
+
+  function dibujar() {
+    clearTimeout(tBoost);
+    anim.limpiar();
+    lienzo.textContent = ''; nodo = null;
+    const r = estado ? regla(estado) : null;
+    if (!r) return;
+    const est = estiloActual(), fmt = formatoActual();
+    ajustar();
+    nodo = el('div', 'cnt bn ' + est + ' ' + fmt);
+    nodo.innerHTML = html(est, fmt);
+    lienzo.appendChild(nodo);
+    textos(r);
+    ajustarTextos(fmt);
+    document.body.classList.toggle('liviano', liviano());
+    anim.entra();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (nodo) nodo.classList.add('ok'); }));   // un solo cuadro de entrada, no es un bucle
+    // si hay boost, se vuelve a dibujar justo cuando vence (la hora feliz se entera en la próxima consulta)
+    if (estado.boost && Number(estado.boost.hasta) > Date.now()) tBoost = setTimeout(refrescar, Math.min(2147e6, Number(estado.boost.hasta) - Date.now() + 300));
+  }
+  function refrescar() {   // cambia solo el texto si el diseño es el mismo; si no, se rearma
+    const r = estado ? regla(estado) : null;
+    const h = (r ? JSON.stringify(r) : '') + '|' + estiloActual() + '|' + formatoActual();
+    if (nodo && r && nodo.className.indexOf(estiloActual() + ' ' + formatoActual()) >= 0 && h.split('|')[1] === huella.split('|')[1] && h.split('|')[2] === huella.split('|')[2]) {
+      if (h !== huella) { textos(r); ajustarTextos(formatoActual()); }
+      clearTimeout(tBoost);
+      if (estado.boost && Number(estado.boost.hasta) > Date.now()) tBoost = setTimeout(refrescar, Math.min(2147e6, Number(estado.boost.hasta) - Date.now() + 300));
+    } else dibujar();
+    huella = h;
+  }
+  function poner(e) { if (!e || typeof e !== 'object') return; estado = e; refrescar(); }
+
+  // ---- red ----
+  function leer() {
+    if (enLinea || VISTA || DEMO || REMOTO) return;
+    if (oculto()) { tPoll = setTimeout(leer, 3000); return; }   // OBS no muestra la fuente: no se consulta
+    fetch('/api/subathon', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && !enLinea) poner(j); }).catch(() => { })
+      .then(() => { if (!enLinea) tPoll = setTimeout(leer, 3000); });
+  }
+  function cerrarRed() { clearTimeout(tPoll); clearInterval(cfgTimer); }
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : c;
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    const antes = estiloActual() + '|' + formatoActual();
+    aplicarPers(m);   // 10 dic 2026 · 297
+    anim.config(m);   // 16 dic 2026 · #651: las animaciones elegidas (claves «parte.animEntrada»…)
+    if (ESTILOS.indexOf(m.estiloBanner) >= 0) CFG.estiloBanner = m.estiloBanner;
+    if (FORMATOS.indexOf(m.formatoBanner) >= 0) CFG.formatoBanner = m.formatoBanner;
+    if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0) { CFG.piel = m.piel; aplicarPiel(); }
+    if (estado && (estiloActual() + '|' + formatoActual()) !== antes) dibujar();
+  }
+
+  // ---- ejemplo ----
+  function ejemplo() {
+    const s = P.has('n') ? Number(String(P.get('n')).replace(',', '.')) : 10, m = P.has('mult') ? Number(P.get('mult')) : 1;
+    return { reglas: { modoMonedas: 'moneda', segPorMoneda: isFinite(s) ? s : 10, monedas100: 60 }, boost: m > 1 ? { mult: m, hasta: Date.now() + 36e5 } : null, horaFeliz: { ahoraActiva: false, mult: 1 } };
+  }
+  function bucle() {
+    const pasos = [[10, 1], [0.6, 1], [1, 1], [2.5, 1], [10, 2], [60, 1]]; let i = 0;
+    const paso = () => { const [s, m] = pasos[i++ % pasos.length]; poner({ reglas: { modoMonedas: 'moneda', segPorMoneda: s, monedas100: 60 }, boost: m > 1 ? { mult: m, hasta: Date.now() + 3000 } : null, horaFeliz: { ahoraActiva: false, mult: 1 } }); setTimeout(paso, 3200); };
+    paso();
+  }
+
+  addEventListener('message', (ev) => {
+    if (!origenOk(ev.origin)) return;
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.config) tomarConfig(d.config);
+    if (d.subathon && typeof d.subathon === 'object') { enLinea = true; cerrarRed(); poner(d.subathon); }
+  });
+  addEventListener('resize', () => { if (estado) dibujar(); });
+  addEventListener('skx-liviano', () => { if (estado) dibujar(); });
+  addEventListener('skx-oculto', (e) => { if (!e.detail && estado) refrescar(); });
+
+  const arrancar = () => {
+    if (DEMO) { bucle(); return; }
+    if (VISTA && !REMOTO) {
+      poner(ejemplo());
+      let kEj = 0;   // 9 dic 2026 · tarjeta 402: el evento de ejemplo prende y apaga el multiplicador x2
+      skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { const e = ejemplo(); if (++kEj % 2) e.boost = { mult: 2, hasta: Date.now() + 36e5 }; poner(e); }, ms: 900 });
+      return;
+    }
+    if (VISTA || REMOTO) return;                       // miniatura / online: sin red (el estado llega por postMessage)
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    cfg().then(leer); cfgTimer = setInterval(cfg, 5000);
+  };
+  const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Poppins"'), document.fonts.load('600 25px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin;
+  document.head.appendChild(s);
+})();
+</script>
+<script>
+// 16 dic 2026 · #651: las PARTES de este overlay para el editor de la app (igual que overlay-temporizador.html). Solo en ?vista / ?demo / ?muestra (en OBS no hace nada).
+// El editor manda postMessage({skx:'partes'}) y aquí se contesta con las cajas de cada parte: { skx:'partes', partes:[{ id, n, x, y, w, h }] }. Lo que no se ve en el estilo elegido se omite solo.
+// ids: fondo (el panel) · imagen = «Adorno» (moneda o reloj) · titulo = «Texto» (pastilla y línea chica) · numero = «Contenido» (la regla)
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (!(Q.has('vista') || Q.has('demo') || Q.get('muestra'))) return;
+  const PARTES_ED = [["fondo","Fondo",".pn"],["imagen","Adorno",".ico"],["titulo","Texto",".chipx, .sb"],["numero","Contenido",".reg"]];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.skx !== 'partes') return;
+    const out = [];
+    for (const [id, n, sel] of PARTES_ED) {
+      let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      document.querySelectorAll(sel).forEach((el) => {
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+        if (r.width < 2 || r.height < 2 || c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) === 0) return;
+        x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom);
+      });
+      if (x2 > x1 && y2 > y1) out.push({ id, n, x: Math.round(x1), y: Math.round(y1), w: Math.round(x2 - x1), h: Math.round(y2 - y1) });
+    }
+    try { e.source.postMessage({ skx: 'partes', partes: out }, location.origin); } catch (er) { }
+  });
+})();
+</script>
+</body>
+</html>

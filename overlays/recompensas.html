@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Follow = Premio · Skalix</title>
+<style>
+  /* Fuente de navegador de 600 x 600 (19 nov · lienzo compacto; antes 760 x 520), SIN fondo: le cuenta al publico que
+     pasa con cada cosa que hace. "Follow = Tu espiritu", "Rosa = Un espiritu"...
+     Las lineas se escriben en la app (Overlays → Recompensas → Ajustes rapidos)
+     y llegan sin cambiar el link. Dos modos:
+       lista  todas a la vista; un brillo las recorre de a una
+       rota   una por vez, con un fundido
+     ?fondo=verde para usarla sin OBS, ?demo para acomodarla. */
+  :root { --oro: #ffc93c; --tinta: #fff8e6; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--tinta); }
+  body.verde { background: #00ff00; }
+  /* 19 nov · lienzo compacto: el escenario es de 600x600 (ver ajustarLienzo) y la caja va SIEMPRE al centro (la posición arriba/centro/abajo ya no se elige).
+     El centrado lo hace el flex del escenario (no un translate: con `scale` el translate en % se descuadra); la caja mide lo que miden sus líneas. */
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 600px; height: 600px; margin: -300px 0 0 -300px; transform-origin: 50% 50%;
+    display: flex; align-items: center; justify-content: center; }
+  .caja { flex: none; width: max-content; display: flex; flex-direction: column; gap: 12px; transform-origin: 50% 50%; }
+  .linea { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+  .linea[hidden] { display: none; }   /* 1.9.23: el display:flex le ganaba al hidden y el modo rota mostraba todas */
+  /* El espiritu esta VIVO todo el tiempo: flota, se estira y se inclina.
+     Solo transform, que lo resuelve la placa de video sin gastar en OBS. */
+  /* Dos capas: .flota flota SIEMPRE (su animacion no se toca nunca) y la imagen
+     de adentro hace los saltos y los cambios de espiritu. Antes era una sola
+     capa y cada salto le pisaba el flotado: se quedaba quieto un rato. */
+  .flota { width: 64px; height: 64px; flex: none; display: grid; transform-origin: 50% 90%; animation: vivo 3.2s ease-in-out infinite; }
+  .icono { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0,0,0,.55)); transform-origin: 50% 90%; }
+  .linea:nth-child(2) .flota { animation-delay: -.6s; }
+  .linea:nth-child(3) .flota { animation-delay: -1.2s; }
+  .linea:nth-child(4) .flota { animation-delay: -1.8s; }
+  /* Flota: sube y baja despacio, meciendose como el sombrero del contador.
+     En % del alto, asi flota igual en tamaño normal y en grande. */
+  @keyframes vivo {
+    0%, 100% { transform: translateY(0) rotate(-4deg); }
+    25% { transform: translateY(-14%) rotate(-1deg); }
+    50% { transform: translateY(-20%) rotate(4deg); }
+    75% { transform: translateY(-8%) rotate(1deg); }
+  }
+  /* Cada tanto: salto con vuelta y destellos */
+  .icono.salta { animation: saltoVuelta .9s cubic-bezier(.3,1.2,.4,1); }
+  @keyframes saltoVuelta {
+    0% { transform: translateY(0) scale(1); }
+    30% { transform: translateY(-34px) scale(1.15, .9) rotate(-200deg); }
+    60% { transform: translateY(-14px) scale(1.05) rotate(-360deg); }
+    80% { transform: translateY(2px) scale(1.12, .88) rotate(-360deg); }
+    100% { transform: translateY(0) scale(1) rotate(-360deg); }
+  }
+  .destello { position: absolute; width: 10px; height: 10px; pointer-events: none;
+    background: radial-gradient(circle, #fff 0 20%, #ffd36b 40%, transparent 70%); border-radius: 50%; }
+  /* Una sola linea elegida: todo en grande */
+  .caja.sola .flota { width: 120px; height: 120px; }
+  .caja.sola .que { font-size: 60px; }
+  .caja.sola .igual, .caja.sola .da { font-size: 50px; }
+  .que { font-weight: 900; font-size: 38px; line-height: 1.05;
+    background: linear-gradient(180deg, #fffbe8 0%, var(--oro) 55%, #d4870f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-stroke: 1.2px rgba(59,35,4,.9); filter: drop-shadow(0 3px 0 #2a1803) drop-shadow(0 0 3px #000) drop-shadow(0 0 12px rgba(0,0,0,.7)); }
+  .igual { font-weight: 900; font-size: 32px; color: #fff; text-shadow: 0 2px 0 #000, 0 0 6px #000; }
+  .da { font-weight: 800; font-size: 32px; line-height: 1.05; color: var(--tinta); text-shadow: 0 2px 0 #000, 0 0 6px #000, 0 0 14px rgba(0,0,0,.9); }
+  /* Modo lista: un brillo que va recorriendo las lineas */
+  .linea.brilla .que { filter: drop-shadow(0 3px 0 #2a1803) drop-shadow(0 0 3px #000) drop-shadow(0 0 16px rgba(255,201,60,.95)); }
+  .linea.brilla .icono { animation: salto .7s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes salto { 40% { transform: translateY(-10px) scale(1.12) rotate(-6deg); } }
+  @media (prefers-reduced-motion: reduce) { .linea.brilla .icono, .flota { animation: none; } }
+  /* 16 dic 2026 · 270/550: título «¡SÍGUEME!» arriba de las líneas (mismo dorado que la palabra de la izquierda, más chico) */
+  .tit { align-self: center; font-weight: 900; font-size: 26px; letter-spacing: .14em; line-height: 1.05; white-space: nowrap; margin-bottom: 4px;
+    background: linear-gradient(180deg, #fffbe8 0%, var(--oro) 55%, #d4870f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-stroke: 1px rgba(59,35,4,.9); filter: drop-shadow(0 2px 0 #2a1803) drop-shadow(0 0 3px #000) drop-shadow(0 0 10px rgba(0,0,0,.7)); }
+  .caja.sola .tit { font-size: 30px; }
+  /* 16 dic 2026 · 550: foto de la persona (la que sube en «Tus imágenes») en lugar del espíritu */
+  .icono.foto { border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.85); box-sizing: border-box; }
+  /* 16 dic 2026 · 550: con animación por letra el degradé (recortado al texto) pasa a cada letra: una letra con transform dentro de un padre con background-clip:text queda invisible */
+  :is(.que, .tit):is(.anim-letra-por-letra, .anim-maquina, .anim-palabra-por-palabra, .anim-onda, .anim-foco, .anim-onda-color) { background: none; }
+  .que .skx-l, .que .skx-p, .tit .skx-l, .tit .skx-p { background: linear-gradient(180deg, #fffbe8 0%, var(--oro) 55%, #d4870f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+</style>
+<link rel="stylesheet" href="/animaciones.css">   <!-- 16 dic 2026 · 550: catálogo de animaciones de texto (593), después del CSS propio. Si no carga (web), el cartel sigue como siempre -->
+<script src="/animaciones-texto.js" onerror="void 0"></script>
+</head>
+<body>
+<div id="lienzo"><div class="caja" id="caja"></div></div>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+  /* LETRA:inicio · tipografía elegida en la app (1.9.24). La escribe
+     skalix-tool/letra-overlays.js en cada overlay: no editar acá. */
+  const LETRA = (() => {
+    const PRINCIPAL = ".que, .da";
+    const F = {"lilita":["Lilita One"],"luckiest":["Luckiest Guy"],"bangers":["Bangers"],"titan":["Titan One"],"bungee":["Bungee"],"russo":["Russo One"],"blackops":["Black Ops One"],"bebas":["Bebas Neue"],"anton":["Anton"],"oswald":["Oswald","wght@400..700"],"barlow":["Barlow Condensed","ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900"],"montserrat":["Montserrat","ital,wght@0,400..900;1,400..900"],"poppins":["Poppins","ital,wght@0,400;0,600;0,700;0,800;0,900;1,700;1,800;1,900"],"rubik":["Rubik","ital,wght@0,400..900;1,400..900"],"fredoka":["Fredoka","wght@400..700"],"orbitron":["Orbitron","wght@400..900"],"marker":["Permanent Marker"],"rye":["Rye"]};
+    const COLOR = {"blanco":"#ffffff","oro":"#ffc93c","naranja":"#ff8a1f","rojo":"#ff4757","rosa":"#ff6bcb","morado":"#b46bff","celeste":"#4fd1ff","verde":"#3ddc84","negro":"#111111"};
+    let antes = null;
+    function aplicar(c) {
+      c = c || {};
+      const f = F[c.fuente], col = COLOR[c.colorLetra], css = [];
+      // La fuente y las mayúsculas van en todo el texto; si la fuente tiene un solo peso,
+      // se usa ese (si no, el navegador inventa una negrita borrosa)
+      if (f) css.push('body, body * { font-family: "' + f[0] + '", "Segoe UI", "Segoe UI Emoji", sans-serif !important;' + (f[1] ? '' : ' font-weight: 400 !important; font-style: normal !important; font-synthesis: none;') + ' }');
+      if (c.mayus === 'si') css.push('body * { text-transform: uppercase !important; }');
+      if (c.mayus === 'no') css.push('body * { text-transform: none !important; }');
+      // El color y el borde, solo en el texto principal (el resto mantiene su diseño).
+      // text-fill-color tapa también los degradados dorados.
+      if (col) css.push(PRINCIPAL + ' { color: ' + col + ' !important; -webkit-text-fill-color: ' + col + ' !important; }');
+      if (c.borde === 'no') css.push(PRINCIPAL + ' { -webkit-text-stroke: 0 !important; text-shadow: none !important; }');
+      if (c.borde === 'fino') css.push(PRINCIPAL + ' { -webkit-text-stroke: .05em rgba(0,0,0,.9) !important; paint-order: stroke fill; }');
+      if (c.borde === 'grueso') css.push(PRINCIPAL + ' { -webkit-text-stroke: .1em #000 !important; paint-order: stroke fill; text-shadow: 0 .06em 0 #000, 0 0 .2em rgba(0,0,0,.8) !important; }');
+      const txt = css.join('\n');
+      if (txt === antes) return;
+      antes = txt;
+      let s = document.getElementById('letra-css');
+      if (!s) { s = document.createElement('style'); s.id = 'letra-css'; document.head.appendChild(s); }
+      s.textContent = txt;
+      if (f && !document.querySelector('link[data-letra="' + c.fuente + '"]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.letra = c.fuente;
+        l.href = 'https://fonts.googleapis.com/css2?family=' + f[0].replace(/ /g, '+') + (f[1] ? ':' + f[1] : '') + '&display=swap';
+        document.head.appendChild(l);
+      }
+    }
+    return { aplicar };
+  })();
+  /* LETRA:fin */
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  // Servida por el bot (Twitch) en /recompensas; por TikTok en /recompensas.html
+  const DE_BOT = location.pathname === '/recompensas';
+  const BASE = DE_BOT ? '/seguidor/' : '';
+  // 25 nov 2026 · arte propio: las caras de Papoi (mascota de Skalix) reemplazan a los personajes de Fortnite y de One Piece
+  // (la política de fans de Epic no permite su arte en algo pago y el Den Den Mushi no es nuestro).
+  const CARAS = BASE + 'sprites/';   // van en sprites/ con prefijo papoi-: el bot de Twitch solo sirve /seguidor/sprites/
+  const ICONOS = {
+    seguidor: CARAS + 'papoi-feliz.webp', chico: CARAS + 'papoi-guino.webp',
+    mediano: CARAS + 'papoi-enojo.webp', grande: CARAS + 'papoi-plata.webp',
+    cartel: (DE_BOT ? null : 'arte/cartel.webp'),
+  };
+  // Las caras de Papoi: cada linea va pasando por las de SU tipo
+  // (normal, maldito o de fortuna) para que no sea siempre la misma.
+  const FAMILIA = {
+    seguidor: ['feliz', 'guino', 'corazones', 'risa', 'sorpresa', 'ok', 'lentes', 'tierno'].map(n => 'papoi-' + n + '.webp'),
+    mediano: ['enojo', 'ko', 'mareo', 'asco'].map(n => 'papoi-' + n + '.webp'),
+    grande: ['plata', 'estrellas', 'brillos'].map(n => 'papoi-' + n + '.webp'),
+  };
+  FAMILIA.chico = FAMILIA.seguidor;
+  // Se precargan: el cambio tiene que ser instantaneo, sin un cuadro vacio
+  Object.values(FAMILIA).flat().forEach(f => { const im = new Image(); im.src = CARAS + f; });
+  const CAMBIA_CADA = 7000;
+  // 16 dic 2026 · 270: dos juegos de líneas de fábrica. TikTok (los de siempre) y Twitch (sin Rosa ni monedas de TikTok: Follow, Sub y Bits, textos neutros).
+  // La plataforma la elige la persona en el editor (platCartel); sin elegir, la de siempre (TikTok; en la web del bot de Twitch, Twitch).
+  const LINEAS_TIKTOK = [
+    { que: 'Follow', da: 'Un Papoi feliz', icono: 'seguidor' },
+    { que: 'Rosa', da: 'Un guiño de Papoi', icono: 'chico', activa: false },
+    { que: '20 monedas', da: 'Papoi enojado', icono: 'mediano', activa: false },
+    { que: '300 monedas', da: 'Papoi con monedas', icono: 'grande', activa: false },
+  ];
+  const LINEAS_TWITCH = [
+    { que: 'Follow', da: 'Un Papoi feliz', icono: 'seguidor' },
+    { que: 'Sub', da: 'Un guiño de Papoi', icono: 'chico', activa: false },
+    { que: 'Bits', da: 'Papoi con brillo', icono: 'grande', activa: false },
+  ];
+  const CFG = {
+    modo: 'lista', pos: 'abajo', escala: 1,
+    platCartel: (DE_BOT || P.get('plat') === 'twitch') ? 'twitch' : 'tiktok',   // ?plat=twitch para ver el juego de Twitch en la vista
+    tituloCartel: '¡SÍGUEME!', signoCartel: '=', logo: '',
+    // colores de cada texto (relleno y borde): vacío = como venía
+    colorTit: '', bordeTit: '', colorQue: '', bordeQue: '', colorIgual: '', bordeIgual: '', colorDa: '', bordeDa: '',
+    // animaciones de texto de fábrica (catálogo 593): en bucle y suaves
+    animMenos: false,
+    'titulo.animTexto': 'brillo', 'usuario.animTexto': 'brillo', 'aviso.animTexto': 'latir', 'numero.animTexto': 'onda',
+    // 14 nov 2026 (pedido de Chucho): el principal es uno solo, "Follow = Un Papoi feliz", en grande (25 nov: textos de Papoi).
+    // Las otras vienen apagadas y se suman tocándolas en la app (Cuáles se ven).
+    lineas: LINEAS_TIKTOK,
+    lineasTwitch: LINEAS_TWITCH,
+  };
+  let firma = '';
+  // 16 dic 2026 · 550: los colores no rehacen el cartel (se pintan en vivo con estiloPalabras); la «firma» es todo lo demás
+  const CLAVES_COLOR = ['colorTit', 'bordeTit', 'colorQue', 'bordeQue', 'colorIgual', 'bordeIgual', 'colorDa', 'bordeDa'];
+  const firmaCfg = () => JSON.stringify(CFG, (k, v) => CLAVES_COLOR.includes(k) ? undefined : v);
+  // 16 dic 2026 · 550: color de relleno y de borde de cada texto (título, palabra izquierda, signo, palabra derecha). Gana sobre el color general de «Letra».
+  const HEX = /^#[0-9a-f]{6}$/i;
+  function estiloPalabras() {
+    const css = [];
+    for (const [sel, cr, cb] of [['.tit', 'colorTit', 'bordeTit'], ['.que', 'colorQue', 'bordeQue'], ['.igual', 'colorIgual', 'bordeIgual'], ['.da', 'colorDa', 'bordeDa']]) {
+      const hijas = sel + ', ' + sel + ' .skx-l, ' + sel + ' .skx-p';
+      if (HEX.test(CFG[cr] || '')) css.push('body ' + hijas.split(', ').join(', body ') + ' { background: none !important; color: ' + CFG[cr] + ' !important; -webkit-text-fill-color: ' + CFG[cr] + ' !important; }');
+      if (HEX.test(CFG[cb] || '')) css.push('body ' + sel + ' { -webkit-text-stroke: .07em ' + CFG[cb] + ' !important; paint-order: stroke fill; }');
+    }
+    let s = document.getElementById('color-palabras');
+    if (!css.length) { if (s) s.textContent = ''; return; }
+    if (!s) { s = document.createElement('style'); s.id = 'color-palabras'; document.head.appendChild(s); }
+    s.textContent = css.join('\n');
+  }
+  // 16 dic 2026 · 550: animaciones por parte (catálogo 593). Sin SkxAnim (web) el cartel queda quieto como antes.
+  const ANIM_NADA = { config() { }, entra() { }, sale() { return Promise.resolve(true); }, limpiar() { }, texto() { }, rehecho() { } };
+  const anim = window.SkxAnim && SkxAnim.montar ? SkxAnim.montar({ partes: [['imagen', '.icono', 'i'], ['titulo', '.tit', 't'], ['usuario', '.que', 't'], ['aviso', '.igual', 't'], ['numero', '.da', 't']], vista: P.has('vista') || P.has('demo') }) : ANIM_NADA;
+  const lineasDe = () => (CFG.platCartel === 'twitch' ? (Array.isArray(CFG.lineasTwitch) ? CFG.lineasTwitch : LINEAS_TWITCH) : (Array.isArray(CFG.lineas) ? CFG.lineas : LINEAS_TIKTOK));
+
+  // 19 nov · lienzo compacto: ESCENARIO de 600x600: k = min(ancho/600, alto/600). En las fuentes viejas de lienzo completo (>=1600x900 o >=900x1600)
+  // no se agranda (k <= 1). Quien lo quiera más nítido pone la fuente en 1200x1200.
+  const LZ_W = 600, LZ_H = 600;
+  function ajustarLienzo() {
+    const w = innerWidth, h = innerHeight; let k = Math.min(w / LZ_W, h / LZ_H);
+    if ((w >= 1600 && h >= 900) || (h >= 1600 && w >= 900)) k = Math.min(k, 1);
+    document.getElementById('lienzo').style.transform = 'scale(' + (+k.toFixed(4)) + ')';
+  }
+  // 19 nov (auditoría) · lienzo compacto: se mide la caja (la línea más ancha, aunque esté oculta en modo rota, y la altura) y se achica
+  // la escala justo lo necesario para que entre entera en el escenario de 600x600 (mínimo 0,2; con eso nada queda cortado).
+  function ajustarEscala() {
+    const caja = document.getElementById('caja');
+    caja.style.scale = '1';
+    let h = caja.offsetHeight, w = 0;
+    for (const d of caja.children) { const hid = d.hidden; d.hidden = false; w = Math.max(w, d.scrollWidth); d.hidden = hid; }
+    if (CFG.modo === 'rota') h = Math.max(h, 1);
+    const e = Number(CFG.escala) || 1;
+    const kA = h > 0 ? (LZ_H - 56) / h : 1, kW = w > 0 ? (LZ_W - 48) / w : 1;
+    caja.style.scale = String(Math.max(.2, +Math.min(e, kA, kW).toFixed(3)));
+  }
+  ajustarLienzo(); addEventListener('resize', ajustarLienzo);
+  function armar() {
+    const caja = document.getElementById('caja');
+    anim.limpiar();   // 16 dic 2026 · 550: lo que se rehace ya no existe: las animaciones se vuelven a poner al final
+    caja.className = 'caja';   // 19 nov: sin arriba/centro/abajo, siempre al centro
+    caja.innerHTML = '';
+    posEspiritu = {};
+    const activas = lineasDe().filter(l => l.activa !== false);
+    caja.classList.toggle('sola', activas.length === 1);
+    // 16 dic 2026 · 270: título arriba (vacío = sin título)
+    if (String(CFG.tituloCartel || '').trim()) { const t = document.createElement('div'); t.className = 'tit'; t.textContent = CFG.tituloCartel; caja.appendChild(t); }
+    for (const l of activas) {
+      const d = document.createElement('div'); d.className = 'linea';
+      // 16 dic 2026 · 550: «foto» = la imagen propia que subió la persona (config logo); sin imagen, esa línea sale sin foto
+      const esFoto = l.icono === 'foto', srcIc = esFoto ? (CFG.logo || '') : ICONOS[l.icono];
+      if (srcIc) {
+        const f = document.createElement('span'); f.className = 'flota';
+        const i = document.createElement('img'); i.className = 'icono' + (esFoto ? ' foto' : ''); i.alt = ''; i.src = srcIc;
+        i.dataset.familia = !esFoto && FAMILIA[l.icono] ? l.icono : '';
+        f.appendChild(i); d.appendChild(f);
+      }
+      const q = document.createElement('span'); q.className = 'que'; q.textContent = l.que;
+      const g = document.createElement('span'); g.className = 'igual'; g.textContent = CFG.signoCartel == null ? '=' : CFG.signoCartel;
+      const a = document.createElement('span'); a.className = 'da'; a.textContent = l.da;
+      d.append(q, g, a);
+      caja.appendChild(d);
+    }
+    if (CFG.modo === 'rota') [...caja.querySelectorAll(':scope > .linea')].forEach((d, i) => { d.hidden = i !== 0; });
+    ajustarEscala();
+    estiloPalabras();
+    anim.config(CFG); anim.entra();   // 16 dic 2026 · 550: bucles (y entrada, si la hay) de cada parte
+    if (CFG.modo !== 'rota') [...caja.children].forEach((d, i) => d.animate([{ opacity: 0, transform: 'translateX(-30px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: i * 110, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'backwards' }));
+  }
+
+  // Cada 6 s un espiritu (al azar) salta con vuelta y suelta destellos
+  setInterval(() => {
+    if (SKXM.quieto) return;   // 9 dic 2026 · tarjeta 402: muestra con «menos movimiento»: queda quieto
+    const iconos = [...document.querySelectorAll('.linea:not([hidden]) .icono')];
+    if (!iconos.length) return;
+    const ic = iconos[Math.floor(Math.random() * iconos.length)];
+    ic.classList.remove('salta'); void ic.offsetWidth; ic.classList.add('salta');
+    setTimeout(() => ic.classList.remove('salta'), 950);
+    const r = ic.getBoundingClientRect();
+    for (let i = 0; i < 8; i++) {
+      const d = document.createElement('i'); d.className = 'destello';
+      d.style.left = (r.left + r.width / 2) + 'px'; d.style.top = (r.top + r.height / 2) + 'px';
+      document.body.appendChild(d);
+      const a = Math.random() * Math.PI * 2, v = r.width * (.6 + Math.random() * .5);
+      d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * v}px), calc(-50% + ${Math.sin(a) * v}px)) scale(1.2)`, opacity: 0 }],
+        { duration: 800, delay: 250, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = () => d.remove();
+    }
+  }, 6000);
+
+  // Cambio de espiritu: cada CAMBIA_CADA ms le toca a UNA linea (escalonado,
+  // asi nunca cambian todos juntos). Se encoge, cambia y vuelve con rebote;
+  // la capa de afuera sigue flotando todo el tiempo.
+  let turnoCambio = 0;
+  let posEspiritu = {};   // linea -> en que espiritu de su lista va (se limpia al redibujar)
+  setInterval(() => {
+    if (SKXM.quieto) return;   // 9 dic 2026 · tarjeta 402
+    const imgs = [...document.querySelectorAll('.linea:not([hidden]) .icono')].filter(i => i.dataset.familia);
+    if (!imgs.length) return;
+    const ic = imgs[turnoCambio++ % imgs.length];
+    if (ic.classList.contains('salta')) return;
+    const lista = FAMILIA[ic.dataset.familia];
+    const linea = ic.closest('.linea');
+    const n = [...linea.parentElement.children].indexOf(linea);
+    if (posEspiritu[n] == null) {
+      const a = lista.findIndex(f => ic.src.endsWith('/' + f));
+      // "Follow" y "Rosa" comparten lista: la de la rosa arranca mas adelante para no repetir
+      posEspiritu[n] = (a < 0 ? 0 : a) + (ic.dataset.familia === 'chico' ? 5 : 0);
+    }
+    posEspiritu[n] = (posEspiritu[n] + 1) % lista.length;
+    const sig = CARAS + lista[posEspiritu[n]];
+    const sale = ic.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.2) rotate(25deg)', opacity: 0 }], { duration: 260, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+    sale.onfinish = () => {
+      ic.src = sig;
+      sale.cancel();
+      ic.animate([{ transform: 'scale(.2) rotate(-25deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(5deg)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1 }],
+        { duration: 520, easing: 'cubic-bezier(.2,1.3,.4,1)' });
+    };
+  }, CAMBIA_CADA / 2);
+
+  let paso = 0;
+  setInterval(() => {
+    if (SKXM.quieto) return;   // 9 dic 2026 · tarjeta 402
+    const filas = [...document.getElementById('caja').querySelectorAll(':scope > .linea')];
+    if (!filas.length) return;
+    // Con una sola linea no hay nada que rotar: queda quieta (antes repetía la entrada cada 3,5 s)
+    if (CFG.modo === 'rota' && filas.length === 1) return;
+    paso = (paso + 1) % filas.length;
+    if (CFG.modo === 'rota') {
+      filas.forEach((d, i) => { d.hidden = i !== paso; });
+      ajustarEscala();
+      anim.entra();   // 16 dic 2026 · 550: la línea que aparece arranca sus animaciones
+      const d = filas[paso];
+      // 1.9.23: el texto entra entero con un fundido (antes, letra por letra:
+      // a Chucho no le gustaba y se comia los espacios, "Tuespíritu")
+      d.querySelectorAll('.que, .igual, .da').forEach(el => el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' }));
+      const ic = d.querySelector('.icono');
+      if (ic) ic.animate([{ transform: 'scale(0) rotate(-20deg)' }, { transform: 'scale(1.15) rotate(6deg)', offset: .6 }, { transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+    } else {
+      filas.forEach((d, i) => d.classList.toggle('brilla', i === paso));
+    }
+  }, 3500);
+
+  // 1.9.52: en OBS, si Skalix todavía no abrió, salían las 4 líneas de fábrica (y con otro tamaño)
+  // hasta que llegaban tus ajustes. Ahora se guardan los últimos en OBS y, si no hay, no se muestra
+  // nada hasta tenerlos.
+  const GUARDADO = 'skx-recompensas-cfg';
+  const enOBS = !P.has('vista') && !P.has('demo');
+  function tomarConfig(c) {
+    // llegaron ajustes pero nunca se tocó este overlay: ahí sí, las líneas de fábrica
+    if (!c || !c.recompensas) { if (c && !firma) { firma = firmaCfg(); armar(); } return; }
+    if (enOBS) try { localStorage.setItem(GUARDADO, JSON.stringify(c.recompensas)); } catch { }
+    Object.assign(CFG, c.recompensas);
+    LETRA.aplicar(CFG);
+    estiloPalabras();   // 16 dic 2026 · 550: los colores se pintan en vivo, sin rehacer el cartel
+    const f = firmaCfg();
+    if (f !== firma) { firma = f; armar(); }       // solo se redibuja si algo cambio
+  }
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarConfig(e.data.config); });
+  if (enOBS) {
+    let previo = null;
+    try { previo = JSON.parse(localStorage.getItem(GUARDADO) || 'null'); } catch { }
+    if (previo) tomarConfig({ recompensas: previo });
+    const leer = () => fetch('/config-overlay?o=recompensas', { cache: 'no-store' }).then(r => r.json())
+.then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+  } else { firma = firmaCfg(); armar(); }
+  // 9 dic 2026 · tarjeta 402: muestra (galería): con ?vista ya queda en la rama de abajo (líneas de fábrica, sin leer nada). No reacciona a eventos: ignora el pedido de ejemplo y solo avisa «listo».
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado('recompensas');
+    SKXM.pintado();
+  }
+</script>
+<script>
+// 16 dic 2026 · 550: las PARTES de este overlay para el editor de la app (y su sección «Animación»). Solo en ?vista / ?demo / ?muestra (en OBS no hace nada).
+// El editor manda postMessage({skx:'partes'}) y aquí se contesta con la caja de cada parte, en píxeles de ESTA ventana: { skx:'partes', partes:[{ id, n, t, x, y, w, h }] }.
+// Cada fila de PARTES_ED es [id, nombre que ve la persona, selector CSS, tipo (t = texto, i = imagen)]; lo que no se ve se omite solo.
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (!(Q.has('vista') || Q.has('demo') || Q.get('muestra'))) return;
+  const PARTES_ED = [["imagen","Foto o espíritu",".icono","i"],["titulo","Título",".tit","t"],["usuario","Palabra de la izquierda",".que","t"],["aviso","Signo",".igual","t"],["numero","Palabra de la derecha",".da","t"]];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.skx !== 'partes') return;
+    const out = [];
+    for (const [id, n, sel, t] of PARTES_ED) {
+      let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      document.querySelectorAll(sel).forEach((el) => {
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+        if (r.width < 2 || r.height < 2 || c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) === 0) return;
+        x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom);
+      });
+      if (x2 > x1 && y2 > y1) out.push({ id, n, t, x: Math.round(x1), y: Math.round(y1), w: Math.round(x2 - x1), h: Math.round(y2 - y1) });
+    }
+    try { e.source.postMessage({ skx: 'partes', partes: out }, location.origin); } catch (er) { }
+  });
+})();
+</script>
+</body>
+</html>

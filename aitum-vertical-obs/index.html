@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Aitum Vertical en OBS (10 dic 2026). Guía hermana de /live-tiktok-desde-pc/ y /multistream-twitch-tiktok/.
+     Datos de Aitum verificados el 10 dic 2026 en aitum.tv/products/vertical; rutas del equipo de Skalix.
+     ⛔ No explicar cómo sacar la clave de TikTok (va a /live-tiktok-desde-pc/). ⛔ No decir que el acceso a LIVE lo da la app.
+     ⛔ El botón de Skalix «se activa a pedido»: nunca «gratis», «Pro» ni precio. ⛔ Aitum: «se puede usar gratis». -->
+<title>Aitum Vertical en OBS: cómo usarlo para TikTok · Skalix Tool</title>
+<meta name="description" content="Cómo instalar y usar Aitum Vertical en OBS: arma un lienzo de 1080 × 1920 para TikTok, grábalo o transmítelo junto al horizontal.">
+<link rel="canonical" href="https://skalix.com.ar/aitum-vertical-obs/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/aitum-vertical-obs/">
+<meta property="og:title" content="Aitum Vertical en OBS: cómo usarlo para TikTok">
+<meta property="og:description" content="Instala Aitum Vertical, arma un lienzo de 1080 × 1920 y grábalo o transmítelo junto a tu directo horizontal.">
+<meta property="og:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Skalix Tool: tus alertas, chat y overlays en una sola app. Al lado, el tablero de la app.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta name="theme-color" content="#08060f">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://skalix.com.ar/aitum-vertical-obs/#pagina",
+      "url": "https://skalix.com.ar/aitum-vertical-obs/",
+      "name": "Aitum Vertical en OBS: cómo usarlo para TikTok",
+      "inLanguage": "es",
+      "datePublished": "2026-12-10",
+      "dateModified": "2026-12-21",
+      "isPartOf": {
+        "@id": "https://skalix.com.ar/#web"
+      },
+      "about": {
+        "@id": "https://skalix.com.ar/#app"
+      },
+      "primaryImageOfPage": "https://skalix.com.ar/img/og/inicio.jpg?v=3"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Skalix Tool",
+          "item": "https://skalix.com.ar/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Aitum Vertical en OBS",
+          "item": "https://skalix.com.ar/aitum-vertical-obs/"
+        }
+      ]
+    },
+    {
+      "@type": "HowTo",
+      "name": "Cómo usar Aitum Vertical en OBS para TikTok",
+      "description": "Cómo instalar y usar Aitum Vertical en OBS: arma un lienzo de 1080 × 1920 para TikTok, grábalo o transmítelo junto al horizontal.",
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "Descarga Aitum Vertical y cierra OBS",
+          "text": "Descarga el complemento desde la web de Aitum. Necesitas OBS Studio 32 o más nuevo. Antes de instalarlo, cierra OBS."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "Instala el complemento con OBS cerrado",
+          "text": "Ejecuta el instalador con OBS cerrado. Si lo instalas con OBS abierto, el complemento puede no aparecer."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "Abre OBS y busca el dock Vertical",
+          "text": "Al abrir OBS aparece el dock Vertical: un segundo lienzo, al lado del horizontal. Tiene su propia vista y sus propios botones."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 4,
+          "name": "Pon la resolución en 1080 × 1920",
+          "text": "En el dock Vertical abre los ajustes de Aitum. En General elige 1080 × 1920, el tamaño de un video vertical 9:16."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 5,
+          "name": "Arma tu escena vertical",
+          "text": "Acomoda en el lienzo vertical lo que quieres mostrar: el juego, la cámara y tus overlays. Cada lienzo se arma por separado."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 6,
+          "name": "Graba o sal en vivo desde Vertical",
+          "text": "Para grabar el vertical, usa los botones del dock Vertical. Para transmitir, agrega un destino en Emisión. En TikTok, ahí van el servidor y la clave de tu LIVE."
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "¿Aitum Vertical es gratis?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Se puede usar gratis. La descarga no tiene costo. Aitum también ofrece un paquete gratuito, Stream Suite, con Vertical y Multi."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Qué versión de OBS necesito?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "OBS Studio 32 o más nuevo. Si tu OBS es más viejo, actualízalo antes de instalar el complemento."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Puedo grabar en vertical mientras transmito en horizontal?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sí. Aitum Vertical suma un segundo lienzo vertical a tu OBS. Tu directo horizontal sigue como siempre, y del vertical puedes grabar o salir en vivo."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Por qué no aparece el dock Vertical?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Revisa que tu OBS sea la versión 32 o más nueva y que hayas instalado el complemento con OBS cerrado. Después reinicia OBS. Si sigue sin aparecer, vuelve a instalarlo con OBS cerrado."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Sirve para YouTube Shorts e Instagram?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sí. Desde el lienzo vertical puedes transmitir a TikTok, YouTube e Instagram: agregas cada destino en los ajustes de Vertical. Cada plataforma decide quién puede transmitir desde la PC."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Necesito Skalix Tool para usar Aitum Vertical?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Aitum Vertical y OBS funcionan solos. Skalix Tool solo ayuda a encontrarlos, descargarlos y prepararlos."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): fuentes servidas desde /fuentes. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/charla.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script src="/charla.js" defer></script>
+<script src="/recorrido.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* Aitum Vertical en OBS. Lo común está en /estilo.css y las preguntas en /charla.css. */
+:root { --live: #ff4d6a; --tk: #fe2c55; }
+
+/* ---------- arriba: tarjeta dividida con el monitor ---------- */
+.hero { position: relative; padding: 88px 24px 0; overflow-x: clip; }
+.hero::after { content: ""; position: absolute; left: 50%; bottom: -120px; width: 1100px; height: 320px; transform: translateX(-50%);
+               background: radial-gradient(closest-side, rgba(149, 0, 255, .22), transparent); pointer-events: none; z-index: -1; }
+.tarjeta { position: relative; max-width: 1344px; margin-inline: auto; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16);
+           display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 40px; align-items: center; padding: 64px 48px; }
+.texto { min-width: 0; }
+.hero h1 { margin: 28px 0 0; font: 600 clamp(36px, 4.2vw, 62px)/1.04 var(--display); letter-spacing: -.035em; color: var(--text-100); text-wrap: balance; }
+.bajada { margin: 24px 0 0; max-width: 44ch; font: 400 19px/1.5 var(--sans); color: var(--text-200); }
+.acciones { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+.hero .btn-1 { height: 56px; padding: 0 28px; font-size: 18px; }
+
+.escena { position: relative; min-width: 0; padding: 8px 0 0; }
+.haz { position: absolute; left: 50%; bottom: calc(100% - 20px); width: 2px; height: 420px; transform: translateX(-50%);
+       background: linear-gradient(to bottom, rgba(196, 140, 255, .5), #d9b6ff 70%, #fff);
+       box-shadow: 0 0 10px 2px rgba(149, 0, 255, .7), 0 0 34px 8px rgba(149, 0, 255, .35); pointer-events: none; }
+/* el monitor: marco, pantalla, cuello y base */
+.monitor { position: relative; z-index: 1; width: min(100%, 600px); margin-inline: auto; aspect-ratio: 16 / 10.4; padding: 14px; border-radius: 20px;
+           background: linear-gradient(170deg, #241d33, #100c18 60%); border: 1px solid rgba(220, 190, 255, .24);
+           box-shadow: 0 50px 100px -40px rgba(149, 0, 255, .85), inset 0 1px 0 rgba(255, 255, 255, .1); }
+.pantalla { position: relative; height: 100%; border-radius: 9px; overflow: hidden; display: grid; place-items: center;
+            background: radial-gradient(ellipse at 50% 55%, #1c1033, #08060f 72%); border: 1px solid rgba(0, 0, 0, .6); }
+.pantalla::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, .05), transparent 40%); pointer-events: none; z-index: 3; }
+.cuello { width: 16%; height: 44px; margin: -2px auto 0; background: linear-gradient(to bottom, #1a1525, #0d0a14); border-inline: 1px solid rgba(220, 190, 255, .12); }
+.base { width: 42%; height: 12px; margin: 0 auto; border-radius: 8px; background: linear-gradient(#211a2e, #120e1a); border: 1px solid rgba(220, 190, 255, .18);
+        box-shadow: 0 14px 40px rgba(149, 0, 255, .55); }
+/* el directo vertical adentro del monitor */
+.lienzo { position: relative; height: 100%; aspect-ratio: 9 / 16; border-radius: 6px; overflow: hidden; background: #000; container-type: inline-size; }
+.lienzo .juego { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 10 dic: sin capturas de juego (nada de personajes de colaboraciones): esquema del lienzo vertical */
+.lienzo .esquema { display: grid; grid-template-rows: 1fr 2.4fr 0.8fr; gap: 6%; padding: 22% 9% 10%; background: linear-gradient(180deg, #1c1030, #0c0913); }
+.lienzo .esquema span { display: grid; place-items: center; border: 1px solid rgba(180, 107, 255, .45); border-radius: 10px; background: rgba(149, 0, 255, .14); color: rgba(242, 238, 250, .82); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.lienzo::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                 background: linear-gradient(to bottom, rgba(0, 0, 0, .55), transparent 24%, transparent 70%, rgba(0, 0, 0, .55)); }
+.lienzo .rotulo { position: absolute; z-index: 2; left: 6%; top: 4%; right: 6%; display: flex; align-items: center; justify-content: space-between; }
+.vivo { display: inline-flex; align-items: center; gap: 2.6cqi; height: 9cqi; padding: 0 4cqi; border-radius: 2.6cqi; background: #d81f43;
+        font: 700 4.6cqi/1 var(--sans); letter-spacing: .06em; color: #fff; white-space: nowrap; }
+.vivo::before { content: ""; width: 2.6cqi; height: 2.6cqi; border-radius: 50%; background: #fff; }
+.anim .vivo::before { animation: late 1.6s ease-in-out infinite; }
+@keyframes late { 50% { opacity: .25; } }
+.medida { font: 400 5cqi/1 var(--mono); color: rgba(255, 255, 255, .8); }
+/* el chat de vidrio, como los comentarios de un LIVE */
+.chat-vidrio { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 52%; padding: 0 5% 6%; display: flex; flex-direction: column; justify-content: flex-end;
+               -webkit-mask-image: linear-gradient(to top, #000 62%, transparent); mask-image: linear-gradient(to top, #000 62%, transparent); }
+.chat-vidrio::before { content: ""; position: absolute; inset: 0; z-index: -1;
+                       background: linear-gradient(to top, rgba(10, 8, 18, .62), rgba(10, 8, 18, .18) 70%, transparent);
+                       -webkit-backdrop-filter: blur(6px) saturate(130%); backdrop-filter: blur(6px) saturate(130%); }
+.chat-vidrio ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.6cqi; }
+.msj { display: flex; align-items: flex-start; gap: 3cqi; padding: 2.4cqi 3.4cqi; border-radius: 4.5cqi;
+       background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .16);
+       -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+       font: 500 5.4cqi/1.3 var(--sans); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.anim .msj { animation: sube 450ms var(--curva) both; }
+@keyframes sube { from { opacity: 0; transform: translateY(40%) scale(.96); } to { opacity: 1; transform: none; } }
+.msj .av { flex: none; width: 9.5cqi; height: 9.5cqi; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 4.8cqi; background: rgba(254, 44, 85, .45); }
+.msj b { display: block; font-weight: 700; color: #ff9cb0; }
+.msj.regalo { background: linear-gradient(90deg, rgba(255, 197, 61, .30), rgba(255, 255, 255, .08)); border-color: rgba(255, 197, 61, .45); }
+.msj.regalo em { font-style: normal; font-weight: 700; color: #ffd36b; }
+/* la alerta de regalos de verdad (overlay de la app), saliendo del monitor */
+/* la tarjeta de la alerta va centrada en su lienzo de 1000 × 340: la caja se corre a la derecha para que asome fuera del monitor */
+.alerta-sale { position: absolute; z-index: 4; right: -24%; top: 17%; width: 88%; aspect-ratio: 1000 / 340; pointer-events: none; --k: .6;
+               filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .55)); }
+.alerta-sale iframe { position: absolute; left: 0; top: 0; width: 1000px; height: 340px; border: 0; transform-origin: 0 0; transform: scale(var(--k)); background: transparent; }
+.pie-foto { margin: 18px 0 0; text-align: center; font-size: 13.5px; color: var(--text-300); }
+
+/* ---------- tarjetas de 3 ---------- */
+.falta { margin: 44px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.pieza { padding: 26px 26px 28px; }
+.ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: rgba(149, 0, 255, .12); border: 1px solid rgba(177, 68, 255, .38);
+      box-shadow: 0 0 22px -10px rgba(149, 0, 255, .9); }
+.ic svg { width: 26px; height: 26px; fill: none; stroke: var(--accent-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pieza h3 { margin: 18px 0 0; font: 600 20px/1.25 var(--sans); color: var(--text-100); }
+.pieza p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.pieza svg { overflow: visible; }
+
+/* ---------- ventanitas (mismo dibujo que en las otras guías) ---------- */
+/* las ventanitas (mismo dibujo que en multistream) */
+.ui { position: relative; border-radius: 12px; background: #0d0a15; border: 1px solid var(--line-200); overflow: hidden;
+      font: 500 12.5px/1.3 var(--sans); color: var(--text-200); box-shadow: var(--shadow-raised); }
+.ui-barra { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: var(--bg-100); border-bottom: 1px solid var(--line-100);
+            font: 500 11.5px/1 var(--sans); color: var(--text-300); }
+.ui-barra i { width: 8px; height: 8px; border-radius: 50%; background: var(--bg-400); }
+.ui-barra span { margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-cuerpo { padding: 12px; display: grid; gap: 8px; }
+.ui-lado { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
+.ui-nav { padding: 8px 6px; border-right: 1px solid var(--line-100); display: grid; gap: 2px; align-content: start; }
+.ui-nav span { padding: 6px 8px; border-radius: 6px; font-size: 11.5px; color: var(--text-300); }
+.ui-nav span.si { background: var(--accent-soft); color: var(--text-100); }
+.ui-fila { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px; }
+.ui-fila > span:first-child { color: var(--text-300); font-size: 11.5px; }
+.ui-valor { height: 26px; padding: 0 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-radius: 7px;
+            background: var(--bg-000); border: 1px solid var(--line-200); font: 400 11.5px/1 var(--mono); color: var(--text-100); white-space: nowrap; overflow: hidden; }
+.ui-valor em { font-style: normal; color: var(--text-300); }
+.ui-boton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 7px; justify-self: start;
+            background: var(--bg-300); border: 1px solid var(--line-200); font: 600 11.5px/1 var(--sans); color: var(--text-100); white-space: nowrap; }
+.ui-boton.a { background: var(--accent); border-color: transparent; color: #fff; }
+.ui-panel { border-radius: 8px; border: 1px solid var(--line-100); background: var(--bg-100); padding: 8px; display: grid; gap: 6px; align-content: start; }
+.ui-panel > span { font-size: 11px; color: var(--text-300); }
+.ui-panel .raya { height: 8px; border-radius: 4px; background: var(--bg-300); }
+.ui-panel .raya.c { width: 64%; }
+.ui-tres { display: grid; grid-template-columns: 1fr 1fr 0.9fr; gap: 8px; }
+.ui-studio { display: grid; grid-template-columns: .8fr 1.6fr .9fr; gap: 8px; }
+.ui-mini { aspect-ratio: 9 / 16; border-radius: 6px; background: #000 center / cover no-repeat; }
+.ui-ancho { aspect-ratio: 16 / 10; border-radius: 6px; background: #000 center / cover no-repeat; }
+.ui-dos { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: start; }
+.ui-lista { display: grid; gap: 6px; }
+.ui-lista .ui-boton { justify-self: stretch; justify-content: flex-start; }
+.ui-cab { display: flex; align-items: center; justify-content: space-between; font: 600 12px/1 var(--sans); color: var(--text-100); }
+.ui-rec { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--bg-300); border: 1px solid var(--line-200); }
+.ui-rec::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--live); }
+.ui-mini-alerta { display: grid; place-items: center; gap: 4px; padding: 8px 6px; border-radius: 8px; background: rgba(149, 0, 255, .14); border: 1px solid var(--accent-line);
+                  font: 600 10.5px/1.2 var(--sans); color: var(--text-100); text-align: center; }
+.ui-mini-alerta svg { width: 22px; height: 22px; fill: none; stroke: var(--accent-text); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* lo que hay que tocar */
+.foco { position: relative; outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 7px;
+        box-shadow: 0 0 0 6px rgba(149, 0, 255, .16), 0 0 22px rgba(149, 0, 255, .55); }
+.anim .foco { animation: foco 2.4s var(--curva) infinite; }
+@keyframes foco { 0%, 100% { box-shadow: 0 0 0 4px rgba(149, 0, 255, .12), 0 0 16px rgba(149, 0, 255, .35); }
+                  50% { box-shadow: 0 0 0 8px rgba(149, 0, 255, .22), 0 0 30px rgba(149, 0, 255, .7); } }
+.ui-rec.foco { border-radius: 50%; }
+
+/* ---------- paso a paso ---------- */
+.pasos-m { list-style: none; margin: 40px auto 0; padding: 0; display: grid; gap: 16px; text-align: left; max-width: 1080px; }
+.paso { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 360px); gap: 24px; align-items: center; padding: 24px 26px; }
+.paso > b { align-self: start; font: 600 34px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); }
+.paso h3 { margin: 0; font: 600 19px/1.3 var(--sans); color: var(--text-100); }
+.paso p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.ruta { display: inline-block; margin-top: 12px; padding: 7px 11px; border-radius: 8px; background: var(--bg-000); border: 1px solid var(--line-200);
+        font: 400 13px/1.45 var(--mono); color: var(--text-200); }
+
+/* ---------- Skalix Tool ---------- */
+.con-skalix { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+              padding: 22px 26px; border-radius: 14px; background: var(--accent-soft); border: 1px solid rgba(177, 68, 255, .38); text-align: left; }
+.con-skalix p { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--text-100); max-width: 62ch; }
+.nota { max-width: 1080px; margin: 24px auto 0; text-align: left; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+
+@media (max-width: 980px) {
+  .tarjeta { grid-template-columns: minmax(0, 1fr); padding: 44px 24px 40px; gap: 36px; }
+  .haz { display: none; }
+  .falta { grid-template-columns: minmax(0, 1fr); }
+  .paso { grid-template-columns: 44px minmax(0, 1fr); }
+  .paso .ui { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .hero { padding: 84px 12px 0; }
+  .tarjeta { padding: 32px 18px 32px; border-radius: 18px; }
+  .hero h1 { font-size: clamp(30px, 8.6vw, 42px); }
+  .bajada { font-size: 17.5px; }
+  .hero .btn-1 { width: 100%; }
+  .monitor { padding: 9px; border-radius: 14px; aspect-ratio: 4 / 3.6; }
+  .paso { padding: 20px 18px; gap: 16px; }
+  .paso > b { font-size: 28px; }
+  .ruta { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim .foco { animation: none; }
+}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las 8 páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/ (corren
+     dentro de OBS y gastarían el cupo de eventos). -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<header class="hero">
+  <div class="tarjeta">
+    <div class="texto">
+      <span class="insignia">OBS <i></i> Aitum Vertical <i></i> Guía</span>
+      <h1>Aitum Vertical en OBS: cómo usarlo para TikTok</h1>
+      <p class="bajada">El complemento de OBS que suma un lienzo vertical al que ya tienes. Lo grabas o sales en vivo desde él, mientras tu directo horizontal sigue igual.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="#pasos">Ver los pasos</a>
+        <a class="enlace" href="#skalix">Qué hace Skalix Tool <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+
+    <div class="escena" role="img" aria-label="Un monitor con OBS y un lienzo vertical 9:16 de un directo">
+      <span class="haz" aria-hidden="true"></span>
+      <div class="monitor" aria-hidden="true">
+        <div class="pantalla">
+          <div class="lienzo">
+            <div class="juego esquema"><span>Cámara</span><span>Juego</span><span>Overlays</span></div>
+            <span class="rotulo"><span class="vivo">VERTICAL</span><span class="medida">1080 × 1920</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="cuello" aria-hidden="true"></div>
+      <div class="base" aria-hidden="true"></div>
+      <p class="pie-foto">El lienzo vertical de Aitum: cámara, juego y overlays</p>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <section class="seccion" id="antes">
+    <div class="ancho centro">
+      <span class="ceja rev">Antes de empezar</span>
+      <h2 class="rev">Qué es y qué hace falta</h2>
+      <p class="intro rev">Aitum Vertical agrega un segundo lienzo vertical a tu OBS. Puedes grabarlo o salir en vivo desde él.</p>
+      <div class="falta">
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+          <h3>OBS Studio 32 o más nuevo</h3><p>Aitum Vertical es un complemento de OBS. Con una versión más vieja no funciona.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></span>
+          <h3>El complemento de Aitum</h3><p>Aitum Vertical se puede usar gratis. Se descarga desde la web de Aitum.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span>
+          <h3>Solo si vas a transmitir</h3><p>Para grabar no necesitas nada más. Para transmitir, el servidor y la clave de cada plataforma.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="pasos">
+    <div class="ancho centro">
+      <span class="ceja rev">Paso a paso</span>
+      <h2 class="rev">Cómo usar Aitum Vertical en OBS</h2>
+      <ol class="pasos-m">
+        <li class="tarj paso rev"><b>1</b>
+          <div><h3>Descarga Aitum Vertical y cierra OBS</h3><p>Descarga el complemento desde la web de Aitum. Necesitas OBS Studio 32 o más nuevo. Antes de instalarlo, cierra OBS.</p>
+            <a class="enlace" href="https://aitum.tv/products/vertical" style="margin-top: 10px">Página de Aitum Vertical <span aria-hidden="true">→</span></a></div>
+          <div class="ui" aria-hidden="true"><div class="ui-barra"><i></i><i></i><i></i><span>aitum.tv</span></div><div class="ui-cuerpo"><div class="ui-fila"><span>Producto</span><span class="ui-valor">Vertical</span></div><div class="ui-fila"><span>OBS</span><span class="ui-valor">32 o más nuevo</span></div><span class="ui-boton a foco">Descargar</span></div></div>
+        </li>
+        <li class="tarj paso rev"><b>2</b>
+          <div><h3>Instala el complemento con OBS cerrado</h3><p>Ejecuta el instalador con OBS cerrado. Si lo instalas con OBS abierto, el complemento puede no aparecer.</p></div>
+          <div class="ui" aria-hidden="true"><div class="ui-barra"><i></i><i></i><i></i><span>Instalador</span></div><div class="ui-cuerpo"><div class="ui-fila"><span>OBS Studio</span><span class="ui-valor">cerrado</span></div><span class="ui-boton a foco">Instalar</span></div></div>
+        </li>
+        <li class="tarj paso rev"><b>3</b>
+          <div><h3>Abre OBS y busca el dock Vertical</h3><p>Al abrir OBS aparece el dock Vertical: un segundo lienzo, al lado del horizontal. Tiene su propia vista y sus propios botones.</p></div>
+          <div class="ui" aria-hidden="true"><div class="ui-barra"><i></i><i></i><i></i><span>OBS Studio</span></div><div class="ui-cuerpo ui-tres"><div class="ui-panel"><span>Escenas</span><i class="raya"></i><i class="raya c"></i><i class="raya"></i></div><div class="ui-panel"><span>Fuentes</span><i class="raya c"></i><i class="raya"></i><i class="raya c"></i></div><div class="ui-panel foco"><span>Vertical</span><i class="ui-mini" style="background: linear-gradient(180deg, rgba(149, 0, 255, .38), rgba(149, 0, 255, .08))"></i></div></div></div>
+        </li>
+        <li class="tarj paso rev"><b>4</b>
+          <div><h3>Pon la resolución en 1080 × 1920</h3><p>En el dock Vertical abre los ajustes de Aitum. En General elige 1080 × 1920, el tamaño de un video vertical 9:16.</p>
+            <span class="ruta">Vertical · Ajustes → General → 1080 × 1920</span></div>
+          <div class="ui" aria-hidden="true"><div class="ui-barra"><i></i><i></i><i></i><span>Vertical · Ajustes</span></div><div class="ui-lado"><div class="ui-nav"><span class="si">General</span><span>Emisión</span><span>Avanzado</span></div><div class="ui-cuerpo"><div class="ui-fila"><span>Resolución</span><span class="ui-valor foco">1080 × 1920</span></div></div></div></div>
+        </li>
+        <li class="tarj paso rev"><b>5</b>
+          <div><h3>Arma tu escena vertical</h3><p>Acomoda en el lienzo vertical lo que quieres mostrar: el juego, la cámara y tus overlays. Cada lienzo se arma por separado.</p></div>
+          <div class="ui" aria-hidden="true"><div class="ui-barra"><i></i><i></i><i></i><span>Vertical</span></div><div class="ui-cuerpo ui-dos"><div class="ui-lista"><span class="ui-boton foco">Juego</span><span class="ui-boton">Cámara</span><span class="ui-boton">Overlays</span></div><i class="ui-mini" style="background: linear-gradient(180deg, rgba(149, 0, 255, .38), rgba(149, 0, 255, .08))"></i></div></div>
+        </li>
+        <li class="tarj paso rev"><b>6</b>
+          <div><h3>Graba o sal en vivo desde Vertical</h3><p>Para grabar el vertical, usa los botones del dock Vertical. Para transmitir, agrega un destino en Emisión. En TikTok, ahí van el servidor y la clave de tu LIVE.</p>
+            <span class="ruta">Dock Vertical → engranaje → Emisión → Agregar</span>
+            <a class="enlace" href="/live-tiktok-desde-pc/" style="margin-top: 10px; display: block">Cómo sacar la clave, paso a paso <span aria-hidden="true">→</span></a></div>
+          <div class="ui" aria-hidden="true"><div class="ui-barra"><i></i><i></i><i></i><span>Vertical · Emisión</span></div><div class="ui-lado"><div class="ui-nav"><span>General</span><span class="si">Emisión</span><span>Avanzado</span></div><div class="ui-cuerpo"><span class="ui-boton foco">+ Agregar</span><div class="ui-fila"><span>Servidor</span><span class="ui-valor">rtmp://…</span></div><div class="ui-fila"><span>Clave</span><span class="ui-valor">••••••••••••</span></div></div></div></div>
+        </li>
+      </ol>
+      <p class="nota rev">Para TikTok necesitas el servidor y la clave de tu TikTok LIVE. Además, TikTok tiene que permitir que tu cuenta transmita desde la PC: eso lo decide TikTok y no depende de Skalix. <a class="enlace" href="/live-tiktok-desde-pc/">Cómo sacar la clave, paso a paso <span aria-hidden="true">→</span></a></p>
+    </div>
+  </section>
+
+  <section class="seccion" id="mas">
+    <div class="ancho centro">
+      <span class="ceja rev">Otras funciones</span>
+      <h2 class="rev">Lo que más se usa después</h2>
+      <div class="falta">
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></span>
+          <h3>Backtrack</h3><p>Guarda los últimos segundos como un clip vertical, con un atajo de teclado de OBS.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+          <h3>Escenas enlazadas</h3><p>Puedes enlazar las escenas: al cambiar en el lienzo principal, cambia también el vertical.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4 4 8l8 4 8-4-8-4"/><path d="m4 12 8 4 8-4"/><path d="m4 16 8 4 8-4"/></svg></span>
+          <h3>Varios destinos</h3><p>Desde el vertical puedes transmitir a TikTok, YouTube e Instagram. Cada destino se agrega en los ajustes de Vertical.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="skalix">
+    <div class="ancho centro">
+      <span class="ceja rev">Skalix Tool</span>
+      <h2 class="rev">Si prefieres que te ayuden</h2>
+      <div class="con-skalix rev">
+        <p>Skalix Tool es una app gratis para Windows para streamers de Twitch y TikTok: overlays, alertas y chat unificado. Busca OBS y Aitum en tu PC y te ayuda a descargarlos si faltan. Su botón que prepara OBS con las dos salidas se activa a pedido.</p>
+        <a class="enlace" href="/descargar/">Ver cómo descargarla <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="nota rev">¿Quieres Twitch y TikTok a la vez? <a class="enlace" href="/multistream-twitch-tiktok/">Mira la guía de multistream <span aria-hidden="true">→</span></a></p>
+    </div>
+  </section>
+
+  <!-- Preguntas: el MISMO texto que el FAQPage del head. /charla.js las arma como charla con Papoi. -->
+  <section class="seccion" id="preguntas">
+    <div class="ancho dos-col">
+      <div>
+        <span class="ceja rev">Preguntas</span>
+        <h2 class="rev">Lo que más se pregunta</h2>
+        <p class="papoi-responde rev"><img src="/img/papoi-saludando.webp" width="224" height="224" alt="" loading="lazy">Toca una pregunta y te responde Papoi.</p>
+      </div>
+      <div class="preguntas rev" data-charla>
+        <details><summary>¿Aitum Vertical es gratis?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Se puede usar gratis. La descarga no tiene costo. Aitum también ofrece un paquete gratuito, Stream Suite, con Vertical y Multi.</p></details>
+        <details><summary>¿Qué versión de OBS necesito?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>OBS Studio 32 o más nuevo. Si tu OBS es más viejo, actualízalo antes de instalar el complemento.</p></details>
+        <details><summary>¿Puedo grabar en vertical mientras transmito en horizontal?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. Aitum Vertical suma un segundo lienzo vertical a tu OBS. Tu directo horizontal sigue como siempre, y del vertical puedes grabar o salir en vivo.</p></details>
+        <details><summary>¿Por qué no aparece el dock Vertical?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Revisa que tu OBS sea la versión 32 o más nueva y que hayas instalado el complemento con OBS cerrado. Después reinicia OBS. Si sigue sin aparecer, vuelve a instalarlo con OBS cerrado.</p></details>
+        <details><summary>¿Sirve para YouTube Shorts e Instagram?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. Desde el lienzo vertical puedes transmitir a TikTok, YouTube e Instagram: agregas cada destino en los ajustes de Vertical. Cada plataforma decide quién puede transmitir desde la PC.</p></details>
+        <details><summary>¿Necesito Skalix Tool para usar Aitum Vertical?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>No. Aitum Vertical y OBS funcionan solos. Skalix Tool solo ayuda a encontrarlos, descargarlos y prepararlos.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="panel cierre rev">
+      <img src="/img/papoi-saludando.webp" width="160" height="160" loading="lazy" alt="Papoi, la mascota de Skalix, saludando" style="position: relative; width: 120px; height: auto; margin: 0 auto 10px; display: block">
+      <h2>¿Lo pruebas?</h2>
+      <p>Para Windows 10 y 11. Sin cuenta ni correo.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="/descargar/">Qué pasa después de descargar <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="letra-chica"><span class="ver">v1.9.167</span> · <span class="peso">269 MB</span> · Windows 10 y 11</p>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/aitum-vertical-obs/">Aitum Vertical en OBS</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/kick-y-youtube/">Kick y YouTube (pronto)</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD del inicio. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Versión y peso del instalador: salen del último release de GitHub.
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var v = String(j.tag_name).replace(/^v/i, '');
+      document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+      var exe = (j.assets || []).filter(function (a) { return a && a.name === 'SkalixTool-Instalador.exe'; })[0];
+      if (exe && exe.size > 0) {
+        var mb = Math.round(exe.size / 1048576);
+        document.querySelectorAll('.peso').forEach(function (e) { e.textContent = mb + ' MB'; });
+      }
+    })
+    .catch(function () { });
+
+  // Revelado al bajar, con red de seguridad: nunca texto invisible.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function todo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+    if (QUIETO || !('IntersectionObserver' in window)) { todo(); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('visto'); ojo.unobserve(x.target); } });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: .06 });
+    cajas.forEach(function (e) { ojo.observe(e); });
+    setTimeout(function () {
+      if (document.hidden) return;
+      var aLaVista = cajas.filter(function (e) { var r = e.getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; });
+      if (aLaVista.some(function (e) { return !e.classList.contains('visto'); })) { todo(); document.documentElement.classList.remove('anim'); }
+    }, 2500);
+  })();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1 @@
+7 MCP servers: 3 connected, 2 connecting, 1 not connected, 1 disabled. Use `/mcp` in the terminal for details.

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Pagar Skalix Pro</title>
+<link rel="icon" href="/favicon.ico">
+<!-- Página de pago de Skalix Pro (5 dic 2026). Calco de la idea C de ChatGPT elegida por Chucho.
+     Diseño propio + botón oficial de PayPal (SDK v6). La suscripción ya la creó /api/paypal (accion 'alta')
+     y llega aquí como ?s=I-XXXX. El Pro lo activa el aviso de PayPal (webhook), no esta página. -->
+<style>
+@font-face { font-family: "Montserrat"; src: url("/fuentes/Montserrat-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("/fuentes/Geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+/* 1 u = 1 px de la imagen de referencia (1536 × 1024), escalado a la pantalla */
+:root { color-scheme: dark; --u: min(100vw / 1536, 100vh / 1024); --fondo: #06050f; --violeta: #a446fb; --gris: #cfd1d7; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--fondo); color: #fff;
+  font-family: "Montserrat", "Geist", system-ui, sans-serif;
+  display: grid; grid-template-columns: 46.875% 1fr; min-height: 100vh;
+  /* El SDK de PayPal agrega 3 elementos propios al <body> (sus ventanas modales). Sin esto entraban a la grilla
+     como filas nuevas y partían la pantalla en 3. Ahora van a filas de alto 0, debajo. */
+  grid-template-rows: minmax(100vh, auto); grid-auto-rows: 0;
+  -webkit-font-smoothing: antialiased;
+}
+.izq { grid-area: 1 / 1; }
+.der { grid-area: 1 / 2; }
+
+/* ---------- mitad violeta ---------- */
+.izq { position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #9a00fd 0%, #560399 50%, #1e0246 100%); }
+.marca { position: absolute; left: calc(58 * var(--u)); top: calc(48 * var(--u));
+  font-size: calc(52 * var(--u)); font-weight: 800; letter-spacing: -0.01em; line-height: 1; }
+.oferta { position: absolute; left: calc(62 * var(--u)); top: calc(50% + (316 - 512 - 4) * var(--u)); }
+.oferta h1 { margin: 0 0 0 calc(1 * var(--u)); font-size: calc(81 * var(--u)); font-weight: 800; letter-spacing: -0.015em; line-height: 1; }
+.precio { margin: calc(41 * var(--u)) 0 0 calc(-5 * var(--u)); display: flex; align-items: baseline; gap: calc(19 * var(--u)); line-height: 1; white-space: nowrap; }
+.precio b { font-size: calc(147 * var(--u)); font-weight: 800; letter-spacing: -0.02em; word-spacing: calc(-10 * var(--u)); }
+.precio span { font-size: calc(63 * var(--u)); font-weight: 600; position: relative; top: calc(-8 * var(--u)); }
+/* anual: «US$ 80 /año» es más ancho; se achica para no salirse del panel violeta */
+.precio.largo b { font-size: calc(126 * var(--u)); }
+.precio.largo span { font-size: calc(56 * var(--u)); top: calc(-6 * var(--u)); }
+.renueva { margin: calc(34 * var(--u)) 0 0 calc(2 * var(--u)); font-size: calc(41 * var(--u)); font-weight: 500; line-height: 1; }
+
+/* ---------- mitad oscura ---------- */
+.der { position: relative; }
+.caja { position: absolute; left: calc(52 * var(--u)); width: calc(720 * var(--u));
+  top: calc(50% + (155 + 62 - 512 - 6) * var(--u)); }
+.lista { list-style: none; margin: 0 0 0 calc(40 * var(--u)); padding: 0; }
+.lista li { display: flex; align-items: center; gap: calc(38 * var(--u)); height: calc(89 * var(--u));
+  font-size: calc(45 * var(--u)); font-weight: 560; letter-spacing: 0.006em; }
+.lista li:first-child { margin-top: calc(-22 * var(--u)); }
+.lista svg { width: calc(41 * var(--u)); height: calc(31 * var(--u)); flex: none; }
+.pago { margin-top: calc(76 * var(--u)); }
+/* PayPal topa su logo en 55 px de alto: en un botón de 129 quedaba chiquito. Se arma el botón 3,5 veces más chico
+   y se agranda entero (escala pareja, como el diseño C); el margen de abajo devuelve el lugar que ocupa a la vista. */
+paypal-button { --z: 3.5; display: block; width: calc(100% / var(--z)); height: calc(129 * var(--u) / var(--z));
+  transform: scale(var(--z)); transform-origin: 0 0; margin-bottom: calc(129 * var(--u) * (1 - 1 / var(--z)));
+  --paypal-button-border-radius: calc(22 * var(--u) / var(--z)); }
+body[data-estado="pagar"] .pago > [data-ver~="pagar"] { display: flow-root; } /* que ese margen no se junte con el de la letra chica */
+.boton { display: flex; align-items: center; justify-content: center; width: 100%; height: calc(104 * var(--u));
+  border-radius: calc(22 * var(--u)); border: calc(3 * var(--u)) solid #c0c1c5; color: #fff; text-decoration: none;
+  font-size: calc(38 * var(--u)); font-weight: 600; background: transparent; cursor: pointer; }
+.boton:hover { background: rgba(255,255,255,.06); }
+.boton:focus-visible { outline: 2px solid var(--violeta); outline-offset: 3px; }
+.letra-chica { margin: calc(44 * var(--u)) 0 0; text-align: center; color: var(--gris);
+  font-size: calc(34 * var(--u)); font-weight: 400; letter-spacing: 0.02em; line-height: 1.25; }
+.aviso { margin: calc(26 * var(--u)) 0 0; text-align: center; color: #fff; font-size: calc(30 * var(--u)); font-weight: 500; line-height: 1.3; min-height: 1.3em; }
+.esqueleto { height: calc(129 * var(--u)); border-radius: calc(22 * var(--u)); background: #15121f; animation: late 1.4s ease-in-out infinite; }
+@keyframes late { 50% { opacity: .55; } }
+
+/* estados: cargando · pagar · listo · error */
+[data-ver] { display: none; }
+body[data-estado="cargando"] [data-ver~="cargando"],
+body[data-estado="pagar"] [data-ver~="pagar"],
+body[data-estado="listo"] [data-ver~="listo"],
+body[data-estado="error"] [data-ver~="error"] { display: block; }
+.final { text-align: left; }
+.final .sello { width: calc(96 * var(--u)); height: calc(96 * var(--u)); border-radius: 50%; display: grid; place-items: center;
+  background: rgba(164,70,251,.16); border: calc(3 * var(--u)) solid var(--violeta); }
+.final .sello svg { width: calc(46 * var(--u)); height: calc(46 * var(--u)); }
+.final h2 { margin: calc(40 * var(--u)) 0 0; font-size: calc(64 * var(--u)); font-weight: 800; letter-spacing: -0.015em; line-height: 1.05; }
+.final p { margin: calc(24 * var(--u)) 0 0; color: var(--gris); font-size: calc(36 * var(--u)); font-weight: 500; line-height: 1.35; }
+
+@media (prefers-reduced-motion: reduce) { .esqueleto { animation: none; } }
+
+/* ---------- celular / ventana angosta: una columna ---------- */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  :root { --u: min(100vw / 820, 1px); }
+  body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; grid-auto-rows: 0; }
+  .izq { padding: calc(56 * var(--u)) calc(60 * var(--u)) calc(70 * var(--u)); }
+  .marca, .oferta { position: static; }
+  .oferta { margin-top: calc(90 * var(--u)); }
+  .der { grid-area: 2 / 1; padding: calc(70 * var(--u)) calc(50 * var(--u)) calc(90 * var(--u)); }
+  .caja { position: static; width: auto; }
+}
+</style>
+</head>
+<body data-estado="cargando">
+
+<section class="izq" aria-label="Plan">
+  <div class="marca">Skalix</div>
+  <div class="oferta">
+    <h1>Skalix Pro</h1>
+    <div class="precio"><b id="precio">US$ 8</b><span id="periodo">/mes</span></div>
+    <p class="renueva" id="renueva">Se renueva solo cada mes</p>
+  </div>
+</section>
+
+<main class="der">
+  <div class="caja">
+    <!-- pagar -->
+    <div data-ver="cargando pagar">
+      <ul class="lista">
+        <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Cofres automáticos</li>
+        <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Todos los overlays</li>
+        <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Voz por persona</li>
+        <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Tus propias imágenes</li>
+      </ul>
+      <div class="pago">
+        <div class="esqueleto" data-ver="cargando" aria-label="Cargando PayPal"></div>
+        <div data-ver="pagar">
+          <paypal-button id="btn-paypal" class="paypal-gold" hidden></paypal-button>
+          <a class="boton" id="respaldo" href="#" hidden>Pagar en la web de PayPal</a>
+        </div>
+        <p class="letra-chica" id="letra">Cancela cuando quieras</p>
+        <p class="letra-chica" id="legal-pago"><a href="/terminos/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Términos de uso</a> · <a href="/arrepentimiento/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Botón de arrepentimiento</a></p>
+        <p class="aviso" id="aviso" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <!-- listo -->
+    <div class="final" data-ver="listo">
+      <div class="sello"><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M4 16 L15 26 L37 4" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h2 id="listo-titulo">Listo, ya eres Pro</h2>
+      <p id="listo-texto">Tu Pro se activa solo en unos segundos. Ya puedes volver a Skalix.</p>
+    </div>
+
+    <!-- error -->
+    <div class="final" data-ver="error">
+      <h2 id="error-titulo">No se pudo abrir el pago</h2>
+      <p id="error-texto">Vuelve a Skalix y elige tu plan otra vez.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const SUB = /^I-[A-Z0-9]{6,40}$/;
+  const s = new URLSearchParams(location.search).get('s') || '';
+  const $ = (id) => document.getElementById(id);
+  const estado = (e) => { document.body.dataset.estado = e; };
+  const aviso = (t) => { $('aviso').textContent = t || ''; };
+  const error = (t, titulo) => { $('error-titulo').textContent = titulo || 'No se pudo abrir el pago'; $('error-texto').textContent = t; estado('error'); };
+  const fecha = (iso) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' });
+
+  const api = async (cuerpo) => {
+    try {
+      const r = await fetch('/api/paypal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+      return await r.json();
+    } catch { return { ok: false, motivo: 'No hay conexión. Revisa tu internet y vuelve a abrir este link.' }; }
+  };
+  const cargarScript = (src) => new Promise((ok, mal) => {
+    const t = document.createElement('script');
+    t.src = src; t.async = true; t.onload = ok; t.onerror = () => mal(new Error('sdk'));
+    document.head.appendChild(t);
+    setTimeout(() => mal(new Error('tiempo')), 15000);
+  });
+
+  let respaldoUrl = null;
+  // Si el botón de PayPal no carga (bloqueador, navegador viejo), queda el link directo a PayPal
+  const usarRespaldo = (texto) => {
+    $('btn-paypal').hidden = true;
+    if (respaldoUrl) { $('respaldo').href = respaldoUrl; $('respaldo').hidden = false; estado('pagar'); aviso(texto || ''); }
+    else error('PayPal no cargó. Vuelve a Skalix y elige tu plan otra vez.');
+  };
+  const pagado = (inicio) => {
+    if (inicio && new Date(inicio) > new Date(Date.now() + 3600e3)) $('listo-texto').textContent = 'Tu primer cobro llega el ' + fecha(inicio) + '. Ya puedes volver a Skalix.';
+    estado('listo');
+  };
+
+  (async () => {
+    // Abierta sola (sin ?s=): no es un error, solo se abrió por fuera de Skalix (pedido de Chucho, 5 dic)
+    if (!s.trim()) return error('Para pasarte a Pro, abre Skalix, entra a Suscripción y elige mes o año: ahí se arma tu link de pago.', 'Ábrela desde Skalix');
+    if (!SUB.test(s)) return error('Este link de pago no es válido. Vuelve a Skalix y elige tu plan otra vez.');
+    const d = await api({ accion: 'pagina', s });
+    if (!d || !d.ok) return error((d && d.motivo) || 'No se pudo abrir el pago. Inténtalo de nuevo en un rato.');
+
+    if (d.plan === 'anio') {
+      $('precio').textContent = 'US$ 80'; $('periodo').textContent = '/año'; $('precio').parentNode.classList.add('largo');
+      $('renueva').textContent = 'Se renueva solo cada año';
+      document.title = 'Pagar Skalix Pro · anual';
+    }
+    respaldoUrl = d.aprobar || null;
+    const futuro = d.inicio && new Date(d.inicio) > new Date(Date.now() + 3600e3);
+    if (futuro) $('letra').textContent = 'Hoy no se cobra nada: el primer cobro es el ' + fecha(d.inicio);
+
+    if (d.estado === 'active' || d.estado === 'approved') {
+      $('listo-titulo').textContent = 'Esta suscripción ya está activa';
+      $('listo-texto').textContent = 'No hace falta pagar de nuevo. Ya puedes volver a Skalix.';
+      return estado('listo');
+    }
+    if (d.estado !== 'approval_pending') return error('Este link de pago ya se usó o venció. Vuelve a Skalix y elige tu plan otra vez.');
+
+    try {
+      if (!window.paypal) await cargarScript(d.entorno === 'live' ? 'https://www.paypal.com/web-sdk/v6/core' : 'https://www.sandbox.paypal.com/web-sdk/v6/core');
+      const sdk = await window.paypal.createInstance({ clientId: d.client_id, components: ['paypal-subscriptions'], pageType: 'checkout' });
+      const metodos = await sdk.findEligibleMethods({ paymentFlow: 'RECURRING_PAYMENT', currencyCode: 'USD' });
+      if (!metodos.isEligible('paypal')) return usarRespaldo();
+      const crear = sdk.createPayPalSubscriptionSession || sdk.createPayPalSubscriptionPaymentSession;
+      const sesion = crear.call(sdk, {
+        onApprove: () => pagado(d.inicio),
+        onCancel: () => aviso('No se cobró nada. Puedes intentarlo de nuevo cuando quieras.'),
+        onError: () => usarRespaldo('PayPal tuvo un problema. Prueba con este botón.'),
+      });
+      const btn = $('btn-paypal');
+      btn.addEventListener('click', async () => {
+        aviso('');
+        // La suscripción ya existe: se le pasa a PayPal ya resuelta (sin await antes, para no perder la ventana)
+        try { await sesion.start({ presentationMode: 'auto' }, Promise.resolve({ subscriptionId: s })); }
+        catch { usarRespaldo('PayPal tuvo un problema. Prueba con este botón.'); }
+      });
+      btn.hidden = false;
+      estado('pagar');
+    } catch { usarRespaldo(); }
+  })();
+})();
+</script>
+</body>
+</html>

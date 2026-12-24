@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Escena · Skalix</title>
+<!-- 18 nov (3) · Chucho: más estilos. Anton para el estilo premium (si no está ya cargada). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<style>
+  /* Paquete Neón · Miami (16 nov 2026, pedido de Chucho). Pantallas completas para OBS: ?modo=empezando | vuelvo | fin.
+     Atardecer, sol de neón, mar, ciudad y palmeras dibujados acá, y los personajes del paquete (sprites/neon-*.webp).
+     ⛔ Nada de un juego. Se diseña a 1920x1080 y se escala; en vertical (1080x1920) se ajusta al ancho.
+     Todo lo que se mueve es transform u opacity. */
+  @font-face { font-family: SkxU; src: url(fuentes/Unbounded-latin.woff2) format("woff2"); font-weight: 200 900; }
+  @font-face { font-family: SkxG; src: url(fuentes/Geist-latin.woff2) format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: linear-gradient(180deg, #1a0b3d 0%, #4a1670 30%, #b02a85 50%, #ff6a7a 58%, #24124a 58.2%, #0d0a26 100%); }
+  .esc { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; margin: -540px 0 0 -960px; overflow: hidden; font-family: SkxG, "Segoe UI", sans-serif; }
+  .cielo { position: absolute; inset: 0 0 42% 0; background: linear-gradient(180deg, #1a0b3d 0%, #4a1670 38%, #b02a85 72%, #ff6a7a 100%); }
+  .estrella { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; }
+  /* 23 nov · Rendimiento (el overlay gastaba 454 ms/s de CPU en reposo, sin que pasara nada). Regla: lo que se mueve va en un contenedor SIN
+     filtros ni máscaras; el glow/sombra/máscara va en el hijo, que queda quieto y se pinta una sola vez. Todo lo infinito es CSS con la clase
+     .anim-reposo (así body.liviano / body.quieto de _comun.js lo pausan; las animaciones de element.animate() no obedecen eso). */
+  .sol { position: absolute; left: 50%; bottom: 42%; width: 560px; height: 560px; margin-left: -280px; transform: translateY(50%); animation: solLate 3s ease-in-out infinite alternate; }
+  .sol i { position: absolute; inset: 0; border-radius: 50%;
+    background: linear-gradient(180deg, #ffe066 10%, #ffad4a 45%, #ff4f9a 80%);
+    -webkit-mask: linear-gradient(#000 0 50%, transparent 50% 54%, #000 54% 60%, transparent 60% 64%, #000 64% 69%, transparent 69% 74%, #000 74% 78%, transparent 78%);
+            mask: linear-gradient(#000 0 50%, transparent 50% 54%, #000 54% 60%, transparent 60% 64%, #000 64% 69%, transparent 69% 74%, #000 74% 78%, transparent 78%);
+    filter: drop-shadow(0 0 40px rgba(255, 120, 150, .8)); }
+  @keyframes solLate { to { transform: translateY(50%) scale(1.03); } }
+  @keyframes titila { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+  @keyframes brilla { 0%, 100% { opacity: .25; } 50% { opacity: .8; } }
+  @keyframes oleaje { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
+  @keyframes mece { from { rotate: -1.5deg; } to { rotate: 1.5deg; } }
+  @keyframes tuboNeon { 50% { opacity: .82; } }
+  @keyframes flotaPj { to { translate: 0 -10px; rotate: var(--g, 3deg); } }
+  /* las 40 estrellas ya no se animan una por una: 4 capas (cada una con sus estrellas fijas) que titilan con opacity */
+  .grupo-est { position: absolute; inset: 0; animation: titila 3s ease-in-out infinite; }
+  .reflejo .rg { position: absolute; inset: 0; animation: brilla 2s ease-in-out infinite; }
+  .palma.izq { animation: mece 3800ms ease-in-out infinite alternate; }
+  .palma.der { animation: mece 4500ms ease-in-out infinite alternate; }
+  .ciudad { position: absolute; left: 0; right: 0; bottom: 42%; height: 260px; }
+  .mar { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: linear-gradient(180deg, #2a1350 0%, #160c35 45%, #0b0820 100%); overflow: hidden; }
+  .reflejo { position: absolute; left: 50%; top: 0; width: 520px; margin-left: -260px; height: 100%; }
+  .reflejo i { position: absolute; left: 0; right: 0; height: 6px; border-radius: 3px; background: linear-gradient(90deg, transparent, #ff8fa8, #ffd37a, #ff8fa8, transparent); }
+  .ola { position: absolute; left: -10%; width: 120%; height: 3px; background: linear-gradient(90deg, transparent, rgba(63, 230, 255, .55), transparent 40%, rgba(255, 79, 179, .45), transparent 80%); animation: oleaje 5s ease-in-out infinite alternate; }
+  .palma { position: absolute; bottom: 0; height: 760px; transform-origin: 50% 100%; }
+  .palma path { fill: #0d0620; }
+  .orilla { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(180deg, transparent, rgba(10, 6, 24, .9) 60%); }
+  .centro { position: absolute; left: 0; right: 0; top: 140px; display: grid; justify-items: center; gap: 22px; text-align: center; }
+  .titulo { animation: tuboNeon 2600ms 1200ms ease-in-out infinite; font: 800 128px/1 SkxU, "Segoe UI", sans-serif; letter-spacing: .01em; color: #fff; white-space: nowrap; transform: skewX(-8deg);
+    text-shadow: 0 0 6px #fff, 0 0 18px #ff4fb3, 0 0 42px #ff1f9e, 0 0 80px rgba(255, 31, 158, .6); }
+  .sub { font: 700 44px/1.1 SkxG, "Segoe UI", sans-serif; color: #e9fdff; text-shadow: 0 0 6px #3fe6ff, 0 0 18px rgba(63, 230, 255, .8); }
+  .cuenta { margin-top: 6px; padding: 14px 40px 16px; border-radius: 26px; background: rgba(13, 8, 32, .82); box-shadow: 0 0 0 3px rgba(255, 216, 74, .8), 0 0 26px rgba(255, 181, 71, .5);
+    font: 800 92px/1 SkxU, "Segoe UI", sans-serif; color: #ffd84a; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px #ffb547, 0 0 30px rgba(255, 157, 0, .8); }
+  .cuenta[hidden] { display: none; }
+  .elenco { position: absolute; left: 0; right: 0; bottom: 70px; display: flex; justify-content: center; align-items: flex-end; gap: 90px; }
+  /* cada personaje va en un .pj (el que entra, sale y flota) y el doble drop-shadow queda fijo en la imagen de adentro */
+  .elenco .pj { display: block; line-height: 0; transform-origin: 50% 100%; animation: flotaPj var(--d, 1.3s) 700ms ease-in-out infinite alternate; }
+  .elenco .pj img { display: block; height: 270px; width: auto; filter: drop-shadow(0 14px 14px rgba(0, 0, 0, .6)) drop-shadow(0 0 20px rgba(255, 79, 179, .35)); }
+  .elenco .pj.grande img { height: 330px; }
+  .pie { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 26px; border-radius: 99px;
+    background: rgba(13, 8, 32, .78); box-shadow: 0 0 0 2px rgba(255, 79, 179, .7), 0 0 18px rgba(255, 79, 179, .45); color: #fff; font: 700 30px/1 SkxG, "Segoe UI", sans-serif; white-space: nowrap; }
+  .pie[hidden] { display: none; }
+  .pie i { width: 12px; height: 12px; border-radius: 50%; background: #ff2f4f; box-shadow: 0 0 10px #ff2f4f; }
+  /* 18 nov (3) · Chucho: más estilos. Clave estiloEscena = atardecer (el de siempre) | noche | premium. Se pone como clase en <body>.
+     ?estilo= en la URL sirve para previsualizar. Solo se animan transform y opacity. */
+  .marco, .luna { display: none; }
+
+  /* ---- NOCHE: la misma composición, de noche. Luna pálida en vez del sol, estrellas, ventanas de neón, siluetas oscuras ---- */
+  body.noche { background: linear-gradient(180deg, #0a0620 0%, #2a0b4a 38%, #5a1460 58%, #1a0a3a 58.2%, #07041a 100%); }
+  body.noche .cielo { background: linear-gradient(180deg, #0a0620 0%, #2a0b4a 55%, #5a1460 100%); }
+  body.noche .estrella { box-shadow: 0 0 8px #fff, 0 0 14px rgba(160, 220, 255, .6); }
+  body.noche .sol { display: none; }
+  body.noche .luna { display: block; position: absolute; left: 50%; bottom: 42%; width: 340px; height: 340px; margin-left: -170px; bottom: calc(42% + 6px); transform: translateY(0); border-radius: 50%;
+    background: radial-gradient(circle at 36% 34%, #ffffff 0%, #fff6e0 38%, #f3e2c4 100%);
+    box-shadow: 0 0 60px 20px rgba(255, 246, 224, .45), 0 0 160px 70px rgba(255, 79, 179, .35), 0 0 260px 120px rgba(63, 230, 255, .18); }
+  body.noche .luna::before, body.noche .luna::after { content: ""; position: absolute; border-radius: 50%; background: rgba(190, 170, 150, .28); }
+  body.noche .luna::before { left: 58%; top: 26%; width: 76px; height: 76px; }
+  body.noche .luna::after { left: 24%; top: 56%; width: 120px; height: 120px; opacity: .8; }
+  body.noche .ciudad rect[fill="#2b1250"] { fill: #0a0420; }
+  body.noche .ciudad rect[opacity] { opacity: 1; filter: drop-shadow(0 0 4px currentColor); }
+  body.noche .mar { background: linear-gradient(180deg, #1c0b40 0%, #0f0828 45%, #05030f 100%); }
+  body.noche .reflejo i { background: linear-gradient(90deg, transparent, #3fe6ff, #ff8fd0, #3fe6ff, transparent); }
+  body.noche .palma path { fill: #05020f; }
+  body.noche .titulo { text-shadow: 0 0 4px #fff, 0 0 14px #ff4fb3, -4px 0 22px #3fe6ff, 4px 0 34px #ff1f9e, 0 0 80px rgba(255, 31, 158, .7); }
+  body.noche .sub { text-shadow: 0 0 6px #3fe6ff, 0 0 20px #3fe6ff, 0 0 36px rgba(255, 79, 179, .7); }
+  body.noche .cuenta { color: #7ff3ff; box-shadow: 0 0 0 3px rgba(63, 230, 255, .85), 0 0 28px rgba(63, 230, 255, .6), 0 0 44px rgba(255, 79, 179, .35); text-shadow: 0 0 10px #3fe6ff, 0 0 30px rgba(255, 79, 179, .9); }
+
+  /* ---- PREMIUM: el atardecer enmarcado con arte/marco-premium.webp (encima de todo, no recibe clics) y título/cuenta en la barra arte/barra-premium.webp ---- */
+  body.premium .marco { display: block; position: fixed; inset: 0; z-index: 9; pointer-events: none; background: url(arte/marco-premium.webp) 0 0 / 100% 100% no-repeat; }
+  body.premium .centro { top: 150px; gap: 14px; }
+  body.premium .titulo, body.premium .cuenta { box-sizing: border-box; display: flex; align-items: center; justify-content: center; margin: 0; border-radius: 0; transform: none;
+    background: url(arte/barra-premium.webp) 0 0 / 100% 100% no-repeat; font: 400 104px/1 Anton, Impact, "Segoe UI", sans-serif; letter-spacing: .04em; color: #fff; text-shadow: none; box-shadow: none; white-space: nowrap; }
+  /* la cápsula oscura va de 7.8% a 92% en x y de 25% a 75% en y: el texto vive ahí dentro */
+  body.premium .titulo { width: 1300px; height: 199px; padding: 0 8.5% 0 8.3%; }
+  body.premium .cuenta { width: 640px; height: 98px; padding: 0 8.5% 0 8.3%; font-size: 46px; font-variant-numeric: tabular-nums; }
+  body.premium .cuenta[hidden] { display: none; }
+  body.premium .sub { font-weight: 700; }
+  /* el marco come ~6% abajo: el pie y los personajes suben para no quedar tapados */
+  body.premium .elenco { bottom: 112px; }
+  body.premium .elenco .pj img { height: 250px; }
+  body.premium .elenco .pj.grande img { height: 300px; }
+  body.premium .pie { bottom: 54px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="esc">
+  <div class="cielo"></div>
+  <div class="sol anim-reposo"><i></i></div>
+  <div class="luna"></div>
+  <svg class="ciudad" viewBox="0 0 1920 260" preserveAspectRatio="none" aria-hidden="true"></svg>
+  <div class="mar"><div class="reflejo"></div></div>
+  <svg class="palma izq anim-reposo" viewBox="0 0 400 760" style="left:-40px" aria-hidden="true"><path d="M190 760 C196 600 186 440 150 300 L164 296 C202 440 214 600 210 760 Z M152 300 C108 250 50 250 10 290 C60 262 110 266 152 300 Z M152 300 C134 230 84 190 20 190 C86 206 124 244 152 300 Z M152 300 C176 226 240 196 312 206 C244 214 190 246 152 300 Z M152 300 C214 262 290 274 340 330 C282 296 214 288 152 300 Z M152 300 C160 236 140 170 96 120 C150 162 170 230 152 300 Z"/></svg>
+  <svg class="palma der anim-reposo" viewBox="0 0 400 760" style="right:-60px;height:640px;transform:scaleX(-1)" aria-hidden="true"><path d="M190 760 C196 600 186 440 150 300 L164 296 C202 440 214 600 210 760 Z M152 300 C108 250 50 250 10 290 C60 262 110 266 152 300 Z M152 300 C134 230 84 190 20 190 C86 206 124 244 152 300 Z M152 300 C176 226 240 196 312 206 C244 214 190 246 152 300 Z M152 300 C214 262 290 274 340 330 C282 296 214 288 152 300 Z M152 300 C160 236 140 170 96 120 C150 162 170 230 152 300 Z"/></svg>
+  <div class="orilla"></div>
+  <div class="centro"><div class="titulo anim-reposo"></div><div class="sub"></div><div class="cuenta" hidden></div></div>
+  <div class="elenco"></div>
+  <div class="pie" hidden><i></i><span></span></div>
+</div>
+<div class="marco"></div>
+<script src="_comun.js"></script>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  const ID = P.get('o') || 'escena';
+  const MODOS = {
+    empezando: { titulo: 'EMPEZANDO PRONTO', sub: 'Pongan algo para tomar, ya arrancamos' },
+    vuelvo: { titulo: 'VUELVO ENSEGUIDA', sub: 'No se vayan, que esto sigue' },
+    fin: { titulo: 'GRACIAS POR VER', sub: 'Nos vemos en el próximo directo' },
+  };
+  // modo · usuario (texto del pie, ej. «@tuusuario») · minutos (cuenta regresiva de «empezando») · sub (frase propia)
+  const CFG = { modo: P.get('modo') || 'empezando', usuario: P.get('usuario') || '', minutos: Number(P.get('minutos')) || 0, sub: '', estiloEscena: P.get('estilo') || 'atardecer' };
+  const $ = (s) => document.querySelector(s);
+  const esc = $('.esc');
+  function escalar() {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    esc.style.scale = String(+k.toFixed(4));
+  }
+  addEventListener('resize', escalar); escalar();
+
+  // ciudad: edificios con ventanas encendidas (se dibuja una vez)
+  (function ciudad() {
+    const s = $('.ciudad'); let x = 0, html = '';
+    while (x < 1920) {
+      // el centro queda libre para el sol: ahí van edificios bajos
+      const centro = x > 640 && x < 1280;
+      const w = 40 + Math.random() * 90, h = centro ? 20 + Math.random() * 40 : 70 + Math.random() * 170, y = 260 - h;
+      html += '<rect x="' + x.toFixed(0) + '" y="' + y.toFixed(0) + '" width="' + w.toFixed(0) + '" height="' + h.toFixed(0) + '" fill="#2b1250"/>';
+      for (let wy = y + 12; wy < 250; wy += 18) for (let wx = x + 8; wx < x + w - 8; wx += 16)
+        if (Math.random() < .28) html += '<rect x="' + wx.toFixed(0) + '" y="' + wy.toFixed(0) + '" width="6" height="8" fill="' + (Math.random() < .5 ? '#ff8fd0' : '#7ff3ff') + '" opacity=".85"/>';
+      x += w + 4;
+    }
+    s.innerHTML = html;
+  })();
+  // estrellas del cielo que titilan: 40 estrellas fijas repartidas en 4 capas; cada capa titila entera (4 animaciones de opacity en vez de 40)
+  const DUR_EST = [2300, 3100, 3900, 4900];
+  const capasEst = DUR_EST.map((d, g) => {
+    const c = document.createElement('div'); c.className = 'grupo-est anim-reposo';
+    c.style.animationDuration = d + 'ms'; c.style.animationDelay = (-g * 830) + 'ms';
+    $('.cielo').appendChild(c); return c;
+  });
+  for (let i = 0; i < 40; i++) {
+    const e = document.createElement('i'); e.className = 'estrella';
+    e.style.left = (Math.random() * 100) + '%'; e.style.top = (Math.random() * 38) + '%';
+    capasEst[Math.floor(Math.random() * capasEst.length)].appendChild(e);
+    Math.random();   // (se conserva la cantidad de números al azar de antes: así las capturas antes/después son comparables)
+  }
+  // reflejo del sol en el agua (9 rayas en 3 capas que respiran) y olas que pasan (CSS, ver .ola)
+  const capasRef = [0, 1, 2].map((g) => {
+    const c = document.createElement('div'); c.className = 'rg anim-reposo';
+    c.style.animationDuration = (1900 + g * 450) + 'ms'; c.style.animationDelay = (-g * 520) + 'ms';
+    $('.reflejo').appendChild(c); return c;
+  });
+  for (let i = 0; i < 9; i++) {
+    const r = document.createElement('i'); r.style.top = (14 + i * 34) + 'px'; r.style.transform = 'scaleX(' + (1 - i * .09).toFixed(2) + ')';
+    capasRef[i % 3].appendChild(r);
+  }
+  for (let i = 0; i < 6; i++) {
+    const o = document.createElement('i'); o.className = 'ola anim-reposo'; o.style.top = (60 + i * 64) + 'px'; o.style.animationDuration = (5000 + i * 900) + 'ms';
+    $('.mar').appendChild(o);
+  }
+
+  // elenco: tres personajes del paquete que se turnan
+  const PJ = ['flamenco', 'palmera', 'auto', 'casete', 'radio', 'motel', 'sirena', 'plata', 'cocodrilo', 'trago', 'moto', 'telefono', 'salvavidas', 'hotel', 'cafecito', 'sol'];
+  let mezcla = PJ.slice().sort(() => Math.random() - .5), turno = 0;
+  function elenco() {
+    const cont = $('.elenco'), viejos = [...cont.children];
+    viejos.forEach((v, i) => v.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px) scale(.6)', opacity: 0 }], { duration: 300, delay: i * 70, fill: 'forwards', easing: 'ease-in' }).onfinish = () => v.remove());
+    setTimeout(() => {
+      for (let i = 0; i < 3; i++) {
+        // el .pj lleva la entrada y el flotado; la imagen de adentro lleva el drop-shadow quieto (ver CSS)
+        const im = document.createElement('div'); im.className = 'pj anim-reposo' + (i === 1 ? ' grande' : '');
+        im.style.setProperty('--d', (1300 + i * 200) + 'ms'); im.style.setProperty('--g', (i % 2 ? 3 : -3) + 'deg');
+        const foto = document.createElement('img'); foto.alt = ''; foto.src = 'sprites/neon-' + mezcla[(turno + i) % mezcla.length] + '.webp'; im.appendChild(foto);
+        cont.appendChild(im);
+        im.animate([{ transform: 'translateY(80px) scale(.3)', opacity: 0 }, { transform: 'translateY(-24px) scale(1.08, .94)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }],
+          { duration: 620, delay: i * 120, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'backwards' });
+      }
+      turno += 3;
+    }, viejos.length ? 380 : 0);
+  }
+
+  // textos y cuenta regresiva
+  let hasta = 0;
+  // 18 nov (3) · Chucho: más estilos. estiloEscena (o ?estilo= en la URL) → clase en <body>; cualquier otro valor cae en «atardecer».
+  const ESTILOS = ['atardecer', 'noche', 'premium'];
+  function aplicar() {
+    const est = ESTILOS.includes(CFG.estiloEscena) ? CFG.estiloEscena : 'atardecer';
+    ESTILOS.forEach((e) => document.body.classList.toggle(e, e === est));
+    const m = MODOS[CFG.modo] || MODOS.empezando;
+    $('.titulo').textContent = m.titulo;
+    $('.sub').textContent = String(CFG.sub || m.sub).slice(0, 60);
+    const pie = $('.pie');
+    pie.hidden = !CFG.usuario; pie.querySelector('span').textContent = String(CFG.usuario || '').slice(0, 40);
+    const c = $('.cuenta');
+    if (CFG.modo === 'empezando' && CFG.minutos > 0) { if (!hasta) hasta = Date.now() + CFG.minutos * 60e3; c.hidden = false; } else { c.hidden = true; hasta = 0; }
+  }
+  setInterval(() => {
+    if (!hasta) return;
+    const s = Math.max(0, Math.round((hasta - Date.now()) / 1000));
+    $('.cuenta').textContent = s ? String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : '¡YA!';
+  }, 250);
+  function tomarConfig(c) { if (c && c[ID]) { SKX.aplicarConfig(c, ID); const modo = CFG.modo, est = CFG.estiloEscena; Object.assign(CFG, c[ID]); if (P.get('modo')) CFG.modo = modo; if (P.get('estilo')) CFG.estiloEscena = est; aplicar(); } }
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarConfig(e.data.config); });
+  if (!(P.has('vista') || P.has('demo'))) {
+    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+  }
+  aplicar();
+  // el título entra con parpadeo de tubo de neón
+  $('.titulo').animate([{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .45 }, { opacity: .5, offset: .6 }, { opacity: 1 }], { duration: 1100, fill: 'backwards' });
+  // (el pulso suave del título que sigue a la entrada es CSS: .titulo { animation: tuboNeon }, así se pausa con body.liviano)
+  elenco(); if (!SKXM.on) setInterval(elenco, 9000);   // 9 dic 2026 · tarjeta 402: en muestra el elenco no rota solo
+  // 9 dic 2026 · tarjeta 402: muestra (galería): no hay red que cortar (con ?vista no lee). El ejemplo es la siguiente tanda del elenco, solo cuando la galería lo pide.
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado(ID);
+    SKXM.alEjemplo(() => elenco(), 2500);
+    SKXM.pintado();
+  }
+</script>
+</body>
+</html>

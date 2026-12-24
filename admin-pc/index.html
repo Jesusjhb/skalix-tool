@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b0b10">
+<meta name="referrer" content="no-referrer">
+<title>Skalix Admin · PC (prueba)</title>
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/admin/apple-touch-icon-180.png">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/admin-pc/panel.css">
+<script src="/admin-pc/admin.js" defer></script>
+</head>
+<body class="cel">
+<!-- 23 dic 2026 · admin-pc v2 · panel nuevo calcado de la maqueta aprobada (PC y celular). Prueba en /admin-pc/: el Admin de siempre sigue en /admin/. La página va vacía: todo sale de POST /api/admin y se pinta con textContent. -->
+<div id="aviso" class="aviso" role="status"></div>
+
+<main id="entrada" hidden>
+  <section class="tarjeta" id="paso-huella" hidden>
+    <h2>Entrar con tu huella</h2>
+    <p>Si este equipo ya está registrado, confírmalo con tu huella, tu cara o el PIN del equipo. Sin Twitch y sin clave.</p>
+    <button type="button" id="hu-entrar" class="grande">Entrar con huella</button>
+    <p class="chica">¿Equipo nuevo? Entra con Twitch y tu clave y agrégalo en «Dispositivos y huella».</p>
+  </section>
+
+  <section class="tarjeta" id="paso-twitch">
+    <h2>1. Entrar con Twitch</h2>
+    <p>Toca el botón, aprueba en Twitch con tu cuenta y vuelve aquí.</p>
+    <button type="button" id="tw-empezar" class="grande">Entrar con Twitch</button>
+    <div id="tw-codigo" hidden>
+      <p>Tu código de Twitch:</p>
+      <p class="codigo" id="tw-user-code"></p>
+      <a id="tw-abrir" class="boton grande" target="_blank" rel="noopener noreferrer">Abrir Twitch</a>
+      <p class="chica">Esperando que apruebes…</p>
+    </div>
+  </section>
+
+  <section class="tarjeta" id="paso-clave" hidden>
+    <h2>2. Clave de admin</h2>
+    <form id="form-clave" action="/admin-pc/" method="post" autocomplete="on">
+      <input type="text" name="username" id="usuario-fijo" value="skalix-admin" autocomplete="username" readonly hidden>
+      <label for="clave">Clave de admin</label>
+      <input type="password" name="password" id="clave" autocomplete="current-password" required minlength="16" maxlength="200">
+      <button type="submit" id="clave-ok" class="grande">Entrar</button>
+    </form>
+    <p class="chica">La clave solo vive en la memoria de esta página. Si quieres que no te la pida, deja que el gestor de contraseñas la guarde.</p>
+  </section>
+</main>
+
+<main id="app" hidden>
+  <aside class="lado" id="lado" aria-label="Menú">
+    <div class="marca"><img src="/admin/icon-192.png" alt="" width="38" height="38"><div><b>Skalix Admin</b><span>Panel interno</span></div></div>
+    <nav id="menu" aria-label="Secciones"></nav>
+    <div class="yo"><div class="p" aria-hidden="true">A</div><div><b>Admin</b><small>Entró con Twitch</small></div><button type="button" id="salir" class="sal" aria-label="Cerrar sesión" title="Cerrar sesión" hidden></button></div>
+  </aside>
+  <div class="cuerpom">
+    <header class="barra" id="barra"></header>
+    <div id="vista" class="area"></div>
+  </div>
+</main>
+<nav class="navm" id="nav" aria-label="Navegación principal" hidden></nav>
+<div id="capa"></div>
+</body>
+</html>

@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Juega conmigo</title>
+<!-- 25 nov 2026 · «Juega conmigo» (fila para jugar con el streamer). Chucho aprobó juega-conmigo-v1.png (3 estilos, calcados midiendo la imagen).
+     estiloJuega: 'lista' (de fábrica) | 'franja' | 'tarjeta'.   piel: 'skalix' (de fábrica, neutra) | 'ciudad' | 'battle' | 'bloques' | 'shooter' (pieles.css: cambian FONDO y COLORES, nunca el diseño; ?piel= manda sobre la config; online también por postMessage {config:{juega:{piel}}}).   Cada estilo se dibuja en «unidades de imagen» (1 u = 1 px de la imagen de ChatGPT) y la
+     página lo escala a TODO EL ANCHO de la ventana (como un lienzo): lo que importa al elegir el tamaño de la fuente de navegador es el ANCHO; el alto
+     lo pone el contenido, anclado arriba (lo de abajo queda transparente). Tamaños recomendados (ancho × alto; el alto alcanza para la fila completa):
+       lista   420 × 890   (diseño 354 × 750 u, ×1,19)      franja  1080 × 510  (731 × 346 u, ×1,48)      tarjeta  900 × 616  (801 × 548 u, ×1,12)
+     · Datos locales: GET /juega/estado → { abierta, jugando:{nombre,foto,plat,prioridad}|null, fila:[{nombre,foto,plat,prioridad}], total }
+       prioridad = 'regalo' | 'sub' | 'club' | 'vip' | null. EventSource('/juega/eventos?avisos=1') → { tipo:'juega', estado }.
+       «N en la fila» = estado.total (si no viene, fila.length). Se muestran las primeras 4 de `fila` (+ el que juega); sin «+M» (el número ya lo dice).
+     · Datos online (o.html): postMessage { juega: estado } y { config: { juega: { estiloJuega } } }. Si llega uno, se cierra el SSE y no se pide más nada por red.
+       Sin servidor (404 en /juega/estado) el overlay se queda esperando el postMessage, sin reintentos ni errores.
+     · ?vista = quieto y lleno (miniatura), sin red; acepta postMessage. ?demo = datos de ejemplo con caras ficticias (img/juega-demo/). ?estilo= manda sobre la config.
+       ?fondo=verde para pruebas. Config cada 5 s de /config-overlay?o=juega (clave 'juega' en config-overlays.js).
+     · Estados: sin estado todavía = nada; sin nadie = «Escribe !jugar para entrar» destacado; cerrada = «La fila está cerrada»; foto faltante = inicial en círculo.
+     · Rendimiento: en reposo 0 rAF y 0 animaciones; al cambiar entran con un fundido de 300 ms (solo opacity/transform) los que son nuevos.
+       _comun.js (si está) da SKX.liviano (sin la entrada animada). prefers-reduced-motion: sin animación. Sin filtros ni sombras animadas.
+     Letra: Poppins 800 (títulos) y Geist (resto), locales en fuentes/. Paisaje: solo en las pieles con arte (ciudad = img/ultimos-miami-tarjeta.webp de la app; battle/bloques/shooter = img/pieles/<id>.webp, escena 1536×1024 con cover anclada abajo); skalix lleva una luz de acento (--p-resplandor), sin paisaje. -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+  --p-sobre-acento: #ffffff;   /* 2 dic: texto sobre el relleno del color (oscuro con colores claros) */
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<script src="colores-overlay.js"></script>   <!-- 2 dic: Color (window.SkalixColor) -->
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Geist", "Poppins", "Segoe UI", system-ui, sans-serif; color: var(--p-texto); }
+  #lienzo { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; padding: 24px; pointer-events: none; }
+  #lienzo:empty { display: none; }
+
+  /* tubo de neón: borde con degradado violeta → rosa + brillo estático; adentro, el vidrio */
+  .panel { position: relative; box-sizing: border-box; border-radius: 30px; padding: 7px; border: 4px solid transparent;
+    background: linear-gradient(rgb(var(--p-panel-rgb)), rgb(var(--p-panel-rgb))) padding-box, linear-gradient(150deg, var(--p-acento-2) 0%, var(--p-acento) 55%, var(--p-acento-claro) 100%) border-box;
+    box-shadow: 0 0 2px var(--p-texto), 0 0 7px rgba(var(--p-borde-rgb),.95), 0 0 18px rgba(var(--p-borde-rgb),.8), 0 0 38px rgba(var(--p-borde-rgb),.45), inset 0 0 10px rgba(var(--p-acento-rgb),.55); }
+  .vid { position: relative; border-radius: 21px; overflow: hidden; box-sizing: border-box; border: 1px solid rgba(var(--p-acento-2-rgb),.4);
+    background: linear-gradient(180deg, var(--p-panel-1) 0%, rgb(var(--p-panel-rgb)) 40%, var(--p-panel-2) 100%);
+    box-shadow: inset 0 0 14px rgba(var(--p-acento-2-rgb),.45); }
+  .vid::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5), rgba(255,255,255,0)); opacity: .55; }
+  /* paisaje Miami tenue detrás del vidrio (arriba a la derecha), con fundido hacia abajo */
+  .cab { position: relative; }
+  .cab::before { content: ''; position: absolute; inset: 0; z-index: 0; background: var(--p-resplandor);
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 0, #000 55%, transparent 100%); }
+  /* ciudad = la «Miami» de hoy (arte de la app) */
+  html[data-piel="ciudad"] .cab { background: linear-gradient(180deg, rgba(var(--p-acento-rgb),.2), rgba(var(--p-acento-rgb),0) 85%); }
+  html[data-piel="ciudad"] .cab::before { background: url("img/ultimos-miami-tarjeta.webp") right var(--bx, 0) top var(--by, 0) / auto var(--bh, 100%) no-repeat; opacity: .78; }
+  /* battle / bloques / shooter: la escena de su piel (--p-arte, 1536×1024) con cover, anclada abajo (--arte-pos), con un velo del color del panel para que el título se lea; sin el archivo queda solo la luz de acento */
+  html[data-piel="battle"] .cab::before, html[data-piel="bloques"] .cab::before, html[data-piel="shooter"] .cab::before {
+    background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .62) 0%, rgba(var(--p-panel-rgb), .18) 100%), var(--p-arte) var(--arte-pos, center bottom) / cover no-repeat, radial-gradient(120% 90% at 85% 0%, rgba(var(--p-acento-rgb), .28), transparent 60%);
+    opacity: var(--p-arte-opacidad); }
+  .chispa { position: absolute; width: 22px; height: 22px; right: -6px; top: -7px; z-index: 3;
+    background: radial-gradient(circle, rgba(255,255,255,.95) 0, rgba(var(--p-acento-rgb),.5) 28%, rgba(var(--p-acento-rgb),0) 62%); }
+  .chispa::after { content: ''; position: absolute; inset: 2px; background: #fff; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+
+  .tit { font-family: "Poppins", "Geist", sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; text-shadow: 0 2px 8px rgba(0,0,0,.55); }
+  .tit b { display: block; font-weight: 800; }
+  .rs, .tit .rs { background: linear-gradient(180deg, var(--p-acento-claro) 0%, var(--p-acento) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  .sub { font-weight: 500; color: var(--p-texto); white-space: nowrap; }
+  .sub b { font-weight: 800; }
+  .sub.cerr { color: var(--p-acento-claro); font-weight: 700; }
+  .num { font-weight: 800; color: var(--p-acento); background: linear-gradient(180deg, var(--p-acento-claro), var(--p-acento)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .linea { height: 2px; background: linear-gradient(90deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.9) 50%, rgba(var(--p-acento-rgb),0)); }
+
+  /* persona: foto redonda (o inicial) + nombre */
+  .av { position: relative; flex: none; border-radius: 50%; box-sizing: border-box; width: var(--d); height: var(--d); overflow: hidden;
+    border: 2.5px solid var(--p-acento-claro); background: radial-gradient(circle at 40% 30%, var(--p-acento-2), var(--p-panel-1)); box-shadow: 0 0 9px rgba(var(--p-acento-2-rgb),.85), inset 0 0 6px rgba(0,0,0,.4); }
+  .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .av i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; font-size: calc(var(--d) * .46); color: var(--p-sobre-acento); text-transform: uppercase;
+    background: linear-gradient(145deg, var(--p-acento-2), var(--p-acento)); }
+  .nom { font-weight: 800; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--p-texto); text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .mk { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; }
+  .mk svg { flex: none; }
+  .mk .g1, .mk .v1 { fill: var(--p-oro); } .mk .g2 { fill: var(--p-oro-claro); } .mk .g3 { fill: var(--p-acento); }
+  .mk .s1 { fill: var(--p-acento-claro); } .mk .c1 { fill: var(--p-acento); } .mk .v2 { fill: none; stroke: rgba(0,0,0,.35); stroke-width: 1; }
+  .mk.regalo, .mk.vip { color: var(--p-oro); } .mk.sub { color: var(--p-acento-claro); } .mk.club { color: var(--p-acento); }
+  .jug { display: inline-block; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--p-texto); white-space: nowrap; box-sizing: border-box;
+    background: linear-gradient(90deg, rgba(var(--p-acento-rgb),.62), rgba(var(--p-acento-2-rgb),.5)); border: 1px solid rgba(var(--p-borde-rgb),.8); box-shadow: 0 0 8px rgba(var(--p-borde-rgb),.5), inset 0 0 6px rgba(var(--p-acento-rgb),.35); }
+  /* 2 dic: con un color claro (Blanco, Dorado…) el cartel va relleno y con letra oscura, y la fila de quien juega se oscurece */
+  html[data-claro] .jug { background: var(--p-acento); color: var(--p-sobre-acento); }
+  html[data-claro] .lista .f.ahora, html[data-claro] .tarjeta .ahora { background: linear-gradient(180deg, rgba(var(--p-acento-rgb),.2), rgba(var(--p-acento-2-rgb),.16)); box-shadow: 0 0 8px rgba(var(--p-acento-rgb),.6), inset 0 0 14px rgba(var(--p-acento-rgb),.2); }
+
+  /* nombres largos: la página achica la letra hasta ~70 %; si aún no entra, 2 líneas como máximo y recién ahí «…» (función ajustar) */
+  .nom { flex: none; }
+  .nom.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-overflow: ellipsis; }
+  .entra { animation: entra .3s ease-out backwards; }
+  @keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  body.liviano .entra, body.vista .entra { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .entra { animation: none; } }
+
+  /* ══ A · LISTA (panel 306 × 702 u) ══ */
+  .lista { width: 306px; }
+  .lista .vid { display: flex; flex-direction: column; padding-bottom: 6px; }
+  .lista .cab { height: 134px; flex: none; --bh: 165%; --bx: -30px; --by: -38px; }
+  .lista .cab .tit { position: absolute; left: 33px; top: 39px; font-size: 44px; line-height: 38px; color: var(--p-texto); }
+  .lista .cab .linea { position: absolute; left: 24px; right: 24px; bottom: 0; }
+  .lista .sub { text-align: center; font-size: 20px; line-height: 24px; margin: 15px 0 22px; }
+  .lista .cuerpo { padding: 0 6px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .lista .f { display: flex; align-items: center; box-sizing: border-box; height: 70px; border-radius: 17px; padding-left: 13px;
+    background: var(--p-fila); border: 1px solid rgba(var(--p-acento-2-rgb),.32); box-shadow: inset 0 0 12px rgba(var(--p-acento-2-rgb),.25); }
+  .lista .f .av { --d: 62px; }
+  .lista .f .sep { width: 2px; height: 34px; margin: 0 14px 0 16px; background: linear-gradient(180deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.8), rgba(var(--p-acento-rgb),0)); flex: none; }
+  .lista .f .tx { min-width: 0; flex: 1; padding-right: 10px; }
+  .lista .f .nom { font-size: 24px; line-height: 30px; }
+  .lista .f.ahora { height: 90px; margin-bottom: 2px; padding-left: 14px; border: 3px solid var(--p-acento-claro);
+    background: linear-gradient(180deg, rgba(var(--p-acento-rgb),.4), rgba(var(--p-acento-2-rgb),.4)); box-shadow: 0 0 2px var(--p-texto), 0 0 8px rgba(var(--p-acento-rgb),.95), 0 0 20px rgba(var(--p-borde-rgb),.7), inset 0 0 14px rgba(var(--p-acento-rgb),.55); }
+  .lista .f.ahora .av { --d: 72px; border-color: var(--p-texto); }
+  .lista .f.ahora .nom { font-size: 24.5px; line-height: 32px; }
+  .lista .f.ahora .jug { font-size: 13px; line-height: 17px; padding: 2px 11px; border-radius: 9px; margin-top: 4px; }
+  .lista .mk { font-size: 13px; line-height: 18px; margin-top: 1px; } .lista .mk svg { width: 20px; height: 20px; }
+  .lista .pie { flex: none; margin: 0 19px; height: 56px; position: relative; }
+  .lista .pie .linea { position: absolute; left: 0; right: 0; top: 0; }
+  .lista .pie .t { display: flex; align-items: center; justify-content: center; gap: 10px; height: 50px; margin-top: -2px; font-size: 29px; font-weight: 800; white-space: nowrap; }
+  .lista .pie .num { font-size: 47px; line-height: 48px; }
+  .lista .hero { height: 168px; box-sizing: border-box; margin-top: 14px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 14px; border-radius: 22px; border: 3px solid var(--p-acento-claro);
+    background: linear-gradient(180deg, rgba(var(--p-acento-rgb),.38), rgba(var(--p-acento-2-rgb),.46)); box-shadow: 0 0 2px var(--p-texto), 0 0 8px rgba(var(--p-acento-rgb),.95), 0 0 20px rgba(var(--p-borde-rgb),.7), inset 0 0 16px rgba(var(--p-acento-rgb),.5); }
+
+  /* ══ B · FRANJA (panel 683 × 298 u) ══ */
+  .franja { width: 683px; }
+  .franja .vid { padding-bottom: 12px; }
+  .franja .cab { height: 108px; --bh: 150%; --bx: -4px; --by: -38px; }
+  .franja .cab .tit { position: absolute; left: 44px; top: 16px; font-size: 39px; line-height: 34px; color: var(--p-texto); z-index: 1; }
+  .franja .cab .div { position: absolute; left: 259px; top: 26px; width: 2px; height: 62px; background: linear-gradient(180deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.85), rgba(var(--p-acento-rgb),0)); z-index: 1; }
+  .franja .cab .d1 { position: absolute; left: 290px; top: 12px; font-size: 21.5px; line-height: 26px; z-index: 1; }
+  .franja .cab .d2 { position: absolute; left: 291px; top: 34px; display: flex; align-items: baseline; gap: 9px; font-size: 30px; font-weight: 800; z-index: 1; white-space: nowrap; }
+  .franja .cab .d2 .num { font-size: 46px; line-height: 50px; }
+  .franja .cab .linea { position: absolute; left: 9px; right: 9px; bottom: 0; }
+  .franja .cols { display: flex; align-items: stretch; padding: 6px 6px 0 0; height: 150px; box-sizing: border-box; }
+  .franja .c { display: flex; flex-direction: column; align-items: center; text-align: center; width: 124px; flex: none; padding: 0 4px; box-sizing: border-box; position: relative; }
+  .franja .c + .c::before { content: ''; position: absolute; left: 0; top: 14px; width: 2px; height: 96px; background: linear-gradient(180deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.55), rgba(var(--p-acento-rgb),0)); }
+  .franja .c .av { --d: 74px; margin-top: 8px; }
+  .franja .c .nom { font-size: 19.5px; line-height: 26px; margin-top: 7px; max-width: 116px; }
+  .franja .c.ahora { width: 166px; }
+  .franja .c.ahora .av { --d: 90px; margin-top: 0; border-color: var(--p-texto); box-shadow: 0 0 5px var(--p-acento-claro), 0 0 14px rgba(var(--p-borde-rgb),.85), inset 0 0 6px rgba(0,0,0,.4); }
+  .franja .c.ahora .nom { margin-top: 5px; max-width: 142px; }
+  .franja .c.ahora .jug { font-size: 12.5px; line-height: 16px; padding: 1px 9px; border-radius: 8px; margin-top: 3px; }
+  .franja .mk { margin-top: 1px; }
+  .franja .mk span { display: none; }
+  
+  .franja .hero { margin: 16px 20px 6px; height: 112px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 24px; border: 3px solid var(--p-acento-claro);
+    background: linear-gradient(180deg, rgba(var(--p-acento-rgb),.38), rgba(var(--p-acento-2-rgb),.46)); box-shadow: 0 0 2px var(--p-texto), 0 0 8px rgba(var(--p-acento-rgb),.95), 0 0 20px rgba(var(--p-borde-rgb),.7), inset 0 0 16px rgba(var(--p-acento-rgb),.5); }
+  .franja .hero .g br { display: none; }
+
+  /* ══ C · TARJETA (panel 753 × 500 u) ══ */
+  .tarjeta { width: 753px; }
+  .tarjeta .vid { padding-bottom: 14px; }
+  .tarjeta .cab { height: 140px; --bh: 125%; --bx: -4px; --by: -44px; }
+  .tarjeta .cab .tit { position: absolute; left: 0; right: 0; top: 9px; text-align: center; font-size: 55px; line-height: 60px; color: var(--p-texto); z-index: 1; white-space: nowrap; }
+  .tarjeta .cab .tit b { display: inline; }
+  .tarjeta .cab .d { position: absolute; left: 0; right: 0; top: 82px; display: flex; align-items: center; justify-content: center; gap: 26px; z-index: 1; font-size: 26.5px; line-height: 40px; white-space: nowrap; }
+  .tarjeta .cab .d .s { width: 2px; height: 30px; background: linear-gradient(180deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.85), rgba(var(--p-acento-rgb),0)); }
+  .tarjeta .cab .d .n { display: flex; align-items: baseline; gap: 9px; font-weight: 800; font-size: 29px; }
+  .tarjeta .cab .d .num { font-size: 44px; line-height: 44px; }
+  .tarjeta .ahora { position: relative; margin: 0 8px; height: 163px; box-sizing: border-box; border-radius: 28px; display: flex; align-items: center; border: 3.5px solid var(--p-acento-claro);
+    background: linear-gradient(180deg, rgba(var(--p-acento-rgb),.4), rgba(var(--p-acento-2-rgb),.5)); box-shadow: 0 0 2px var(--p-texto), 0 0 9px rgba(var(--p-acento-rgb),.95), 0 0 24px rgba(var(--p-borde-rgb),.7), inset 0 0 18px rgba(var(--p-acento-rgb),.55); }
+  .tarjeta .ahora .av { --d: 148px; margin-left: 44px; border-width: 3px; border-color: var(--p-texto); }
+  .tarjeta .ahora .sep { width: 2px; height: 110px; margin: 0 30px 0 36px; flex: none; background: linear-gradient(180deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.8), rgba(var(--p-acento-rgb),0)); }
+  .tarjeta .ahora .tx { flex: 1; min-width: 0; text-align: center; padding-right: 30px; display: flex; flex-direction: column; align-items: center; }
+  .tarjeta .ahora .nom { font-size: 70px; line-height: 74px; max-width: 100%; letter-spacing: -.03em; }
+  .tarjeta .ahora .jug { font-size: 28px; line-height: 34px; padding: 0 30px; border-radius: 12px; margin-top: 6px; font-style: italic; letter-spacing: .08em; min-width: 320px; text-align: center; }
+  .tarjeta .prox { margin: 14px 8px 0; height: 143px; box-sizing: border-box; border-radius: 26px; display: flex; align-items: stretch; padding: 0 0 0 24px;
+    background: var(--p-fila); border: 1px solid rgba(var(--p-acento-2-rgb),.34); box-shadow: inset 0 0 14px rgba(var(--p-acento-2-rgb),.28); }
+  .tarjeta .prox .lb { flex: none; align-self: center; width: 140px; font-size: 16.5px; line-height: 24px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--p-texto); }
+  .tarjeta .prox .sep { width: 2px; height: 90px; margin: auto 14px auto 22px; flex: none; background: linear-gradient(180deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.65), rgba(var(--p-acento-rgb),0)); }
+  .tarjeta .c { display: flex; flex-direction: column; align-items: center; text-align: center; width: 132px; flex: none; position: relative; padding-top: 12px; box-sizing: border-box; }
+  .tarjeta .c + .c::before { content: ''; position: absolute; left: 0; top: 24px; width: 2px; height: 96px; background: linear-gradient(180deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.5), rgba(var(--p-acento-rgb),0)); }
+  .tarjeta .c .av { --d: 72px; }
+  .tarjeta .c .nom { font-size: 18px; line-height: 24px; margin-top: 4px; max-width: 120px; }
+  .tarjeta .mk span { display: none; }   .lista .mk svg { width: 20px; height: 20px; }
+  .tarjeta .c .mk svg, .franja .c .mk svg { width: 20px; height: 20px; }
+  .tarjeta .mk { margin-top: 0; }
+  .tarjeta .c .mk, .franja .c .mk { position: absolute; left: 0; right: 0; bottom: 1px; justify-content: center; }  /* icono en un lugar fijo, abajo */
+  
+  .tarjeta .vacio { flex: 1; align-self: center; font-size: 22px; font-weight: 600; color: var(--p-texto-2); padding-left: 6px; }
+  .tarjeta .hero { margin: 0 8px; height: 163px; box-sizing: border-box; border-radius: 28px; display: flex; align-items: center; justify-content: center; text-align: center; border: 3px solid var(--p-acento-claro);
+    background: linear-gradient(180deg, rgba(var(--p-acento-rgb),.38), rgba(var(--p-acento-2-rgb),.46)); box-shadow: 0 0 2px var(--p-texto), 0 0 8px rgba(var(--p-acento-rgb),.95), 0 0 20px rgba(var(--p-borde-rgb),.7), inset 0 0 16px rgba(var(--p-acento-rgb),.5); }
+
+  /* texto «destacado» cuando no hay nadie */
+  .hero .g { font-weight: 800; font-size: 25px; line-height: 32px; letter-spacing: -.01em; }
+  .hero .g b { color: var(--p-acento); background: linear-gradient(180deg, var(--p-acento-claro), var(--p-acento)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lista .hero .g { font-size: 30px; line-height: 38px; } .franja .hero .g { font-size: 30px; } .tarjeta .hero .g { font-size: 44px; line-height: 54px; }
+  .lista .hero .p { font-size: 15px; font-weight: 600; color: var(--p-texto-2); margin-top: 6px; }
+</style>
+<link rel="stylesheet" href="animaciones.css">   <!-- 10 dic 2026 · 593 tanda 2: animaciones por parte (después del CSS propio) -->
+</head>
+<body>
+<div id="lienzo"></div>
+<script src="animaciones-texto.js"></script>
+<script>
+(function () {
+  'use strict';
+  const ID = 'juega';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  if (VISTA) document.body.classList.add('vista');
+
+  // _comun.js es opcional (SKX.liviano). Sin él se lee ?liviano=1.
+  let LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // tamaño de diseño (ancho × alto en «unidades de imagen», con 24 u de margen para el brillo) de cada estilo
+  const DIS = { lista: [354, 750], franja: [731, 346], tarjeta: [801, 548] };
+  const MAXF = { lista: 4, franja: 4, tarjeta: 4 };   // cuántos de la fila se muestran (además del que juega)
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { estiloJuega: 'lista', piel: 'skalix', colorJuego: '' };
+  // piel: ?piel= manda; si no, la clave `piel` de la config del overlay; si tampoco, skalix. Va en <html data-piel>; solo cambia colores y fondo.
+  // 2 dic: ahora es COLOR. El overlay queda siempre con data-piel="skalix" y SkalixColor (colores-overlay.js) pone los tokens: ?color=rrggbb > config colorJuego > ?piel= viejo > config piel vieja (traducidos con DE_PIEL).
+  const aplicarPiel = () => { document.documentElement.setAttribute('data-piel', 'skalix'); if (window.SkalixColor) SkalixColor.aplicar(SkalixColor.resolver(P, CFG)); };
+  aplicarPiel();
+  let estilo = 'lista', estado = null, vistos = new Set(), primera = true;
+
+  const lienzo = document.getElementById('lienzo');
+  // 10 dic 2026 · 593 tanda 2: animaciones por parte (como los pilotos). Partes y elemento que se anima, en los tres estilos (lista, franja, tarjeta):
+  //  fondo → .panel (todo el cuadro) · imagen → .av (la foto de cada persona) · titulo → .tit («JUEGA CONMIGO») · usuario → .nom (cada nombre) · numero → el contador «N en la fila».
+  // El dibujo se rehace entero cada vez que cambia la fila: ahí las partes vuelven a entrar con lo elegido. Sin nada elegido no hace nada: se ve y se mueve igual que siempre.
+  const ANIM_NADA = { config() { }, entra() { }, sale() { return Promise.resolve(true); }, limpiar() { }, texto() { }, rehecho() { } };   // si animaciones-texto.js no cargó, el overlay sigue como siempre
+  const ANIM_LETRAS = ['letra-por-letra', 'maquina', 'palabra-por-palabra', 'foco', 'onda', 'onda-color'];
+  // qué animaciones NO se ven en cada parte ahora mismo (el editor las saca de su lista): Brillo en imágenes, en un fondo transparente o donde el elemento ya usa su ::after; las de letras donde el texto
+  // lleva degradé recortado a las letras (una letra con transform dentro de un padre con background-clip:text queda invisible)
+  const animNo = (id, els) => {
+    const r = [], css = (e, p) => getComputedStyle(e, p || null);
+    const transp = (e) => { const c = css(e); return c.backgroundImage === 'none' && (c.backgroundColor === 'transparent' || /,\s*0\)$/.test(c.backgroundColor)); };
+    if (els.length && (els.every((e) => e.tagName === 'IMG') || (id === 'fondo' && els.every(transp)) || els.some((e) => { const c = css(e, '::after').content; return c && c !== 'none' && c !== 'normal'; }))) r.push('brillo');
+    if (id !== 'fondo' && els.some((e) => [e].concat(Array.from(e.querySelectorAll('*'))).some((x) => { const c = css(x); return (c.webkitBackgroundClip || c.backgroundClip) === 'text'; }))) ANIM_LETRAS.forEach((x) => r.push(x));
+    return r;
+  };
+  let animCfgOk = false;
+  const anim = window.SkxAnim && SkxAnim.montar ? SkxAnim.montar({ partes: [['fondo', '.panel', 'caja'], ['imagen', '.av', 'i'], ['titulo', '.tit', 't'], ['usuario', '.nom', 't'], ['numero', '.pie .t, .cab .d2, .cab .d .n', 't']], vista: VISTA || DEMO, no: animNo }) : ANIM_NADA;
+  const miles = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+  function estiloActual() {
+    const q = P.get('estilo');
+    const v = DIS[q] ? q : (DIS[CFG.estiloJuega] ? CFG.estiloJuega : 'lista');
+    return v;
+  }
+
+  // ---- piezas ----
+  const SVG = {
+    regalo: '<svg width="1.15em" height="1.15em" viewBox="0 0 24 24"><rect class="g1" x="3" y="9" width="18" height="12" rx="2"/><rect class="g2" x="2" y="6" width="20" height="5" rx="1.5"/><rect class="g3" x="10.5" y="6" width="3" height="15"/><path class="g2" d="M12 6C9 6 7 4.6 7.4 3 8 1.2 11 2.6 12 6zM12 6c3 0 5-1.4 4.6-3C16 1.2 13 2.6 12 6z"/></svg>',
+    sub: '<svg width="1.1em" height="1.1em" viewBox="0 0 24 24"><path class="s1" d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.6 5.7 21.4l1.5-7.1L1.8 9.4l7.2-.8z" /></svg>',
+    club: '<svg width="1.1em" height="1.1em" viewBox="0 0 24 24"><path class="c1" d="M12 21s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12z" /></svg>',
+    vip: '<svg width="1.1em" height="1.1em" viewBox="0 0 24 24"><path class="v1" d="M6 3h12l4 6-10 12L2 9z"/><path class="v2" d="M2 9h20M9 3l-2 6 5 12 5-12-2-6"/></svg>',
+  };
+  const ETQ = { regalo: 'Prioridad regalo', sub: 'Prioridad sub', club: 'Club', vip: 'VIP' };
+  function marca(p) {
+    const k = p && p.prioridad; if (!SVG[k]) return null;
+    const m = el('div', 'mk ' + k); m.innerHTML = SVG[k]; m.appendChild(el('span', '', ETQ[k]));
+    return m;
+  }
+  function av(p) {
+    const a = el('div', 'av');
+    const ini = el('i', '', (String(p.nombre || '?').replace(/^[^\p{L}\p{N}]+/u, '')[0] || '?'));
+    a.appendChild(ini);
+    if (p.foto) {
+      const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.draggable = false;
+      im.onerror = () => im.remove();     // sin foto: queda la inicial
+      im.onload = () => ini.remove();
+      im.src = p.foto; a.appendChild(im);
+    }
+    return a;
+  }
+  const clave = (p) => (p.plat || '') + '|' + p.nombre;
+  const nuevo = (e, p) => { const k = clave(p); if (!primera && !vistos.has(k)) e.classList.add('entra'); return e; };
+  const sub = (a) => { const s = el('div', 'sub' + (a ? '' : ' cerr')); if (a) s.innerHTML = 'Escribe <b>!jugar</b> para entrar'; else s.textContent = 'La fila está cerrada'; return s; };
+  function hero(e) {
+    const h = el('div', 'hero'), g = el('div', 'g');
+    if (e.abierta) g.innerHTML = 'Escribe <b>!jugar</b> <br>para entrar'; else g.textContent = 'La fila está cerrada';
+    h.appendChild(g); return h;
+  }
+  function panel(cls) {
+    const p = el('div', 'panel ' + cls), v = el('div', 'vid'); p.appendChild(v); p.appendChild(el('span', 'chispa'));
+    return [p, v];
+  }
+  const total = (e) => (isFinite(e.total) && e.total != null && e.total !== '' ? Number(e.total) : e.fila.length);
+  function conteo(e, tag, cls) { const t = el(tag, cls); t.appendChild(el('span', 'num', miles(total(e)))); t.appendChild(document.createTextNode(' en la fila')); return t; }
+
+  // ---- los tres estilos ----
+  function lista(e) {
+    const [p, v] = panel('lista');
+    const cab = el('div', 'cab'), t = el('div', 'tit'); t.innerHTML = '<b>Juega</b><b class="rs">Conmigo</b>'; cab.appendChild(t); cab.appendChild(el('div', 'linea')); v.appendChild(cab);
+    const vacio = !e.jugando && !e.fila.length;
+    if (!vacio) v.appendChild(sub(e.abierta));
+    const cu = el('div', 'cuerpo'); v.appendChild(cu);
+    if (vacio) cu.appendChild(hero(e));
+    const fila = (q, ahora) => {
+      const f = el('div', 'f' + (ahora ? ' ahora' : '')); f.appendChild(av(q)); f.appendChild(el('div', 'sep'));
+      const tx = el('div', 'tx'); tx.appendChild(el('div', 'nom', q.nombre));
+      if (ahora) tx.appendChild(el('div', 'jug', 'Jugando ahora')); else { const m = marca(q); if (m) tx.appendChild(m); }
+      f.appendChild(tx); return nuevo(f, q);
+    };
+    if (e.jugando) { const f = fila(e.jugando, true); if (e.jugando.prioridad && SVG[e.jugando.prioridad]) { /* en «ahora» manda el cartel */ } cu.appendChild(f); }
+    e.fila.slice(0, MAXF.lista).forEach((q) => cu.appendChild(fila(q, false)));
+    const pie = el('div', 'pie'); pie.appendChild(el('div', 'linea'));
+    const ct = conteo(e, 'div', 't');
+    pie.appendChild(ct); v.appendChild(pie);
+    return p;
+  }
+
+  function franja(e) {
+    const [p, v] = panel('franja');
+    const cab = el('div', 'cab'), t = el('div', 'tit'); t.innerHTML = '<b>Juega</b><b class="rs">Conmigo</b>';
+    cab.appendChild(t); cab.appendChild(el('div', 'div'));
+    const vacio = !e.jugando && !e.fila.length;
+    if (!vacio) { const d1 = sub(e.abierta); d1.className += ' d1'; cab.appendChild(d1); }
+    cab.appendChild(conteo(e, 'div', 'd2')); cab.appendChild(el('div', 'linea')); v.appendChild(cab);
+    if (vacio) { v.appendChild(hero(e)); return p; }
+    const cols = el('div', 'cols'); v.appendChild(cols);
+    const col = (q, ahora) => {
+      const c = el('div', 'c' + (ahora ? ' ahora' : '')); c.appendChild(av(q)); c.appendChild(el('div', 'nom', q.nombre));
+      if (ahora) c.appendChild(el('div', 'jug', 'Jugando ahora')); else { const m = marca(q); if (m) c.appendChild(m); }
+      return nuevo(c, q);
+    };
+    if (e.jugando) cols.appendChild(col(e.jugando, true));
+    e.fila.slice(0, MAXF.franja).forEach((q) => cols.appendChild(col(q, false)));
+    return p;
+  }
+
+  function tarjeta(e) {
+    const [p, v] = panel('tarjeta');
+    const cab = el('div', 'cab'), t = el('div', 'tit'); t.innerHTML = '<b>Juega</b> <b class="rs">Conmigo</b>'; cab.appendChild(t);
+    const vacio = !e.jugando && !e.fila.length;
+    const d = el('div', 'd'); if (!vacio) { d.appendChild(sub(e.abierta)); d.appendChild(el('div', 's')); } d.appendChild(conteo(e, 'div', 'n')); cab.appendChild(d); v.appendChild(cab);
+    if (e.jugando) {
+      const a = el('div', 'ahora'); a.appendChild(av(e.jugando)); a.appendChild(el('div', 'sep'));
+      const tx = el('div', 'tx'); tx.appendChild(el('div', 'nom', e.jugando.nombre)); tx.appendChild(el('div', 'jug', 'Jugando ahora')); a.appendChild(tx);
+      v.appendChild(nuevo(a, e.jugando));
+    } else if (vacio) v.appendChild(hero(e));
+    if (!vacio || e.jugando) {
+      const x = el('div', 'prox'); x.appendChild(el('div', 'lb', 'Próximos en la fila')); x.appendChild(el('div', 'sep'));
+      if (!e.fila.length) x.appendChild(el('div', 'vacio', e.abierta ? 'Nadie esperando todavía' : 'Sin nadie en la fila'));
+      e.fila.slice(0, MAXF.tarjeta).forEach((q) => {
+        const c = el('div', 'c'); c.appendChild(av(q)); c.appendChild(el('div', 'nom', q.nombre)); const m = marca(q); if (m) c.appendChild(m); x.appendChild(nuevo(c, q));
+      });
+      v.appendChild(x);
+    }
+    return p;
+  }
+  const ESTILOS = { lista, franja, tarjeta };
+
+  // 16 dic 2026 · tarjeta 48 (medida fija por overlay): la página se acomoda a la ventana de la fuente de OBS y centra el estilo, sin agrandarlo para llenarla.
+  // VIEJA = la ventana recomendada de siempre de cada estilo (con ella se ve igual que antes); FIJA = la medida fija nueva (1080 × 890 para los 3 estilos).
+  const VIEJA = { lista: [420, 890], franja: [1080, 510], tarjeta: [900, 616] }, FIJA = { lista: [1080, 890], franja: [1080, 890], tarjeta: [1080, 890] };
+  function ajustar() {
+    const W = innerWidth, H = innerHeight; if (!W || !H) return;
+    const v = VIEJA[estilo], f = FIJA[estilo], dw = DIS[estilo][0], base = v[0] / dw, dh = v[1] / base;   // dh = alto de diseño (u) del estilo
+    const k = Math.min(W / dw, H / dh, base * Math.max(1, Math.min(W / v[0], H / v[1]), Math.min(W / f[0], H / f[1])));   // nunca más grande que su tamaño natural (× lo que el streamer agrande la ventana vieja o la fija)
+    lienzo.style.width = dw + 'px';
+    lienzo.style.transform = 'translate(' + ((W - dw * k) / 2) + 'px, ' + Math.max(0, (H - dh * k) / 2) + 'px) scale(' + k + ')';
+  }
+
+  // achica hasta ~70 %; si no entra en 1 línea, 2 líneas con «…»
+  function ajustar_nombre(e) {
+    const cs = getComputedStyle(e), f0 = parseFloat(cs.fontSize), l0 = parseFloat(cs.lineHeight) || f0 * 1.2;
+    if (e.scrollWidth <= e.clientWidth + 1) return;
+    for (let k = 0.95; k >= 0.699; k -= 0.05) {
+      e.style.fontSize = (f0 * k) + 'px'; e.style.lineHeight = (l0 * k) + 'px';
+      if (e.scrollWidth <= e.clientWidth + 1) return;
+    }
+    e.classList.add('dos'); const lh = parseFloat(e.style.fontSize) * 1.15; e.style.lineHeight = lh + 'px'; if (e.parentElement.classList.contains('c')) e.style.marginTop = Math.max(0, (l0 - lh) / 2) + 'px';   // la 1.ª línea queda a la altura de los nombres de 1 línea
+  }
+
+  function dibujar() {
+    estilo = estiloActual();
+    document.body.classList.toggle('liviano', liviano());
+    lienzo.textContent = ''; anim.limpiar();   // 10 dic 2026 · 593 tanda 2: los nodos son nuevos
+    if (!estado) return;                       // sin estado todavía: no se dibuja nada
+    ajustar();
+    lienzo.appendChild(ESTILOS[estilo](estado));
+    lienzo.querySelectorAll('.nom').forEach(ajustar_nombre);
+    anim.entra();   // 10 dic 2026 · 593 tanda 2: las partes entran con lo que eligió la persona (sin elección no hace nada)
+    vistos = new Set([].concat(estado.jugando ? [clave(estado.jugando)] : [], estado.fila.map(clave)));
+    primera = false;
+  }
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV) || sinMov.matches;
+
+  // ---- datos ----
+  function limpiar(x) {
+    if (!x || typeof x !== 'object') return null;
+    const p = (q) => (q && typeof q === 'object' && String(q.nombre || '').trim()) ? { nombre: String(q.nombre).trim(), foto: q.foto ? String(q.foto) : '', plat: q.plat || '', prioridad: ['regalo', 'sub', 'club', 'vip'].includes(q.prioridad) ? q.prioridad : null } : null;
+    return { abierta: x.abierta !== false, jugando: p(x.jugando), fila: (Array.isArray(x.fila) ? x.fila : []).map(p).filter(Boolean), total: x.total };
+  }
+  let ultimo = '';
+  function poner(x) {
+    const e = limpiar(x); if (!e) return;
+    const k = JSON.stringify(e) + estiloActual(); if (k === ultimo) return;
+    ultimo = k; estado = e; dibujar();
+  }
+
+  let es = null, enLinea = false, cfgTimer = 0;
+  function recargar() {
+    if (enLinea) return;
+    fetch('/juega/estado', { cache: 'no-store' }).then((r) => { if (r.status === 404) { enLinea = true; cerrarRed(); return null; } return r.json(); })
+      .then((j) => { if (j && !enLinea) poner(j); }).catch(() => { });
+  }
+  function cerrarRed() { if (es) { es.close(); es = null; } clearInterval(cfgTimer); }
+  function avisos() {
+    es = new EventSource('/juega/eventos?avisos=1');
+    es.onmessage = (ev) => { let d; try { d = JSON.parse(ev.data); } catch { return; } if (d && d.tipo === 'juega' && d.estado) poner(d.estado); };
+    es.onopen = recargar;      // al volver de un corte
+  }
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : c;
+    anim.config(m);   // 10 dic 2026 · 593 tanda 2: las animaciones elegidas (también en vivo, sin recargar)
+    if (!animCfgOk) { animCfgOk = true; if (estado) anim.entra(); }   // si la fila se dibujó antes de que llegara la config (vista, online), la entrada corre al llegar
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    const antes = estiloActual();
+    if (typeof m.estiloJuega === 'string' && DIS[m.estiloJuega]) CFG.estiloJuega = m.estiloJuega;
+    if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0) { CFG.piel = m.piel; aplicarPiel(); }
+    if (typeof m.colorJuego === 'string') { CFG.colorJuego = String(m.colorJuego).replace(/[^#0-9a-fA-F]/g, '').slice(0, 7).toLowerCase(); aplicarPiel(); }   // 2 dic: color (postMessage y config)
+    if (estiloActual() !== antes && estado) { ultimo = ''; dibujar(); }
+  }
+
+  const NOM = ['sofi.plays', 'el_tano22', 'mili.costa', 'valen_xd', 'nico.fn', 'lau_gg', 'tomi.fps', 'cande.live'];
+  const FT = { 'sofi.plays': 'sofi', 'el_tano22': 'tano', 'mili.costa': 'mili', 'valen_xd': 'valen', 'nico.fn': 'nico' };
+  const dp = (n, pr) => ({ nombre: n, foto: FT[n] ? 'img/juega-demo/' + FT[n] + '.webp' : '', plat: 'tiktok', prioridad: pr || null });
+  const DEMO_ESTADO = { abierta: true, jugando: dp('sofi.plays'), fila: [dp('el_tano22', 'regalo'), dp('mili.costa'), dp('valen_xd'), dp('nico.fn')], total: 5 };
+
+  addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.config) tomarConfig(d.config);
+    if (d.juega) { enLinea = true; cerrarRed(); poner(d.juega); }
+  });
+  addEventListener('resize', () => { if (estado) ajustar(); });
+  addEventListener('skx-liviano', () => { ultimo = ''; if (estado) dibujar(); });
+
+  const arrancar = () => {
+    if (VISTA || DEMO) {
+      estado = limpiar(DEMO_ESTADO); dibujar();
+      let kEj = 0;   // 9 dic 2026 · tarjeta 402: el evento de ejemplo suma a alguien a la fila (con su entrada; sin la clase «vista» se anima)
+      skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { const d = JSON.parse(JSON.stringify(DEMO_ESTADO)); d.fila.push(dp(NOM[5 + (kEj++ % 3)])); d.total++; if (!SKX_QUIETO) document.body.classList.remove('vista'); poner(d); }, ms: 900 });
+    }
+    if (VISTA) return;                         // miniatura: quieta y sin red
+    if (DEMO) return;
+    recargar(); avisos();
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    cfg(); cfgTimer = setInterval(cfg, 5000);
+  };
+  const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Poppins"'), document.fonts.load('800 25px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin;
+  document.head.appendChild(s);
+})();
+</script>
+<script>
+// 10 dic 2026 · 593 tanda 2: las PARTES de este overlay para el editor de la app (como los pilotos). Solo en ?vista / ?demo / ?muestra (en OBS no hace nada).
+// El editor manda postMessage({skx:'partes'}) a la vista previa y aquí se contesta con las cajas de cada parte, en píxeles de ESTA ventana:
+// { skx:'partes', partes:[{ id, n, x, y, w, h }] }. Cada fila de PARTES_ED es [id, nombre que ve la persona, selector CSS de lo que la forma]; lo que no se ve en el estilo elegido se omite solo.
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (!(Q.has('vista') || Q.has('demo') || Q.get('muestra'))) return;
+  const PARTES_ED = [["fondo","Fondo",".panel"],["imagen","Foto",".av"],["titulo","Título",".tit"],["usuario","Nombre",".nom"],["numero","Contador",".pie .t, .cab .d2, .cab .d .n"]];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.skx !== 'partes') return;
+    const out = [];
+    for (const [id, n, sel] of PARTES_ED) {
+      let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      document.querySelectorAll(sel).forEach((el) => {
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+        if (r.width < 2 || r.height < 2 || c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) === 0) return;
+        x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom);
+      });
+      if (x2 > x1 && y2 > y1) out.push({ id, n, x: Math.round(x1), y: Math.round(y1), w: Math.round(x2 - x1), h: Math.round(y2 - y1) });
+    }
+    try { e.source.postMessage({ skx: 'partes', partes: out }, location.origin); } catch (er) { }
+  });
+})();
+</script>
+</body>
+</html>

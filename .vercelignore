@@ -1,0 +1,20 @@
+# La version para el Artifact, sin esqueleto propio (no lleva doctype ni head).
+# Se genera desde index.html y no tiene que servirse como pagina: en el sitio
+# quedaria una copia rota de la landing colgando de /_publicar.html.
+_publicar.html
+
+# En un deploy estatico se sube TODO lo que esta en la carpeta. El link de
+# Vercel deja un .env.local con un VERCEL_OIDC_TOKEN adentro: eso no sale de
+# esta maquina.
+.env.local
+.env*
+.vercel
+.claude
+
+# herramientas de armado de los overlays online
+copiar-overlays.js
+supabase.sql
+
+# armador de la lista de /cambios/ (se corre en esta PC)
+armar-cambios.js
+configurar-fish.ps1

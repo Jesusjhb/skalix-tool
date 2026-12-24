@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <!-- 1.9.52: imagen de la tarjeta "Regalos por tamaño" (caja de regalo con los colores de TikTok; dibujo propio) -->
+  <defs>
+    <linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c7c"/><stop offset="1" stop-color="#d1123f"/></linearGradient>
+    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff86a0"/><stop offset="1" stop-color="#fe2c55"/></linearGradient>
+    <linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ffaf6"/><stop offset="1" stop-color="#14c8c2"/></linearGradient>
+  </defs>
+  <rect x="30" y="88" width="140" height="96" rx="14" fill="url(#c)" stroke="#5a0618" stroke-width="5"/>
+  <rect x="18" y="62" width="164" height="38" rx="11" fill="url(#t)" stroke="#5a0618" stroke-width="5"/>
+  <rect x="86" y="62" width="28" height="122" fill="url(#l)" stroke="#0b5e5b" stroke-width="4"/>
+  <path d="M100 62 C68 16 34 32 54 54 C63 63 88 64 100 62 Z M100 62 C132 16 166 32 146 54 C137 63 112 64 100 62 Z" fill="url(#l)" stroke="#0b5e5b" stroke-width="5"/>
+  <rect x="40" y="106" width="34" height="8" rx="4" fill="#fff" opacity=".45"/>
+  <circle cx="160" cy="40" r="5" fill="#25f4ee"/><circle cx="36" cy="34" r="4" fill="#fe2c55"/><circle cx="176" cy="74" r="3" fill="#fff"/>
+</svg>

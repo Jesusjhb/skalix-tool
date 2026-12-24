@@ -1,0 +1,1610 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Mejor regalo · Skalix</title>
+<!-- 18 nov · Chucho: «cambiar la tipografía del ×3, ×2» de Mejor racha → Bungee (Google Fonts, como letra-overlays) -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&display=swap">
+<style>
+  /* 19 nov · lienzo 600×600: ya no es una fuente de 1080 x 700; el cartel se monta en #lienzo (600×600, centrado) y se escala a la ventana. Cartel FIJO del mejor regalo del
+     directo (o de la mejor racha con ?modo=racha):
+       - sin nada todavia: una caja de regalo de espera
+       - cuando alguien supera el record: estallido de luz, rayos, el regalo
+         de TikTok de verdad, el nombre y las monedas (o el ×N de la racha)
+     El color se toma del regalo (si la imagen lo deja) o del tamaño.
+       ?fondo=verde  para usarlo sin OBS · ?vista  vista previa de la app */
+  :root { --acento: #ffb547; --acento-2: #d86a12; --brillo: rgba(255,160,50,.6); }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  body.verde { background: #00ff00; }
+  /* 19 nov · lienzo 600×600: escenario compacto y centrado (mismo patrón que seguidor.html; ver ajustarLienzo). Siempre al centro.
+     #encaje: capa que escala el cartel Pro para que entre entero en la altura (el cartel ya usa «scale» en sus animaciones, por eso no va ahí). */
+  :root { --zk: 1; }
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 600px; height: 600px; margin: -300px 0 0 -300px; transform-origin: 50% 50%; pointer-events: none; }
+  #encaje { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  .cartel { position: absolute; left: 50%; top: 50%; width: 580px; transform: translate(-50%, -50%); display: grid; justify-items: center; }   /* 19 nov · lienzo 600×600: ancho fijo, centrado */
+  .titulo { font-weight: 900; font-size: 54px; letter-spacing: .03em; text-transform: uppercase; line-height: 1; white-space: nowrap;
+    --fondo-texto: linear-gradient(180deg, #fff6dc 0%, var(--acento) 55%, var(--acento-2) 100%);
+    background: linear-gradient(180deg, #fff6dc 0%, var(--acento) 55%, var(--acento-2) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 rgba(30,12,2,.95)) drop-shadow(0 0 16px var(--brillo)); transition: filter .6s; }
+  .figura { position: relative; width: 260px; height: 230px; margin-top: 8px; display: grid; place-items: center; }
+  .brillo { position: absolute; inset: -60px; border-radius: 50%; background: radial-gradient(circle, var(--brillo), transparent 62%); animation: respira 3s ease-in-out infinite; }
+  @keyframes respira { 50% { transform: scale(1.08); opacity: .8; } }
+  .rayos { position: absolute; left: 50%; top: 50%; width: 440px; height: 440px; margin: -220px; border-radius: 50%;
+    background: repeating-conic-gradient(var(--brillo) 0 4deg, transparent 4deg 16deg);
+    -webkit-mask: radial-gradient(circle, transparent 20%, #000 30%, transparent 66%); mask: radial-gradient(circle, transparent 20%, #000 30%, transparent 66%);
+    animation: gira 14s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .pieza { position: relative; max-width: 230px; max-height: 210px; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(0,0,0,.55)); animation: flota 3.2s ease-in-out infinite; }
+  .pieza.cuadro { width: 210px; height: 170px; object-fit: cover; border-radius: 18px; box-shadow: 0 0 0 3px rgba(255,255,255,.12), 0 14px 30px rgba(0,0,0,.5); }
+  @keyframes flota { 0%, 100% { transform: translateY(9px) rotate(1deg); } 50% { transform: translateY(-14px) rotate(-1.5deg); } }   /* 16 dic · tarjeta 91: recorrido ~3 veces mayor (antes 8 px solo hacia arriba; ahora de +9 a -14 px) y suave (ease-in-out de la animación); entra de sobra en el lienzo de 600 px */
+  /* 23 nov · «el Mejor regalo se sigue trabando»: .pieza flotaba (CSS «flota», transform) y la entrada y el giro (WAAPI) escribían sobre el MISMO transform; al terminar el WAAPI la pieza
+     saltaba a la fase de flota (6–7 px). Ahora el ENVOLTORIO .pieza-giro es el que entra y gira (WAAPI) y la imagen .pieza de adentro es la que flota (CSS): nunca comparten transform. Igual que .reverso > *. */
+  .pieza-giro { position: relative; display: grid; place-items: center; }
+  .quien { margin-top: -22px; position: relative; font-weight: 900; font-size: 58px; line-height: 1.05; white-space: nowrap; max-width: 100%; min-width: 0; text-align: center; overflow: visible; text-overflow: clip;   /* 9 dic · tarjeta 254: sin overflow:hidden (recortaba sombra y letras); el «…» lo pone cortarTexto() solo si de verdad no entra */   /* 19 nov · lienzo 600×600: ocupa lo que hay (ver ajustarCartel) */
+    background: linear-gradient(180deg, #ffffff 0%, #e2e8ff 50%, #8d9acb 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 #161a2c) drop-shadow(0 0 8px rgba(0,0,0,.85)); }
+  .quien-fila { display: flex; align-items: center; gap: 14px; margin-top: -22px; position: relative; max-width: 580px; }
+  .quien-fila .quien { margin-top: 0; }
+  /* 1.9.52: con line-height 1.05 y overflow hidden se cortaban las letras que bajan (g, j, p, _):
+     "mili_gg" se veía mocho. Aire abajo sin mover el resto. */
+  .quien { padding: 0 .04em .16em; margin-bottom: -.16em; }
+  /* 1.9.52 · Mejor racha: el ×N va a la DERECHA del regalo, grande, y el nombre queda con todo el ancho */
+  .fila-racha { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+  .fila-racha .figura { margin-top: 0; }
+  .fila-racha .dato { margin-top: 0; font-size: 104px; }
+  .avatar { width: 64px; height: 64px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 4px var(--acento), 0 6px 14px rgba(0,0,0,.6); }
+  .que-regalo { margin-top: 2px; font-weight: 800; font-size: 32px; color: #fff8e6; white-space: nowrap; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
+  .que-regalo b { color: var(--acento); }
+  .espera .que-regalo { opacity: 0; }
+  /* 1.9.30: el degradado va en cada pieza del número (no en la fila), así las
+     cifras que ruedan no dejan una copia quieta detrás */
+  .dato { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-weight: 900; font-size: 50px; font-variant-numeric: tabular-nums; line-height: 1;
+    color: transparent; filter: drop-shadow(0 3px 0 rgba(30,12,2,.95)); }
+  .dato .num:not(.con-odo), .dato .odo-t, .dato .odo-s { color: transparent;
+    background: linear-gradient(180deg, #ffe2b0, var(--acento-2)) 0 0 / 100% 1.1em repeat-y; -webkit-background-clip: text; background-clip: text; }
+  .dato .num:not(.con-odo) { line-height: 1.1em; }
+  .con-odo { display: inline-flex; }
+  .odo-c { display: inline-block; height: 1.1em; overflow: hidden; }
+  .odo-t { display: block; white-space: pre; line-height: 1.1em; text-align: center; }
+  .odo-s { display: inline-block; height: 1.1em; line-height: 1.1em; white-space: pre; }
+  .dato i { width: 50px; height: 50px; display: inline-block; flex: none; }
+  .espera .quien, .espera .dato { opacity: .55; }
+  .espera .pieza { filter: drop-shadow(0 10px 12px rgba(0,0,0,.55)) saturate(.6); }
+  /* Estallido al superar el record */
+  .flash { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, #fff 0 25%, var(--acento) 45%, transparent 70%); }
+  .onda { position: absolute; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px; border-radius: 50%; border: 6px solid var(--acento); pointer-events: none; opacity: 0; }
+  /* moneda 3D (7 nov 2026): tira de 16 cuadros de media vuelta, renderizada aparte;
+     se pasa con transform + steps(16), sin motor 3D */
+  :root { --img-moneda3d: url("data:image/webp;base64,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"); }
+  .mon3d { overflow: hidden; }
+  .mon3d > b { display: block; width: 1600%; height: 100%; background: var(--img-moneda3d) 0 0 / 100% 100% no-repeat; }
+  .moneda { position: absolute; width: calc(30px * var(--zk)); height: calc(30px * var(--zk)); pointer-events: none; }   /* 19 nov · lienzo 600×600: va en body, en px de la ventana → × k */
+
+  .luz { background-image: linear-gradient(100deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), var(--fondo-texto) !important;
+    background-size: 260% 100%, 100% 100% !important; background-repeat: no-repeat !important; background-position: 160% 0, 0 0; }
+  /* 1.9.30: la luz cruza UNA vez por disparo (récord, o cada 45 s en reposo
+     desde pasarLuz()); ya no repite cada 7 s mientras el cartel está despierto */
+  .luz.ya { animation: pasaLuzYa 1.1s cubic-bezier(.3,.6,.3,1); }
+  @keyframes pasaLuzYa { from { background-position: 160% 0, 0 0; } to { background-position: -60% 0, 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .luz, .luz.ya { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .brillo, .rayos, .pieza { animation: none; } }
+  /* 1.9.29 · El cartel está SIEMPRE en pantalla. Antes los rayos, el brillo,
+     el flotado y la luz del título (que repinta el texto con su sombra en cada
+     cuadro) corrían toda la noche aunque nadie mandara nada. Ahora se mueven
+     ~25 s después de un récord y, en reposo, 7 s cada 45 s (una pasada de luz).
+     Se PAUSAN, no se cortan: quedan donde estaban, sin saltos. */
+  body.quieto .brillo, body.quieto .rayos, body.quieto .luz { animation-play-state: paused; }   /* 24 nov: .pieza queda fuera: el regalo sigue flotando suave (pedido de Chucho para esta tarjeta) */
+  body.liviano .pieza { animation-play-state: paused; }
+
+  /* ================================================================
+     1.9.63 · Opción C (elegida por Chucho, calcada de ChatGPT): SIN marco, como el Top
+     Streak de BetterTok. Solo cuatro cosas: título dorado en itálica, el regalo con su
+     estallido de luz cálida y destellos, el nombre en blanco con brillo violeta y el
+     número dorado con brillo violeta. Sin "envió…" ni foto: se ve chico en el directo.
+     Letra: Segoe UI Black Italic (viene con Windows, que es donde corre OBS).
+     ================================================================ */
+  /* 18 nov · Chucho: «que el color de todo cambie según el regalo (regalo verde, todo verde; azul, todo azul)». Las --oro-* ya no
+     son fijas: las pone ponerTono() con el color sacado de la imagen del regalo (sin regalo: dorado). */
+  :root { --oro-1: #fff5c4; --oro-2: #ffd34a; --oro-3: #f39a0c; --violeta: #9500ff; --brillo: rgba(255,170,40,.6); }
+  .titulo, .quien, .dato { font-family: "Segoe UI Black", "Segoe UI", system-ui, sans-serif; font-style: italic; font-weight: 900; }
+  .titulo { font-size: 60px; letter-spacing: 0; padding: 0 .08em .06em;
+    background: linear-gradient(180deg, var(--oro-1) 0%, var(--oro-2) 46%, var(--oro-3) 100%); -webkit-background-clip: text; background-clip: text;
+    --fondo-texto: linear-gradient(180deg, var(--oro-1) 0%, var(--oro-2) 46%, var(--oro-3) 100%);
+    filter: drop-shadow(0 3px 0 rgba(30,12,2,.95)) drop-shadow(0 0 1.5px #2a1200) drop-shadow(0 0 18px var(--brillo)); }
+  .quien { font-size: 66px; letter-spacing: -.01em;
+    background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #ddd6ee 100%); -webkit-background-clip: text; background-clip: text;
+    filter: drop-shadow(0 3px 0 #1b0f2b) drop-shadow(0 0 1.5px #000) drop-shadow(0 0 14px var(--brillo)); }
+  .dato { font-size: 84px; gap: 8px; margin-top: -4px; max-width: 580px;
+    filter: drop-shadow(0 4px 0 rgba(30,12,2,.95)) drop-shadow(0 0 2px var(--acento-2)) drop-shadow(0 0 16px var(--brillo)); }
+  .dato .num:not(.con-odo), .dato .odo-t, .dato .odo-s { background: linear-gradient(180deg, var(--oro-1), var(--oro-2) 50%, var(--oro-3)) 0 0 / 100% 1.1em repeat-y; -webkit-background-clip: text; background-clip: text; }
+  .dato i { width: 72px; height: 72px; }
+  .que-regalo, .avatar { display: none !important; }
+  .brillo { inset: -50px; background: radial-gradient(circle, var(--brillo), transparent 64%); }
+  /* 18 nov · Chucho: el fondo de líneas «se ve medio feo» → un halo suave (dos luces del color del regalo que giran despacio) */
+  .rayos { width: 470px; height: 470px; margin: -235px;   /* 23 nov: sin filter:blur(16px) (re-pintaba una capa de 470 px en cada cuadro mientras gira/escala). El halo ya sale suave por los tramos del conic-gradient y la máscara radial */
+    background: conic-gradient(from 0deg, transparent 0 8%, var(--brillo) 18%, transparent 32% 58%, var(--brillo) 68%, transparent 82%);
+    -webkit-mask: radial-gradient(circle, transparent 22%, #000 34%, #000 46%, transparent 66%); mask: radial-gradient(circle, transparent 22%, #000 34%, #000 46%, transparent 66%); }
+  /* 16 dic 2026 · colorregalo (tarjeta 463): sobre el halo, anillos finos y rayitos hechos en CSS con el color del regalo (--brillo); sutil, sin imagen */
+  .rayos::after { content: ""; position: absolute; inset: 0; border-radius: 50%; opacity: .5;
+    background: repeating-radial-gradient(circle, transparent 0 21px, var(--brillo) 21px 22px), repeating-conic-gradient(from 0deg, var(--brillo) 0 .5deg, transparent .5deg 9deg); }
+  /* flip de carta: el regalo gira y del otro lado está la foto de quien lo mandó */
+  .reverso { position: absolute; left: 50%; top: 50%; width: 214px; height: 214px; margin: -107px; border-radius: 50%; overflow: hidden; opacity: 0; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, var(--acento), var(--acento-2) 75%); box-shadow: 0 0 0 6px var(--acento), 0 0 0 9px rgba(0,0,0,.35), 0 0 34px var(--brillo); }
+  .reverso img { width: 112%; height: 112%; max-width: none; object-fit: cover; }   /* 20 nov: 12 % de más para que al flotar no se vea el borde */
+  /* 20 nov · la cara de la persona también flota mientras se muestra (Chucho: «que salga como que está flotando») */
+  .reverso > * { animation: flota 3.2s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .reverso > * { animation: none; } }
+  body.quieto .reverso > * { animation-play-state: paused; }
+  .reverso span { font: 900 112px/1 "Segoe UI Black", sans-serif; color: #fff; -webkit-text-stroke: 9px rgba(25,12,35,.75); paint-order: stroke fill; filter: drop-shadow(0 4px 0 rgba(0,0,0,.35)); }
+  .figura { width: 300px; height: 280px; }
+  /* el regalo de TikTok viene de ~200 px: se muestra a 280 (se ve chico en el directo, la escala no se nota) */
+  img.pieza { width: 280px; height: 280px; max-width: none; max-height: none; }
+  .quien-fila { margin-top: -38px; }
+  /* destellos de 4 puntas alrededor del regalo (quietos; titilan UNA vez con cada récord) */
+  /* 25 nov · brillan más: halo radial ESTÁTICO (sin filter) del color del regalo y punta casi blanca; solo se anima transform/opacity */
+  .destello { position: absolute; width: 34px; height: 34px; pointer-events: none; }
+  .destello::before { content: ''; position: absolute; inset: -70%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--acento) 70%, #fff) 0, transparent 62%); opacity: .8; }
+  .destello svg { width: 100%; height: 100%; display: block; position: relative; }
+  .destello svg path { fill: color-mix(in srgb, var(--acento) 14%, #fff); }
+  .destello:nth-of-type(1) { left: -14px; top: 66px; } .destello:nth-of-type(2) { right: -12px; top: 104px; width: 42px; height: 42px; }
+  .destello:nth-of-type(3) { left: 10px; top: 168px; width: 28px; height: 28px; } .destello:nth-of-type(4) { right: 22px; top: 214px; width: 20px; height: 20px; }
+  .espera .destello { opacity: .45; }
+  /* racha: el ×N a la derecha del regalo, más grande, y el nombre debajo */
+  .fila-racha { gap: 0; max-width: 580px; }
+  .fila-racha .figura, .fila-racha .dato { flex: none; }   /* 19 nov · lienzo 600×600: si el ×N no entra, baja la letra (ajustarCartel), no se aprieta la figura */
+  .fila-racha .dato { font-size: 128px; margin-left: -18px; }
+  .fila-racha + .quien-fila { margin-top: -30px; }
+  .fila-racha .dato { margin-left: -34px; }
+  .fila-racha .dato { font-family: "Bungee", "Segoe UI Black", sans-serif; font-style: normal; font-weight: 400; font-size: 112px; letter-spacing: .01em; }
+  .fila-racha .destello:nth-of-type(2) { right: auto; left: 44px; top: 14px; }   /* que no pise el ×N */
+  /* 19 nov · Mejor regalo pasa a GRATIS (Chucho: «mejor regalo pon algo muy muy básico y el pro pone los otros»).
+     Sin Pro sale el estilo BÁSICO: un cartel prolijo con el regalo, quién lo mandó y las monedas, buena letra y nada más
+     (sin estallido, rayos, monedas 3D ni volteo de carta). Con Pro, el de siempre. Ver ponerModo() en el script. */
+  body.es-basico .cartel { display: none; }
+  /* 19 nov · lienzo 600×600: ancho FIJO de 580 px (antes 660 y crecía hasta 940); el alto crece si el nombre pasa a 2 líneas. Centrada con «translate» (no «transform»: la entrada anima transform). */
+  .basico { position: absolute; left: 50%; top: 50%; width: 580px; min-height: 172px; padding-top: 16px; padding-bottom: 16px; translate: -50% -50%; box-sizing: border-box; display: flex; align-items: center; gap: 22px;
+    padding-left: 24px; padding-right: 30px; border-radius: 24px; color: #fff; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(180deg, rgba(28, 24, 38, .95), rgba(14, 12, 20, .95)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 18px 40px -16px rgba(0, 0, 0, .75); }
+  .basico[hidden] { display: none; }
+  .b-img { flex: none; width: 116px; height: 116px; border-radius: 20px; display: grid; place-items: center; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+  .b-img img { width: 96px; height: 96px; object-fit: contain; }
+  .b-txt { flex: 1; min-width: 0; display: grid; gap: 7px; }
+  .b-txt small { font-size: 15px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #a99bc4; }
+  .b-nom { font-size: 40px; font-weight: 800; line-height: 1.05; letter-spacing: -.01em; white-space: nowrap; overflow: visible; text-overflow: clip; padding-bottom: .12em; margin-bottom: -.12em; }   /* 9 dic · tarjeta 254: sin overflow:hidden; el «…» lo pone cortarTexto() */
+  .b-que { font-size: 19px; line-height: 1.2; font-weight: 500; color: #d8cfe8; white-space: nowrap; overflow: visible; text-overflow: clip; }   /* 9 dic · tarjeta 254: igual que .b-nom */
+  /* 19 nov (auditoría): la letra de #b-nom / #b-que / #b-num se ajusta midiendo (ajustarBasico). 19 nov · lienzo 600×600: ya NO crece el ancho; achica la letra y, si aún no entra, el nombre va en 2 líneas. */
+  /* 9 dic · tarjeta 254: el nombre de los estilos nuevos tampoco recorta (el contorno y la sombra de Escenario/Limpio se cortaban arriba y a los lados); la regla va con más peso que .er-nom (que es un bloque compartido con alertas) */
+  .er .er-nom { overflow: visible; text-overflow: clip; width: 0; min-width: 100%; }   /* sin overflow:hidden el nombre largo ensanchaba la caja entera (nada lo frenaba): width:0 + min-width:100% lo deja del ancho de la caja y el JS lo achica o lo corta con «…» */
+  .b-num { flex: none; display: grid; justify-items: end; gap: 4px; }
+  .b-num b { font-size: 48px; font-weight: 800; line-height: 1; color: #ffd36a; font-variant-numeric: tabular-nums; }
+  .b-num small { font-size: 14px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #a99bc4; }
+
+  /* ESTREG:css-inicio · 24 nov · Ola 2 (regalos). El mismo bloque va en alertas.html y top-regalo.html.
+     1) .er-rafaga: «destello con rayos» (14 rayos de luz del color del regalo, detrás del regalo, ~450 ms; transform/opacity; en reposo NO existe).
+     2) tres estilos nuevos del regalo: vitrina (premium), neon y botin (gamer). Todo estático: el único movimiento en reposo es la flotación suave
+        del regalo (solo top-regalo, .er-flota), que obedece body.quieto / body.liviano de _comun.js. Colores del regalo por --er-c. */
+  @font-face { font-family: ErG; src: url(fuentes/Geist-latin.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: ErM; src: url(fuentes/GeistMono-latin.woff2) format('woff2'); font-weight: 100 900; }
+  .er-rafaga { position: absolute; left: 50%; top: 50%; width: 480px; height: 480px; margin: -240px 0 0 -240px; border-radius: 50%; pointer-events: none; opacity: 0; z-index: 0;
+    background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--er-c, #ffd36b) 70%, #fff) 0 6deg, transparent 10deg 25.7143deg),
+      radial-gradient(circle closest-side, color-mix(in srgb, var(--er-c, #ffd36b) 60%, #fff) 0, transparent 56%);
+    -webkit-mask: radial-gradient(circle closest-side, #000 0, #000 42%, rgba(0,0,0,.45) 70%, transparent 100%); mask: radial-gradient(circle closest-side, #000 0, #000 42%, rgba(0,0,0,.45) 70%, transparent 100%); }
+  .er { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; justify-items: center; pointer-events: none; color: #fff;
+    font-family: ErG, "Segoe UI", system-ui, sans-serif; --er-c: var(--acento, #ffd36b); }
+  .er-fig { position: relative; display: grid; place-items: center; }
+  .er-img { position: relative; display: block; object-fit: contain; }
+  .er-etq { white-space: nowrap; }
+  .er-nom { width: 100%; box-sizing: border-box; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; padding: 0 6px .18em; margin-bottom: -.18em; }
+  .er-pil { box-sizing: border-box; max-width: 100%; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; }
+  .er-num { display: inline-flex; line-height: 1.1; }
+  .er-mon { display: inline-block; flex: none; width: .95em; height: .95em; }
+  .er-racha .er-mon { display: none; }
+  .er-espera .er-nom, .er-espera .er-pil { opacity: .6; }
+  /* 24 nov · «que flote todo»: flota la pieza ENTERA como un solo bloque y al mismo ritmo (3,2 s): vitrina = escenario con cono y pedestal, neón = anillo, botín = la tarjeta.
+     El regalo de adentro ya no flota solo. La entrada y el sacudón van en .er-fig (un hijo), así que nunca comparten transform con el flotado. Solo transform. */
+  .er-flota .er-esc, .er-flota .er-anillo, .er-flota .er-bo { animation: er-flota 3.2s ease-in-out infinite; }
+  @keyframes er-flota { 0%, 100% { transform: translateY(9px); } 50% { transform: translateY(-14px); } }   /* 16 dic · tarjeta 91: igual que «flota» del clásico (más arriba y abajo, suave) */
+  body.quieto .er-flota .er-esc, body.quieto .er-flota .er-anillo, body.quieto .er-flota .er-bo, body.liviano .er-flota .er-esc, body.liviano .er-flota .er-anillo, body.liviano .er-flota .er-bo { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .er-flota .er-esc, .er-flota .er-anillo, .er-flota .er-bo { animation: none; } }
+  /* vitrina: pedestal de vidrio oscuro + cono de luz suave desde arriba, nombre grande y monedas en pastilla dorada */
+  .er-vitrina { width: 540px; }
+  .er-vitrina .er-etq { font: 700 18px/1 ErG; letter-spacing: .24em; text-transform: uppercase; color: rgba(255,255,255,.74); margin-bottom: 6px; padding-left: .24em; }
+  .er-vitrina .er-esc { position: relative; width: 540px; height: 318px; }
+  .er-vitrina .er-cono { position: absolute; left: 50%; top: 0; width: 420px; height: 292px; margin-left: -210px; clip-path: polygon(36% 0, 64% 0, 100% 100%, 0 100%);
+    background: linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.11) 55%, rgba(255,255,255,0)); }
+  .er-vitrina .er-ped { position: absolute; left: 50%; top: 246px; width: 330px; height: 72px; margin-left: -165px; border-radius: 50%;
+    background: linear-gradient(180deg, #3a4058 0, #1b1e2c 38%, #0b0c13 100%);
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2), inset 0 3px 0 rgba(255,255,255,.28), inset 0 -16px 22px rgba(0,0,0,.5), 0 22px 28px -12px rgba(0,0,0,.7); }
+  .er-vitrina .er-ped i { position: absolute; left: 50%; top: 8px; width: 260px; height: 34px; margin-left: -130px; border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--er-c) 62%, transparent), transparent 70%); }
+  .er-vitrina .er-fig { position: absolute; left: 50%; top: 14px; width: 250px; height: 250px; margin-left: -125px; }
+  .er-vitrina .er-img { width: 236px; height: 236px; filter: drop-shadow(0 10px 10px rgba(0,0,0,.5)); }
+  .er-vitrina .er-nom { margin-top: 10px; font: 800 58px/1.1 ErG; letter-spacing: -.01em; text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 18px rgba(0,0,0,.6); }
+  .er-vitrina .er-pil { margin-top: 14px; display: inline-flex; align-items: center; gap: 10px; padding: 8px 26px 8px 14px; border-radius: 999px; background: #FFC53D; color: #241600;
+    font: 800 42px/1 ErG; box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(140,85,0,.28), 0 10px 20px -8px rgba(0,0,0,.65); }
+  .er-vitrina .er-mon { filter: drop-shadow(0 2px 2px rgba(90,50,0,.55)); }
+  /* neon: anillo de neón del color del regalo (resplandor estático), nombre con contorno de neón, monedas en cian */
+  .er-neon { width: 540px; }
+  .er-neon .er-etq { font: 700 18px/1 ErG; letter-spacing: .26em; text-transform: uppercase; padding-left: .26em; margin-bottom: 12px;
+    color: color-mix(in srgb, var(--er-c) 55%, #fff); text-shadow: 0 0 10px var(--er-c); }
+  .er-neon .er-anillo { position: relative; width: 290px; height: 290px; border-radius: 50%; box-sizing: border-box; display: grid; place-items: center;
+    border: 7px solid var(--er-c); background: radial-gradient(circle at 50% 38%, #1b1530, #07060d 78%);
+    box-shadow: 0 0 0 3px rgba(0,0,0,.55), 0 0 18px var(--er-c), 0 0 46px color-mix(in srgb, var(--er-c) 60%, transparent), inset 0 0 0 2px rgba(255,255,255,.4), inset 0 0 24px color-mix(in srgb, var(--er-c) 55%, transparent); }
+  .er-neon .er-fig { width: 230px; height: 230px; }
+  .er-neon .er-img { width: 214px; height: 214px; filter: drop-shadow(0 8px 8px rgba(0,0,0,.5)); }
+  .er-neon .er-nom { margin-top: 16px; font: 800 54px/1.1 ErG; color: #fff; -webkit-text-stroke: 3px var(--er-c); paint-order: stroke fill;
+    text-shadow: 0 0 10px var(--er-c), 0 0 26px color-mix(in srgb, var(--er-c) 70%, transparent); }
+  .er-neon .er-pil { margin-top: 12px; display: inline-flex; align-items: center; gap: 10px; padding: 7px 26px 7px 14px; border-radius: 999px; border: 3px solid #2ee6ff; background: rgba(4,22,34,.86);
+    color: #2ee6ff; font: 800 40px/1 ErG; text-shadow: 0 0 8px rgba(46,230,255,.75); box-shadow: 0 0 14px rgba(46,230,255,.55), inset 0 0 12px rgba(46,230,255,.22); }
+  /* botin: marco con esquinas en chaflán y franja de rareza según las monedas (común gris, raro verde, épico azul/violeta, legendario dorado) */
+  .er-botin { width: 430px; }
+  .er-botin .er-bo { padding: 4px; background: linear-gradient(135deg, var(--rc), color-mix(in srgb, var(--rc) 45%, #000));
+    clip-path: polygon(30px 0, calc(100% - 30px) 0, 100% 30px, 100% calc(100% - 30px), calc(100% - 30px) 100%, 30px 100%, 0 calc(100% - 30px), 0 30px); }
+  .er-botin .er-bi { display: grid; background: linear-gradient(180deg, #1a1f2b, #0a0c12);
+    clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px); }
+  .er-botin .er-franja { height: 50px; display: flex; align-items: center; justify-content: center; padding-left: .26em; font: 700 24px/1 ErM; letter-spacing: .26em; text-transform: uppercase;
+    color: #0a0c11; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 78%, #fff), var(--rc)); }
+  .er-botin .er-vit { position: relative; height: 262px; box-sizing: border-box; padding-top: 22px; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 56%, color-mix(in srgb, var(--rc) 36%, transparent), transparent 64%), repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 2px, transparent 2px 16px); }
+  .er-botin .er-etq { position: absolute; left: 34px; top: 14px; font: 700 15px/1 ErM; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.66); }
+  .er-botin .er-fig { width: 216px; height: 216px; }
+  .er-botin .er-img { width: 200px; height: 200px; filter: drop-shadow(0 8px 8px rgba(0,0,0,.5)); }
+  .er-botin .er-nom { padding: 8px 26px .18em; font: 800 46px/1.1 ErG; color: #fff; margin-bottom: 0; }
+  .er-botin .er-pil { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 26px 0; padding: 14px 0 22px; border-top: 2px solid color-mix(in srgb, var(--rc) 45%, transparent);
+    font: 800 40px/1 ErG; color: var(--rc); }
+  /* ESTREG:css-fin */
+  /* GRANIM:css · 24 nov · regalo animado (ver GRA en el script): capa del brillo recortada a la silueta, chispas y halo; solo transform y opacity, y todo se quita al terminar */
+  .gra-capa, .gra-chispas, .gra-halo { position: absolute; pointer-events: none; }
+  .gra-capa { overflow: hidden; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; }
+  .gra-banda { position: absolute; inset: 0; transform: translateX(-120%); background: linear-gradient(100deg, transparent 18%, rgba(255,255,255,.92) 50%, transparent 82%); }
+  .gra-chispa { position: absolute; opacity: 0; background: radial-gradient(circle, #fff 0 34%, color-mix(in srgb, var(--gc, #ffe08a) 82%, #fff) 80%); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+  .gra-halo { border-radius: 50%; opacity: 0; background: radial-gradient(circle, color-mix(in srgb, var(--gc, #ffe08a) 80%, #fff) 0, transparent 66%); }
+  /* 24 nov · «que flote todo» (estilo clásico): flota la FIGURA entera (brillo, regalo y la foto del reverso) como un bloque; el giro va en .pieza-giro / .reverso, un hijo, así no vuelven los saltos.
+     Ni el regalo ni la foto flotan por su cuenta. Con body.quieto o body.liviano se pausa. */
+  .pieza, .reverso > * { animation: none; }
+  .figura { animation: flota 3.2s ease-in-out infinite; }
+  body.quieto .figura, body.liviano .figura { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .figura { animation: none; } }
+  /* 24 nov · Ola 2: estilos nuevos de Mejor regalo (vitrina, neon, botin); el cartel de siempre se esconde con body.es-nuevo */
+  .er-host { position: absolute; inset: 0; }
+  body.es-nuevo .cartel { display: none; }
+  body.es-basico .er-host { display: none; }
+  /* 25 nov · foto de quien regaló en los estilos nuevos (fotoTop): insignia redonda en la esquina del regalo, estática; en ejemplo es la persona de muestra */
+  .er-av { position: absolute; right: -10px; bottom: -6px; width: 78px; height: 78px; border-radius: 50%; object-fit: cover; box-sizing: border-box; border: 4px solid var(--er-c); background: #1a1424; box-shadow: 0 6px 14px rgba(0,0,0,.55); z-index: 2; }
+  /* 27 nov · Ola 8: 2 estilos nuevos de Mejor regalo (escenario y limpio, elegidos por Chucho el 27 nov), idea «TOP GIFT». Un solo acento (violeta #9500FF); el resto blancos, grises y negros.
+     Título y nombre en Poppins 800 con sombra CORTA y dura (nada de brillo difuso). Nada de filter: blur ni backdrop-filter. Los estilos de antes no se tocan.
+     Entrada y salida: WAAPI en ER8 (JS), solo transform, opacity o clip-path. En reposo solo flota (como los demás) y, en escenario y limpio, giran los rayos MUY lento. */
+  @font-face { font-family: ErP; src: url(fuentes/poppins-800.woff2) format('woff2'); font-weight: 800; }
+  .er-o8 { --er-c: rgb(var(--o8, 149,0,255)) !important; font-family: ErP, ErG, "Segoe UI", system-ui, sans-serif; }   /* el color del regalo NO tiñe estos estilos: usan el elegido en «Color» (colorTop), de fábrica violeta */
+  .er-o8 .er-etq { font: 800 34px/1.2 ErP; text-transform: uppercase; letter-spacing: .02em; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.55); }
+  .er-o8 .er-nom { font: 800 54px/1.3 ErP; letter-spacing: -.01em; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.55); padding: 0 8px .1em; margin-bottom: -.1em; }
+  .er-o8 .er-pil { display: inline-flex; align-items: center; gap: 10px; font: 800 44px/1 ErP; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.55); }
+  .er-o8 .er-mon { filter: drop-shadow(0 2px 0 rgba(0,0,0,.5)); }
+  .er-o8 .er-fig { width: 220px; height: 220px; }
+  .er-o8 .er-img { width: 210px; height: 210px; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
+  .er-o8 .er-av { right: -8px; bottom: -4px; width: 72px; height: 72px; border-width: 3px; }
+  /* línea de brillo blanca que cruza el REGALO una sola vez al entrar (ER8.entrar); 16 dic · tarjeta 315: antes cruzaba la foto de la persona. Capa del tamaño del regalo recortada a su silueta (máscara con el mismo dibujo, la pone el JS); en reposo está fuera y no se ve */
+  .er-o8 .er-avb { position: absolute; left: 50%; top: 50%; width: 210px; height: 210px; margin: -105px 0 0 -105px; overflow: hidden; pointer-events: none; z-index: 2; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; }
+  .er-o8 .er-avb i { position: absolute; left: 0; top: -10%; bottom: -10%; width: 34px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.95) 50%, rgba(255,255,255,0)); transform: translateX(-60px) skewX(-20deg); }
+  .er-flota.er-o8 .er-es, .er-flota.er-o8 .er-li { animation: er-flota 3.2s ease-in-out infinite; }
+  body.quieto .er-flota.er-o8 .er-es, body.quieto .er-flota.er-o8 .er-li,
+  body.liviano .er-flota.er-o8 .er-es, body.liviano .er-flota.er-o8 .er-li { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .er-flota.er-o8 .er-es, .er-flota.er-o8 .er-li { animation: none; } }
+  /* rayos finos de escenario y limpio: capa propia que solo gira con transform (una vuelta en 75–90 s); con body.liviano quedan quietos */
+  .er-o8 .er-rayos8 { position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; will-change: transform; animation: er-gira8 75s linear infinite; }
+  @keyframes er-gira8 { to { transform: rotate(360deg); } }
+  body.liviano .er-o8 .er-rayos8 { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .er-o8 .er-rayos8 { animation: none; } }
+  /* escenario (dirección C, el más «TOP GIFT»): viñeta oscura muy suave, halo violeta y rayos finos que salen del centro (se apagan hacia afuera) detrás del regalo */
+  .er-escenario { width: 540px; }
+  .er-escenario .er-es, .er-limpio .er-li { position: relative; width: 100%; display: grid; justify-items: center; padding: 6px 0; }
+  .er-escenario .er-es > *, .er-limpio .er-li > * { position: relative; }
+  .er-escenario .er-es > .er-vin { position: absolute; left: -30px; right: -30px; top: -34px; bottom: -34px; pointer-events: none;
+    background: radial-gradient(ellipse closest-side at 50% 46%, rgba(5,3,10,.5) 0, rgba(5,3,10,.24) 55%, rgba(5,3,10,0) 100%); }
+  .er-escenario .er-etq, .er-limpio .er-etq { display: flex; align-items: center; gap: 16px; font-size: 38px; }
+  .er-escenario .er-etq::before, .er-escenario .er-etq::after, .er-limpio .er-etq::before, .er-limpio .er-etq::after { content: ''; width: 40px; height: 3px; background: rgb(var(--o8, 149,0,255)); }
+  .er-escenario .er-escena, .er-limpio .er-escena { width: 300px; height: 262px; margin-top: 8px; display: grid; place-items: center; }
+  .er-escenario .er-halo { position: absolute; left: 50%; top: 50%; width: 440px; height: 440px; margin: -220px 0 0 -220px; pointer-events: none;
+    background: radial-gradient(circle, rgba(var(--o8, 149,0,255),.52) 0, rgba(var(--o8, 149,0,255),.22) 38%, rgba(var(--o8, 149,0,255),0) 68%); }
+  .er-escenario .er-rayos8 { width: 560px; height: 560px; margin: -280px 0 0 -280px;
+    background: repeating-conic-gradient(rgba(255,255,255,.34) 0 1.6deg, rgba(255,255,255,0) 1.6deg 11.25deg);
+    -webkit-mask: radial-gradient(circle closest-side, #000 16%, transparent 100%); mask: radial-gradient(circle closest-side, #000 16%, transparent 100%); }
+  .er-escenario .er-nom, .er-limpio .er-nom { margin-top: 4px; }
+  .er-escenario .er-pil, .er-limpio .er-pil { margin-top: 6px; }
+  /* limpio (TRANSPARENTE, para poner fácil sobre el juego): sin panel ni fondo; contorno oscuro fino en el texto + sombra corta para leerse sobre fondos claros; rayos más contenidos */
+  .er-limpio { width: 540px; }
+  .er-limpio .er-etq, .er-limpio .er-nom, .er-limpio .er-pil { text-shadow: 2.5px 0 0 #0b0712, -2.5px 0 0 #0b0712, 0 2.5px 0 #0b0712, 0 -2.5px 0 #0b0712, 1.768px 1.768px 0 #0b0712, -1.768px 1.768px 0 #0b0712, 1.768px -1.768px 0 #0b0712, -1.768px -1.768px 0 #0b0712, 0 5px 0 rgba(0,0,0,.55); }   /* 3 dic · contorno con sombras: paint-order no anda en el Chromium de OBS */
+  .er-limpio .er-rayos8 { width: 420px; height: 420px; margin: -210px 0 0 -210px; animation-duration: 90s;
+    background: repeating-conic-gradient(rgba(var(--o8, 149,0,255),.78) 0 2.2deg, rgba(var(--o8, 149,0,255),0) 2.2deg 15deg);
+    -webkit-mask: radial-gradient(circle closest-side, #000 22%, transparent 100%); mask: radial-gradient(circle closest-side, #000 22%, transparent 100%); }
+  .er-limpio .er-img { filter: drop-shadow(0 6px 0 rgba(0,0,0,.4)) drop-shadow(0 0 2px rgba(0,0,0,.7)); }
+  /* 25 nov · ESTILO CLÁSICO, texto en dirección A (elegida por Chucho; calcado de mejor-regalo-texto-v1.png, columna A; medidas sobre la imagen × 1,37):
+     «MEJOR REGALO» en itálica gruesa blanca con una línea fina rosa debajo (centrada, se desvanece en las puntas); nombre grande blanco en sans fuerte (Geist 800, SIN itálica);
+     cifra pesada en rosa con la moneda dorada a la derecha. Las dos caras (regalo y foto) comparten el texto; la foto lleva aro rosa. Todo estático: sin animaciones nuevas.
+     El rosa es fijo (no sigue el color del regalo); el halo de detrás sigue siendo el del regalo. Los estilos nuevos (vitrina, neón, botín) no se tocan: su cartel es otro. */
+  :root { --rosa-1: #ff7fba; --rosa-2: #fa3a8c; }
+  .titulo { position: relative; font-family: "Segoe UI Black", "Segoe UI", system-ui, sans-serif; font-style: italic; font-weight: 900; font-size: 63px; letter-spacing: -.01em; margin-bottom: 18px;
+    background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #fff;
+    filter: drop-shadow(0 3px 0 rgba(30,0,20,.5)) drop-shadow(0 0 10px rgba(255,45,135,.3)); }
+  .titulo.luz, .titulo.luz.ya { background-image: none !important; animation: none; }   /* la pasada de luz era blanca sobre blanco: ya no pinta nada */
+  .titulo::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 396px; height: 5px; transform: translateX(-50%); border-radius: 2px;
+    background: linear-gradient(90deg, transparent 0, #fa3a8c 7%, #ffb0d6 50%, #fa3a8c 93%, transparent 100%); box-shadow: 0 0 12px rgba(250,58,140,.75); }
+  .quien { font-family: ErG, "Segoe UI", system-ui, sans-serif; font-style: normal; font-weight: 800; font-size: 91px; letter-spacing: -.02em;
+    background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #fff;
+    filter: drop-shadow(0 3px 0 rgba(30,0,20,.35)) drop-shadow(0 0 10px rgba(0,0,0,.55)); }
+  .dato { font-size: 100px; gap: 10px; filter: drop-shadow(0 3px 0 rgba(60,0,35,.55)) drop-shadow(0 0 14px rgba(250,58,140,.5)); }
+  .dato .num:not(.con-odo), .dato .odo-t, .dato .odo-s { background: linear-gradient(180deg, var(--rosa-1), var(--rosa-2)) 0 0 / 100% 1.1em repeat-y; -webkit-background-clip: text; background-clip: text; }
+  .dato i { width: 86px; height: 86px; }
+  .reverso { width: 254px; height: 254px; margin: -146px 0 0 -127px;   /* misma regla de aire que el regalo (abajo): 254 px y 19 px arriba */ background: radial-gradient(circle at 35% 30%, var(--rosa-1), var(--rosa-2) 75%);
+    box-shadow: 0 0 0 4px #ffb3d9, 0 0 0 6px rgba(250,58,140,.6), 0 0 30px rgba(250,58,140,.6); }
+  /* 25 nov · aire del regalo del clásico (el título y el nombre no se mueven): el regalo pasa de 280 a 262 px y sube 19 px, así un arte que llena toda su caja queda a ~10 px de la línea rosa
+     y a ~10 px de lo más alto del nombre (antes la base lo pisaba ~18 px). Medido sobre la rosa: línea 108,6 → arte 118,6 · arte 372 → nombre 382. La foto usa la misma regla (254 px, 19 px arriba). */
+  img.pieza { width: 262px; height: 262px; top: -19px; }
+  /* 16 dic 2026 · colorregalo (463): «Color según el regalo» encendido → lo que era rosa fijo toma --acento / --acento-2 / --brillo (los pone ponerTono con el color del regalo) */
+  body.cr .titulo { filter: drop-shadow(0 3px 0 rgba(30,0,20,.5)) drop-shadow(0 0 10px var(--brillo)); }
+  body.cr .titulo::after { background: linear-gradient(90deg, transparent 0, var(--acento-2) 7%, var(--acento) 50%, var(--acento-2) 93%, transparent 100%); box-shadow: 0 0 12px var(--brillo); }
+  body.cr .dato { filter: drop-shadow(0 3px 0 rgba(20,10,10,.55)) drop-shadow(0 0 14px var(--brillo)); }
+  body.cr .reverso { box-shadow: 0 0 0 4px var(--acento), 0 0 0 6px var(--brillo), 0 0 30px var(--brillo); }
+  /* 10 dic 2026 · 297/556: Mejor racha personalizable (SOLO ?modo=racha: el JS no pone ninguna clase rk-* en Mejor regalo). Todo cuelga de body.rk-*; sin clave no hay clase y nada de esto se aplica. */
+  @font-face { font-family: ErU; src: url(fuentes/Unbounded-latin.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url(fuentes/lilita-one-latin.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  /* color (Clásico): el rosa fijo (número, raya del título, brillo y aro de la foto) pasa a ser el elegido; --rosa-1 / --rosa-2 los pone el JS en el body */
+  body.rk-c .titulo { filter: drop-shadow(0 3px 0 rgba(30,0,20,.5)) drop-shadow(0 0 10px var(--rk-g3)); }
+  body.rk-c .titulo::after { background: linear-gradient(90deg, transparent 0, var(--rk-c) 7%, var(--rk-cl) 50%, var(--rk-c) 93%, transparent 100%); box-shadow: 0 0 12px var(--rk-g75); }
+  body.rk-c .dato { filter: drop-shadow(0 3px 0 rgba(60,0,35,.55)) drop-shadow(0 0 14px var(--rk-g5)); }
+  body.rk-c .reverso { box-shadow: 0 0 0 4px var(--rk-cl2), 0 0 0 6px var(--rk-g6), 0 0 30px var(--rk-g6); }
+  /* color (Vitrina y Básico): la pastilla de monedas y la cifra del Básico */
+  body.rk-c .er-vitrina .er-pil { background: var(--rk-c); color: var(--rk-ct); }
+  body.rk-c .b-num b { color: var(--rk-c); }
+  body.rk-c2 .er-vitrina .er-ped i { background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--rk-c2) 62%, transparent), transparent 70%); }
+  /* fondo = la placa (el pedestal de Vitrina y la tarjeta del Básico; el Clásico no tiene placa) · sinfondo = sin placa y el texto con sombra suave */
+  body.rk-f .er-vitrina .er-ped { background: linear-gradient(180deg, var(--rk-fl) 0, var(--rk-f) 38%, var(--rk-fd) 100%); }
+  body.rk-f .basico { background: var(--rk-fb); }
+  body.rk-sin .er-vitrina .er-ped, body.rk-sin .er-vitrina .er-cono { display: none; }
+  body.rk-sin .basico { background: none; box-shadow: none; }
+  body.rk-sin .basico .b-img { background: none; box-shadow: none; }
+  body.rk-sin .er-vitrina .er-etq, body.rk-sin .basico small, body.rk-sin .basico .b-que, body.rk-sin .basico .b-num b { text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 12px rgba(0,0,0,.5); }
+  /* letra: Pop = la de fábrica (sin clase). Gst, Unb y Car en todo el overlay; Car = la del Carrusel de regalos (en los textos con relleno liso lleva borde oscuro y sombra dura; los de degradé conservan su sombra) */
+  body.rk-l .titulo, body.rk-l .quien, body.rk-l .dato, body.rk-l .dato *, body.rk-l .que-regalo, body.rk-l .er, body.rk-l .er *, body.rk-l .basico, body.rk-l .basico * { font-family: var(--rk-lf) !important; font-style: normal !important; }
+  body.rk-car .titulo, body.rk-car .quien, body.rk-car .dato, body.rk-car .dato *, body.rk-car .er, body.rk-car .er *, body.rk-car .basico, body.rk-car .basico * { font-weight: 400 !important; }
+  body.rk-car .er .er-nom, body.rk-car .er .er-etq, body.rk-car .basico .b-nom, body.rk-car .basico .b-que { -webkit-text-stroke: .12em #14001f; paint-order: stroke fill; text-shadow: 0 .06em 0 #14001f; }
+
+  /* 16 dic 2026 · 462 (Mejor racha): letra con volumen y destello. SOLO ?modo=racha y solo con estiloLetraRacha '3d' (de fábrica): el JS pone body.r3d y las 5 variables --l3-*; con 'clasica' no hay clase y nada de esto se aplica.
+     Calcado del diseño de ChatGPT (462-mejor-racha-letra-3d): letra gruesa, condensada y en cursiva (Barlow Condensed 900 itálica, archivo LOCAL), cara en degradé, contorno oscuro fino y extrusión de 9 copias
+     apiladas hacia abajo y un poco a la derecha, cada una más oscura (cadena de drop-shadow: con background-clip:text un text-shadow se pintaría ENCIMA de la cara). El destello diagonal cruza la cara UNA vez
+     por regalo nuevo / racha que sube (pasarLuz); no hay bucle. Debajo del título, la línea fina de neón; delante del ×N, la rayita del diseño. */
+  @font-face { font-family: BarlowC; src: url(fuentes/barlow-cond-900-italic.woff2) format('woff2'); font-weight: 900; font-style: italic; font-display: swap; }
+  body.r3d { --l3-hi: #f6c4ff; --l3-mid: #d05cff; --l3-lo: #9a2ae0; --l3-x: #5b1893; --l3-glow: rgba(200,80,255,.55); --l3-o: color-mix(in srgb, var(--l3-x) 30%, #05010a);
+    --l3-cara: linear-gradient(180deg, var(--l3-hi) 0%, var(--l3-hi) 14%, var(--l3-mid) 52%, var(--l3-lo) 100%);
+    --l3-brillo: linear-gradient(105deg, transparent 43%, rgba(255,255,255,.55) 47%, #fff 50%, rgba(255,255,255,.55) 53%, transparent 57%); --l3-f: drop-shadow(.011em 0 0 var(--l3-o)) drop-shadow(-.011em 0 0 var(--l3-o)) drop-shadow(0 -.011em 0 var(--l3-o)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 96%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 92%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 88%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 84%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 80%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 76%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 72%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 68%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 64%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 60%, #000)) drop-shadow(calc(.006em * var(--l3k, 1)) calc(.0105em * var(--l3k, 1)) 0 color-mix(in srgb, var(--l3-x) 56%, #000)) drop-shadow(0 0 .16em var(--l3-glow)); }
+  body.r3d .titulo { font-family: BarlowC, "Segoe UI Black", sans-serif; font-style: italic; font-weight: 900; font-size: 96px; line-height: .95; letter-spacing: .012em; margin-bottom: 30px; padding: 0 .1em .02em; color: transparent !important;
+    background-image: var(--l3-brillo), var(--l3-cara) !important; background-size: 260% 100%, 100% 100% !important; background-repeat: no-repeat !important; background-position: 160% 0, 0 0;
+    -webkit-background-clip: text !important; background-clip: text !important; filter: var(--l3-f); transition: none; }
+  body.r3d .titulo.luz, body.r3d .titulo.luz.ya { background-image: var(--l3-brillo), var(--l3-cara) !important; }
+  body.r3d .titulo.luz.ya { animation: pasaLuzYa 1.1s cubic-bezier(.3,.6,.3,1); }
+  body.r3d .titulo::after { display: none; }
+  body.r3d .fila-racha { position: relative; }
+  body.r3d .fila-racha::before { content: ''; position: absolute; left: 50%; top: -19px; width: 400px; height: 5px; transform: translateX(-50%); border-radius: 2px; pointer-events: none;
+    background: linear-gradient(90deg, transparent 0, var(--l3-mid) 8%, var(--l3-hi) 50%, var(--l3-mid) 92%, transparent 100%); box-shadow: 0 0 14px var(--l3-glow), 0 0 4px var(--l3-mid), 0 0 1px var(--l3-hi); }
+  body.r3d .fila-racha .dato { --l3k: .78; font-family: BarlowC, "Segoe UI Black", sans-serif; font-style: italic; font-weight: 900; font-size: 128px; letter-spacing: 0; margin-left: -20px; gap: 0; filter: var(--l3-f); }
+  body.r3d .dato::before { content: ''; flex: none; width: .36em; height: .075em; margin-right: .16em; border-radius: .02em; transform: skewX(-18deg); background: linear-gradient(90deg, var(--l3-mid), var(--l3-hi)); }
+  body.r3d .espera .dato::before { display: none; }
+  body.r3d .dato .num:not(.con-odo), body.r3d .dato .odo-t, body.r3d .dato .odo-s { color: transparent;
+    background-image: var(--l3-brillo), var(--l3-cara); background-size: 260% 1.1em, 100% 1.1em; background-repeat: repeat-y; background-position: 160% 0, 0 0; -webkit-background-clip: text; background-clip: text; }
+  body.r3d .dato.ya3 .num:not(.con-odo), body.r3d .dato.ya3 .odo-t, body.r3d .dato.ya3 .odo-s { animation: pasaLuzYa 1.1s cubic-bezier(.3,.6,.3,1); }
+  @media (prefers-reduced-motion: reduce) { body.r3d .titulo.luz.ya, body.r3d .dato.ya3 .num, body.r3d .dato.ya3 .odo-t, body.r3d .dato.ya3 .odo-s { animation: none; } }
+  body.liviano.r3d .titulo.luz.ya, body.liviano.r3d .dato.ya3 .num, body.liviano.r3d .dato.ya3 .odo-t, body.liviano.r3d .dato.ya3 .odo-s { animation: none; }
+</style>
+</head>
+<body>
+<div id="lienzo"><div id="encaje">
+<div class="cartel espera" id="cartel">
+  <div class="titulo luz" id="titulo">Mejor regalo</div>
+  <div class="figura" id="figura"><div class="brillo"></div><div class="rayos"></div>
+    <i class="destello"><svg viewBox="0 0 20 20"><path d="M10 0 C10.8 6.6 13.4 9.2 20 10 C13.4 10.8 10.8 13.4 10 20 C9.2 13.4 6.6 10.8 0 10 C6.6 9.2 9.2 6.6 10 0 Z" fill="#fff3c0"/></svg></i>
+    <i class="destello"><svg viewBox="0 0 20 20"><path d="M10 0 C10.8 6.6 13.4 9.2 20 10 C13.4 10.8 10.8 13.4 10 20 C9.2 13.4 6.6 10.8 0 10 C6.6 9.2 9.2 6.6 10 0 Z" fill="#fff3c0"/></svg></i>
+    <i class="destello"><svg viewBox="0 0 20 20"><path d="M10 0 C10.8 6.6 13.4 9.2 20 10 C13.4 10.8 10.8 13.4 10 20 C9.2 13.4 6.6 10.8 0 10 C6.6 9.2 9.2 6.6 10 0 Z" fill="#fff3c0"/></svg></i>
+    <i class="destello"><svg viewBox="0 0 20 20"><path d="M10 0 C10.8 6.6 13.4 9.2 20 10 C13.4 10.8 10.8 13.4 10 20 C9.2 13.4 6.6 10.8 0 10 C6.6 9.2 9.2 6.6 10 0 Z" fill="#fff3c0"/></svg></i></div>
+  <div class="quien-fila" id="quien-fila"><div class="quien" id="quien">Todavía nadie</div></div>
+  <div class="que-regalo" id="que-regalo">envió <b></b></div>
+  <div class="dato" id="dato"><span class="num">—</span><i class="mon3d"><b></b></i></div>
+</div>
+<div class="er-host" id="er-host"></div>
+</div>
+<div class="basico" id="basico" hidden><div class="b-img"><img alt=""></div><div class="b-txt"><small id="b-tit">Mejor regalo</small><b class="b-nom" id="b-nom">Todavía nadie</b><span class="b-que" id="b-que">Esperando el primer regalo</span></div><div class="b-num"><b id="b-num">—</b><small id="b-uni">monedas</small></div></div>
+</div>
+<script src="_comun.js"></script>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+  /* 19 nov (auditoría): inicial segura. charAt(0) partía los emojis («🔥Chucho» → «�»). Primero busca una letra o número; si no hay, el primer emoji ENTERO. */ const inicialDe = (x) => { const s = String(x || '').trim(); if (!s) return '?'; const l = s.match(/[\p{L}\p{N}]/u); if (l) return l[0].toLocaleUpperCase('es'); try { return [...new Intl.Segmenter('es', { granularity: 'grapheme' }).segment(s)][0].segment; } catch (e) { return Array.from(s)[0]; } };
+  /* MOV:inicio · animación de la oleada 2 (1.9.30). Solo transform y opacity,
+     y nada en bucle. El mismo bloque va en alertas, seguidor y top-regalo.
+     resorte(): la curva de un resorte de verdad hecha easing linear() (Chromium
+     113+; OBS 31/32 trae 127). Es lo que hace Motion por dentro, sin la librería. */
+  const MOV = (() => {
+    const LIN = !!(window.CSS && CSS.supports && CSS.supports('animation-timing-function', 'linear(0, 1)'));
+    const memo = {};
+    function resorte(rig, amort) {
+      const k = rig + '/' + amort;
+      if (memo[k]) return memo[k];
+      let x = 0, v = 0, t = 0, calmo = 0; const p = [0], dt = 1 / 480;
+      while (t < 2.5) {
+        for (let i = 0; i < 8; i++) { v += (-rig * (x - 1) - amort * v) * dt; x += v * dt; t += dt; }
+        p.push(+x.toFixed(4));
+        if (Math.abs(x - 1) < .003 && Math.abs(v) < .03) { if (++calmo > 3) break; } else calmo = 0;
+      }
+      p[p.length - 1] = 1;
+      return (memo[k] = { easing: LIN ? 'linear(' + p.join(', ') + ')' : 'cubic-bezier(.2,1.3,.4,1)', duration: Math.round(t * 1000) });
+    }
+    // Una animación en tramos. Cada cuadro dice cómo es el tramo que sigue:
+    // ms + e (easing), o r: [rigidez, amortiguación] para que sea un resorte.
+    // Devuelve la animación con .marcas = cuándo llega a cada cuadro (ms desde ya).
+    function tramos(el, cuadros, o) {
+      o = o || {};
+      const seg = cuadros.slice(0, -1).map(c => c.r ? resorte(c.r[0], c.r[1]) : { easing: c.e || 'ease-out', duration: c.ms || 200 });
+      const total = seg.reduce((t, s) => t + s.duration, 0);
+      let acc = 0; const marcas = [];
+      const kf = cuadros.map((c, i) => {
+        const f = {}; for (const k in c) if (k !== 'ms' && k !== 'e' && k !== 'r') f[k] = c[k];
+        f.offset = acc / total; marcas.push(acc + (o.delay || 0));
+        if (i < seg.length) { f.easing = seg[i].easing; acc += seg[i].duration; }
+        return f;
+      });
+      kf[kf.length - 1].offset = 1;
+      const an = el.animate(kf, { duration: total, delay: o.delay || 0, fill: o.fill || 'backwards' });
+      an.marcas = marcas;
+      return an;
+    }
+    // El golpe: un sacudón corto con la propiedad "translate", que se suma al
+    // transform de la entrada en vez de pisarlo.
+    function golpe(el, px, ms, delay) {
+      const f = [], n = 7;
+      for (let i = 0; i < n; i++) { const d = px * Math.pow(1 - i / n, 1.5), s = i % 2 ? -1 : 1; f.push({ translate: (s * d).toFixed(1) + 'px ' + ((Math.random() - .5) * d).toFixed(1) + 'px' }); }
+      f.push({ translate: '0px 0px' });
+      return el.animate(f, { duration: ms || 300, delay: delay || 0, easing: 'linear' });
+    }
+    // Contador que rueda: cada cifra es una tira 0-9 (tres vueltas) que se mueve
+    // con transform; las unidades giran más que las decenas, como un cuentakilómetros.
+    function odometro(el, hasta, o) {
+      o = o || {};
+      const f = o.fmt || (n => Number(n).toLocaleString('es', { useGrouping: 'always' }));
+      const nuevo = (o.prefijo || '') + f(hasta), viejo = o.desde != null ? (o.prefijo || '') + f(o.desde) : '';
+      el.textContent = ''; el.classList.add('con-odo'); el.setAttribute('aria-label', nuevo);
+      const TIRA = '012345678901234567890123456789'.split('').join('\n');
+      let deDer = 0, fin = 0;
+      for (let i = nuevo.length - 1; i >= 0; i--) {
+        const ch = nuevo[i];
+        if (!/\d/.test(ch)) { const s = document.createElement('span'); s.className = 'odo-s'; s.textContent = ch; el.prepend(s); continue; }
+        const c = document.createElement('span'); c.className = 'odo-c';
+        const t = document.createElement('span'); t.className = 'odo-t'; t.textContent = TIRA; c.appendChild(t); el.prepend(c);
+        const ant = viejo[viejo.length - (nuevo.length - i)];
+        const ini = /\d/.test(ant || '') ? +ant : 0;
+        let hastaFila = (deDer === 0 ? 20 : deDer === 1 ? 10 : 0) + Number(ch);
+        if (hastaFila < ini) hastaFila += 10;
+        t.style.transform = 'translateY(' + (-hastaFila * 1.1) + 'em)';
+        if (hastaFila !== ini) {
+          const r = resorte(130, 17), demora = (o.demora || 0) + i * 45;   // de izquierda a derecha
+          t.animate([{ transform: 'translateY(' + (-ini * 1.1) + 'em)' }, { transform: 'translateY(' + (-hastaFila * 1.1) + 'em)' }],
+            { duration: r.duration, delay: demora, easing: r.easing, fill: 'backwards' });
+          // cifra que antes no estaba (73 -> 150): aparece mientras rueda, sin mostrar un 0 adelante
+          if (o.desde != null && !/\d/.test(ant || '')) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.round(r.duration * .5), delay: demora, easing: 'ease-out', fill: 'backwards' });
+          fin = Math.max(fin, demora + r.duration);
+        }
+        deDer++;
+      }
+      return fin;
+    }
+    return { resorte, tramos, golpe, odometro };
+  })();
+  /* MOV:fin */
+  /* ESTREG:inicio · 24 nov · Ola 2 (regalos). El mismo bloque va en alertas.html y top-regalo.html.
+     ER.rafaga(host, color, o)  destello con rayos detrás del regalo (se omite en modo liviano o con la fuente oculta en OBS: SKX de _comun.js)
+     ER.crear(estilo, d)        arma la tarjeta de un estilo nuevo ('vitrina' | 'neon' | 'botin'); d = {titulo, quien, valor, racha, flota}; hay que adjuntarla al DOM y llamar ER.ajustar(el)
+     ER.ajustar(el)             nombre: se achica hasta 26 px y después «…»; monedas: SIEMPRE exactas (con separador de miles), si no entran baja la letra
+     ER.colorDe(img) / ER.tono(url)  color del regalo (promedio de los píxeles con color, llevado a su tono más vivo); null si la imagen no deja leerse */
+  const ER = (() => {
+    const nf = (n) => Number(n || 0).toLocaleString('es', { useGrouping: 'always' });
+    const espera = (ms) => new Promise(r => setTimeout(r, ms));
+    function rareza(v, racha) {
+      v = Number(v) || 0;
+      if (racha) v = v >= 50 ? 1000 : v >= 10 ? 100 : v >= 3 ? 10 : 0;   // racha: ×3 raro, ×10 épico, ×50 legendario
+      if (v >= 1000) return { p: 'Legendario', c: '#ffb020' };
+      if (v >= 500) return { p: 'Épico', c: '#a855f7' };
+      if (v >= 100) return { p: 'Épico', c: '#3b82f6' };
+      if (v >= 10) return { p: 'Raro', c: '#3ddc84' };
+      return { p: 'Común', c: '#9aa3ad' };
+    }
+    // 16 dic 2026 · colorregalo (tarjeta 463): «que el color de todo cambie según el regalo». Color DOMINANTE (no el promedio): se agrupan los píxeles por tono
+    // (12 grupos de 30°), cada uno pesa saturación² × claridad, y gana el grupo con más peso. Se ignoran transparentes, casi blancos, grises y casi negros.
+    // Si la imagen no deja leerse (CORS), vale la tabla de abajo por nombre del regalo; y con la opción «Color según el regalo» apagada no se usa ninguno.
+    let usar = () => true;
+    function dom(img) {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 32;
+        const x = c.getContext('2d'); x.drawImage(img, 0, 0, 32, 32);
+        const d = x.getImageData(0, 0, 32, 32).data;
+        const bins = []; for (let k = 0; k < 12; k++) bins.push({ w: 0, r: 0, g: 0, b: 0, n: 0 });
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          if (d[i + 3] < 160 || mx < 60 || mn > 225) continue;   // transparente, casi negro o casi blanco
+          const s = (mx - mn) / mx; if (s < .3) continue;        // gris
+          let h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; h = (h * 60 + 360) % 360;
+          const w = s * s * (.4 + mx / 255), q = bins[Math.floor(h / 30) % 12];
+          q.w += w; q.r += r * w; q.g += g * w; q.b += b * w; q.n++;
+        }
+        let m = null; for (const q of bins) if (q.n >= 6 && (!m || q.w > m.w)) m = q;
+        return m ? [Math.round(m.r / m.w), Math.round(m.g / m.w), Math.round(m.b / m.w)] : null;
+      } catch (e) { return null; }
+    }
+    const TABLA = [[/rose|rosa|heart|coraz|love|amor|lipstick|labial|kiss|beso|finger|panda|fresa|strawberry/i, [255, 61, 110]], [/galax|univers|planet|star|estrell|rocket|cohete|space|espacio|meteor|cosmo/i, [91, 140, 255]],
+      [/money|dinero|cash|billete|dollar|d[oó]lar|gun|pistola|clover|tr[eé]bol/i, [43, 217, 111]], [/lion|le[oó]n|fire|fuego|dragon|drag[oó]n|phoenix|f[eé]nix|tiger|tigre|corgi|fox|zorro/i, [255, 138, 42]],
+      [/diamond|diamante|gem|crown|corona|gold|oro|trophy|trofeo|doughnut|dona|donut/i, [255, 197, 61]], [/perfume|unicorn|unicornio|magic|m[aá]gic|fairy|hada|rainbow|arco/i, [197, 139, 255]],
+      [/ice|hielo|ocean|mar\b|sea|whale|ballena|dolphin|delf|swan|cisne|water|agua/i, [60, 200, 255]]];
+    const porNombre = (n) => { if (!n) return null; for (const [re, c] of TABLA) if (re.test(String(n))) return c.slice(); return null; };
+    const css = (c) => { const k = 255 / Math.max(c[0], c[1], c[2], 1); return 'rgb(' + Math.min(255, Math.round(c[0] * k)) + ', ' + Math.min(255, Math.round(c[1] * k)) + ', ' + Math.min(255, Math.round(c[2] * k)) + ')'; };   // tono más vivo: el canal más alto llega a 255
+    function colorDe(img, nombre) {
+      if (!usar()) return null;
+      const c = dom(img) || porNombre(nombre);
+      return c ? css(c) : null;
+    }
+    function tono(url, nombre) {
+      const o = { c: null, listo: null };
+      o.listo = new Promise(r => {
+        if (!usar()) return r(null);
+        if (!url) { o.c = colorDe(null, nombre); return r(o.c); }
+        const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = () => { o.c = colorDe(im, nombre); r(o.c); }; im.onerror = () => { o.c = colorDe(null, nombre); r(o.c); }; im.src = url;
+      });
+      return o;
+    }
+    const defecto = (n) => (n === 3 ? '#ffb547' : n === 2 ? '#c9a6ff' : '#ffe08a');
+    let fuentes = null;
+    function precargar() {
+      if (!fuentes) fuentes = Promise.all([document.fonts ? document.fonts.load('800 40px ErG').catch(() => { }) : null, document.fonts ? document.fonts.load('700 20px ErM').catch(() => { }) : null, document.fonts ? document.fonts.load('800 40px ErP').catch(() => { }) : null]);   // 27 nov · Ola 8: + Poppins 800
+      return Promise.race([fuentes, espera(900)]);
+    }
+    function crear(estilo, d) {
+      const el = document.createElement('div');
+      el.className = 'er er-' + estilo + (d.racha ? ' er-racha' : '') + (d.flota ? ' er-flota' : '') + (['escenario', 'limpio'].includes(estilo) ? ' er-o8' : '');   // 27 nov · Ola 8: er-o8 = base común de los 2 estilos nuevos
+      const fig = '<div class="er-fig"><img class="er-img" alt=""></div>';
+      const pil = '<div class="er-pil"><i class="er-mon mon3d"><b></b></i><span class="er-num"></span></div>';
+      if (estilo === 'vitrina') el.innerHTML = '<div class="er-etq"></div><div class="er-esc"><div class="er-cono"></div><div class="er-ped"><i></i></div>' + fig + '</div><div class="er-nom"></div>' + pil;
+      else if (estilo === 'neon') el.innerHTML = '<div class="er-etq"></div><div class="er-anillo">' + fig + '</div><div class="er-nom"></div>' + pil;
+      // 27 nov · Ola 8
+      else if (estilo === 'escenario') el.innerHTML = '<div class="er-es"><div class="er-vin"></div><div class="er-etq"></div><div class="er-escena"><div class="er-halo"></div><div class="er-rayos8"></div>' + fig + '</div><div class="er-nom"></div>' + pil + '</div>';
+      else if (estilo === 'limpio') el.innerHTML = '<div class="er-li"><div class="er-etq"></div><div class="er-escena"><div class="er-rayos8"></div>' + fig + '</div><div class="er-nom"></div>' + pil + '</div>';
+      else el.innerHTML = '<div class="er-bo"><div class="er-bi"><div class="er-franja"></div><div class="er-vit"><div class="er-etq"></div>' + fig + '</div><div class="er-nom"></div>' + pil + '</div></div>';
+      const q = (s) => el.querySelector(s);
+      q('.er-etq').textContent = d.titulo || '';
+      if (d.foto) { const av = document.createElement('img'); av.className = 'er-av'; av.alt = ''; av.onerror = () => av.remove(); av.src = d.foto; q('.er-fig').appendChild(av); }   // 25 nov: fotoTop
+      if (el.classList.contains('er-o8')) { const b = document.createElement('span'); b.className = 'er-avb'; b.innerHTML = '<i></i>'; q('.er-fig').appendChild(b); }   // 27 nov Ola 8 · 16 dic tarjeta 315: capa del brillo blanco, ahora sobre el REGALO (siempre, haya foto o no)
+      q('.er-nom').textContent = d.quien || 'Alguien';   // textContent: el nombre nunca se interpreta como HTML
+      q('.er-num').textContent = d.valor == null ? '—' : (d.racha ? '×' : '') + nf(d.valor);
+      if (estilo === 'botin') { const rz = rareza(d.valor, d.racha); q('.er-bo').style.setProperty('--rc', rz.c); q('.er-franja').textContent = d.valor == null ? 'Común' : rz.p; if (d.valor == null) q('.er-bo').style.setProperty('--rc', '#9aa3ad'); }
+      return el;
+    }
+    function ajustar(el) {
+      const nom = el.querySelector('.er-nom'), pil = el.querySelector('.er-pil');
+      if (nom) {
+        nom.style.fontSize = ''; const max = parseFloat(getComputedStyle(nom).fontSize) || 50;
+        for (let fs = max; fs >= 26; fs -= 1) { nom.style.fontSize = fs + 'px'; if (nom.scrollWidth <= nom.clientWidth) break; }   // al mínimo: queda «…» por CSS
+      }
+      if (pil) {
+        pil.style.fontSize = ''; const max = parseFloat(getComputedStyle(pil).fontSize) || 40;
+        for (let fs = max; fs >= 18; fs -= 1) { pil.style.fontSize = fs + 'px'; if (pil.scrollWidth <= pil.clientWidth) break; }
+      }
+    }
+    // destello con rayos: 14 cuñas de luz del color del regalo que crecen y se apagan en ~450 ms. host: elemento con position (el abanico se centra en él, o en o.left/o.top)
+    function rafaga(host, color, o) {
+      o = o || {};
+      if (typeof SKX !== 'undefined' && (SKX.liviano || SKX.oculto)) return;   // modo liviano / fuente oculta: sin rayos
+      if (!host || !host.isConnected) return;
+      const r = document.createElement('div'); r.className = 'er-rafaga';
+      if (color) r.style.setProperty('--er-c', color);
+      if (o.left) r.style.left = o.left; if (o.top) r.style.top = o.top;
+      r.style.rotate = Math.round(Math.random() * 26) + 'deg';   // cada destello cae distinto
+      host.prepend(r);
+      const an = r.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(.98)', opacity: 1, offset: .4 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 450, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      an.onfinish = () => r.remove();
+      return r;
+    }
+    // el abanico de un estilo nuevo va centrado en el regalo, dentro de su escenario
+    function rafagaEn(el, color) {
+      const fig = el.querySelector('.er-fig'); if (!fig) return;
+      return rafaga(fig.parentElement, color, el.classList.contains('er-vitrina') ? { top: '139px' } : null);
+    }
+    document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => document.querySelectorAll('.er').forEach(ajustar));
+    return { rareza, colorDe, tono, dom, porNombre, css, cuando: (f) => { usar = f; }, defecto, precargar, crear, ajustar, rafaga, rafagaEn, espera };
+  })();
+  /* ESTREG:fin */
+  /* ER8:inicio · 27 nov · Ola 8: entrada y salida de los 2 estilos nuevos (escenario y limpio, elegidos por Chucho el 27 nov).
+     ER8.salir(card, estilo)   la tarjeta vieja SALE (~220 ms) y se queda oculta hasta que pintarNuevo la reemplaza (si llega otro récord en el medio, gana el último: solo hay UNA tarjeta en el host)
+     ER8.entrar(el, estilo, c) la nueva ENTRA (~420 ms) + odómetro, moneda y brillo de la foto. Todo con WAAPI y solo transform, opacity o clip-path.
+     Con SKX.liviano o SKX.oculto no se anima nada: el cambio es instantáneo. */
+  const ER8 = (() => {
+    const ESTILOS = ['escenario', 'limpio'];
+    const es = (e) => ESTILOS.includes(e);
+    const sinAnim = () => typeof SKX !== 'undefined' && !!(SKX.liviano || SKX.oculto);
+    const SAL = {
+      escenario: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.8)' }],   // se encoge y se apaga
+      limpio: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.8)' }],
+    };
+    const ENT = {
+      escenario: [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }],
+      limpio: [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }],
+    };
+    function salir(card, estilo) {
+      if (!card || !card.isConnected || card.dataset.saliendo || !SAL[estilo]) return Promise.resolve();
+      card.dataset.saliendo = '1';
+      const a = card.animate(SAL[estilo], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      a.id = 'ola8-salida';
+      return Promise.race([a.finished.catch(() => { }), ER.espera(320)]);   // por si la animación se pausa (fuente oculta) no se queda esperando
+    }
+    function entrar(el, estilo, c) {
+      if (sinAnim() || !ENT[estilo]) return;
+      const fig = el.querySelector('.er-fig'), num = el.querySelector('.er-num'), mon = el.querySelector('.er-mon'), brillo = el.querySelector('.er-avb i');
+      const a = el.animate(ENT[estilo], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      a.id = 'ola8-entrada';
+      if (estilo === 'escenario') ER.rafagaEn(el, colorO8());   // destello de rayos
+      if (estilo === 'escenario' || estilo === 'limpio') MOV.tramos(fig, [{ transform: 'scale(.55) rotate(-8deg)', opacity: 0, ms: 90, e: 'ease-out' }, { transform: 'scale(1.1) rotate(2deg)', opacity: 1, r: [300, 15] }, { transform: 'none', opacity: 1 }], { delay: 60 });   // el regalo salta
+      if (brillo) { const im = el.querySelector('.er-img'), capaB = brillo.parentNode, src = im && (im.currentSrc || im.src); if (src && !/["\\]/.test(src)) { const m = 'url("' + src + '")'; capaB.style.webkitMaskImage = m; capaB.style.maskImage = m; brillo.animate([{ transform: 'translateX(-60px) skewX(-20deg)' }, { transform: 'translateX(240px) skewX(-20deg)' }], { duration: 800, delay: 380, easing: 'ease-in-out' }); } }   // una línea blanca cruza el REGALO (recortada a su silueta), una sola vez
+      MOV.odometro(num, c.valor, { desde: c.previo, prefijo: pc() ? '×' : '', demora: 220 });
+      if (!pc() && mon) MONEDA.girar(mon, { vueltas: 2, ms: 300, delay: 220, sentido: 'normal' });
+      GRA.jugar(c.img, c.d.regalo, { retraso: 400, color: colorO8(), monedas: c.d.monedas / Math.max(1, c.d.cantidad || 1) });
+    }
+    return { ESTILOS, es, sinAnim, salir, entrar };
+  })();
+  /* ER8:fin */
+  /* GRANIM:inicio · 24 nov · Ola 2 (regalo animado, pedido de Chucho: «que se vea animado, como BetterTok, solo el regalo»). El mismo bloque va en alertas.html y top-regalo.html.
+     GRA.jugar(img, regalo, o)  anima SOLO el regalo (el <img>) durante VENTANA ms y después lo deja QUIETO. Nada periódico: en reposo no queda ni animación ni temporizador.
+       - Si regalo.animada es una URL https (WebP animado de TikTok): se precarga una vez (fetch → objectURL → decode, caché de 2 URLs), se cambia el src por la animada
+         y, pasada la ventana, se vuelve a la imagen FIJA con un fundido corto de opacity. Si no está lista en ESPERA_CARGA, falla o está vacía: queda la fija
+         (y se hace la animación propia para que el regalo no se quede sin vida).
+       - Si no hay animada: animación PROPIA de Skalix (solo transform y opacity): latido, brillo que recorre el regalo, giro leve, chispas y (grande) un halo.
+         La intensidad sube con las monedas del regalo: chico < 100 · mediano 100–999 · grande 1000+.
+       - Con SKX.liviano o SKX.oculto (OBS no lo muestra): no hace nada (fija).
+     o = { retraso: ms antes de empezar, color: '#hex' | 'var(--x)' | () => color, monedas: respaldo si regalo.monedas no viene }
+     Se anima con las propiedades individuales «scale» y «rotate», que se suman al «transform» que ya use el regalo (entrada, flotación, golpe): nunca se pisan. */
+  const GRA = (() => {
+    const VENTANA = 3500;        // ms que dura la animación (TikTok o propia); después queda quieta
+    const LADO = 8000;           // 10 dic 2026 · 105: cada lado del ciclo (regalo / foto) se ve ~8 s (antes 5 s, 24 nov). La animada de TikTok dura min(su ciclo + 60, LADO - 300) = hasta 7,7 s; después queda quieta y flotando
+    const ESPERA_CARGA = 2500;   // la animada de TikTok pesa ~1 MB: si no llegó en este tiempo, queda la fija
+    const TOPE_CACHE = 2;        // como mucho 2 URLs animadas en memoria
+    const activos = new Set();
+    const apagado = () => (typeof SKX !== 'undefined' && !!(SKX.liviano || SKX.oculto)) || regaloFijo();   // 16 dic 2026 · 631: animarRegaloTop apagado (solo Mejor racha) = regalo fijo, igual que en liviano
+    const esUrl = (u) => typeof u === 'string' && /^https:\/\//i.test(u);
+    const nivelDe = (m) => (m >= 1000 ? 3 : m >= 100 ? 2 : 1);
+    const NIVEL = [null,
+      { lat: 1, esc: 1.06, giro: 0, chis: 3, brillo: 1, halo: false },
+      { lat: 2, esc: 1.07, giro: 4, chis: 6, brillo: 1, halo: false },
+      { lat: 3, esc: 1.10, giro: 5, chis: 10, brillo: 2, halo: true }];
+
+    // ---- caché de la animada: guarda el BLOB (una descarga por líder) y la duración de un ciclo del WebP; hasta 2 URLs, la más vieja se libera ----
+    // Cada reproducción crea un objectURL NUEVO del mismo blob (así el WebP arranca otra vez desde el cuadro 0 con un solo <img>) y revoca el anterior.
+    const cache = new Map();   // url → Promise<{ blob, ms } | null>
+    const lista = new Map();   // url → Promise<objectURL ya decodificado> preparado de antemano (para que la vuelta no parpadee)
+    // duración de UN ciclo: suma de las duraciones (24 bits) de los chunks ANMF del RIFF; 0 si no se puede leer
+    function duracionWebP(buf) {
+      try {
+        const v = new DataView(buf);
+        if (buf.byteLength < 30 || v.getUint32(0, false) !== 0x52494646 || v.getUint32(8, false) !== 0x57454250) return 0;
+        let o = 12, t = 0;
+        while (o + 8 <= buf.byteLength) {
+          const id = v.getUint32(o, false), sz = v.getUint32(o + 4, true);
+          if (id === 0x414E4D46 && o + 8 + 16 <= buf.byteLength) t += v.getUint8(o + 20) | (v.getUint8(o + 21) << 8) | (v.getUint8(o + 22) << 16);
+          o += 8 + sz + (sz & 1);
+        }
+        return t;
+      } catch (e) { return 0; }
+    }
+    function bajar(url) {
+      if (cache.has(url)) { const p = cache.get(url); cache.delete(url); cache.set(url, p); return p; }   // la usada pasa a ser la más nueva
+      const p = (async () => {
+        try {
+          const r = await fetch(url, { cache: 'force-cache' }); if (!r.ok) return null;
+          let b = await r.blob();
+          const d = duracionWebP(await b.arrayBuffer());
+          if (!/^image\//.test(b.type)) b = new Blob([b], { type: 'image/webp' });   // la URL termina en «.image»: no se deduce el formato
+          return { blob: b, ms: d >= 300 && d <= 8000 ? d : VENTANA };   // sin dato legible: 3,5 s
+        } catch (e) { return null; }
+      })();
+      cache.set(url, p);
+      p.then((e) => { if (!e && cache.get(url) === p) cache.delete(url); });   // un fallo no se queda guardado
+      while (cache.size > TOPE_CACHE) {
+        const [vieja] = cache.entries().next().value; cache.delete(vieja);
+        const pl = lista.get(vieja); lista.delete(vieja); if (pl) pl.then((o) => { if (o) URL.revokeObjectURL(o); });
+      }
+      return p;
+    }
+    async function nuevaUrl(e) {
+      const o = URL.createObjectURL(e.blob), im = new Image(); im.src = o;
+      try { await im.decode(); } catch (x) { URL.revokeObjectURL(o); return null; }
+      return o;
+    }
+    // prepara (descarga una vez + decodifica una URL nueva) la próxima reproducción de este regalo; se llama antes del giro de vuelta
+    function preparar(regalo) {
+      if (!regalo || !esUrl(regalo.animada) || apagado() || lista.has(regalo.animada)) return;
+      const url = regalo.animada;
+      const pl = bajar(url).then((e) => (e ? nuevaUrl(e) : null));
+      lista.set(url, pl);
+    }
+
+    function parar(img) {
+      const s = img && img._gra; if (!s) return;
+      img._gra = null; s.vivo = false; activos.delete(s);
+      s.timers.forEach(clearTimeout);
+      s.anims.forEach((a) => { try { a.cancel(); } catch (e) { } });
+      s.capas.forEach((c) => c.remove());
+      if (s.animada) {   // volvía a verse la animada: de vuelta a la fija, sin fundido (se cortó)
+        img.onload = s.onload; img.onerror = s.onerror; img.src = s.fija;
+        img.style.width = s.w0; img.style.height = s.h0; img.style.objectFit = s.of0;
+        if (s.obj) { const o = s.obj; setTimeout(() => URL.revokeObjectURL(o), 400); }   // se libera (un instante después, por si el fundido aún lo usa)
+      }
+    }
+
+    function jugar(img, regalo, o) {
+      o = o || {};
+      if (!img) return;
+      parar(img);
+      if (!regalo || apagado()) return;
+      const s = { vivo: true, img, timers: [], anims: [], capas: [], animada: false };
+      img._gra = s; activos.add(s);
+      s.timers.push(setTimeout(() => empezar(s, regalo, o), Math.max(0, o.retraso || 0)));
+    }
+
+    async function empezar(s, regalo, o) {
+      const img = s.img;
+      if (!s.vivo || !img.isConnected || apagado()) return parar(img);
+      const fin = (ms) => s.timers.push(setTimeout(() => { if (s.vivo) { parar(img); } }, ms));
+      if (esUrl(regalo.animada)) {
+        const e = await Promise.race([bajar(regalo.animada), new Promise((r) => setTimeout(() => r(null), ESPERA_CARGA))]);
+        let obj = null;
+        if (e) { const pl = lista.get(regalo.animada); lista.delete(regalo.animada); obj = (pl && await pl) || await nuevaUrl(e); }   // la ya preparada, o una nueva del mismo blob
+        if (!s.vivo || !img.isConnected || apagado()) { if (obj) URL.revokeObjectURL(obj); return parar(img); }
+        if (obj) return animadaTikTok(s, obj, Math.min(e.ms + 60, LADO - 300));
+        // no llegó / falló: queda la fija y se hace la animación propia (sin esperar otra ventana)
+      }
+      propia(s, regalo, o);
+      fin(VENTANA + 250);
+    }
+
+    // ---- la animada de TikTok: se cambia el src, corre VENTANA y se vuelve a la fija con un fundido ----
+    async function animadaTikTok(s, obj, dur) {
+      const img = s.img;
+      s.fija = img.getAttribute('src'); s.onload = img.onload; s.onerror = img.onerror;
+      s.w0 = img.style.width; s.h0 = img.style.height; s.of0 = img.style.objectFit;
+      // el mismo tamaño que la fija (la animada trae otras medidas)
+      if (img.offsetWidth) { img.style.width = img.offsetWidth + 'px'; img.style.height = img.offsetHeight + 'px'; img.style.objectFit = 'contain'; }
+      img.onload = null; img.onerror = null;   // los manejadores de cada estilo (color, espíritu de respaldo) no deben reaccionar al blob
+      s.animada = true; s.obj = obj; img.src = obj;
+      try { await img.decode(); } catch (e) { }
+      if (!s.vivo) return;
+      s.timers.push(setTimeout(() => {
+        if (!s.vivo) return;
+        const sale = img.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-in', fill: 'forwards' });
+        s.anims.push(sale);
+        sale.onfinish = async () => {
+          if (!s.vivo) return;
+          img.src = s.fija; try { await img.decode(); } catch (e) { }
+          if (!s.vivo) return;
+          const entra = img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+          s.anims.push(entra); sale.cancel();
+          entra.onfinish = () => parar(img);
+        };
+      }, dur));   // dura UN ciclo del propio WebP (o 3,5 s si no se pudo leer)
+    }
+
+    // ---- la propia de Skalix ----
+    function propia(s, regalo, o) {
+      const img = s.img, par = img.parentNode; if (!par) return;
+      const k = NIVEL[nivelDe(Number(regalo.monedas) || Number(o.monedas) || 0)];
+      let color = typeof o.color === 'function' ? o.color() : o.color; color = color || '#ffe08a';
+      const cs = getComputedStyle(img);
+      const caja = (el) => { el.style.left = img.offsetLeft + 'px'; el.style.top = img.offsetTop + 'px'; el.style.width = img.offsetWidth + 'px'; el.style.height = img.offsetHeight + 'px'; el.style.setProperty('--gc', color); if (cs.translate && cs.translate !== 'none') el.style.translate = cs.translate; el.style.transformOrigin = cs.transformOrigin; };
+      const nuevo = (clase, tag) => { const e = document.createElement(tag || 'div'); e.className = clase; s.capas.push(e); return e; };
+      const ambos = [img];
+      // capa del brillo: del tamaño del regalo, recortada a su silueta (máscara estática) y con las MISMAS animaciones que el regalo (flotación, entrada…)
+      // copiadas con su mismo tiempo, así la banda de luz nunca se despega del dibujo
+      const capa = nuevo('gra-capa'); caja(capa); if (cs.transform && cs.transform !== 'none') capa.style.transform = cs.transform;
+      const src = img.currentSrc || img.src;
+      if (src && !/["\\]/.test(src)) { const m = 'url("' + src + '")'; capa.style.webkitMaskImage = m; capa.style.maskImage = m; }
+      const banda = document.createElement('i'); banda.className = 'gra-banda'; capa.appendChild(banda);
+      par.insertBefore(capa, img.nextSibling);
+      try { img.getAnimations().forEach((a) => { if (!a.effect) return; const c = capa.animate(a.effect.getKeyframes(), a.effect.getTiming()); c.currentTime = a.currentTime; if (a.playState === 'paused') c.pause(); s.anims.push(c); }); } catch (e) { }
+      ambos.push(capa);
+      const pon = (kf, op) => ambos.forEach((el) => s.anims.push(el.animate(kf, op)));
+      // latidos (1 · 2 · 3)
+      pon([{ scale: '1' }, { scale: String(k.esc), offset: .4 }, { scale: '1' }], { duration: 700, iterations: k.lat, easing: 'ease-in-out' });
+      // giro leve (desde el mediano)
+      if (k.giro) pon([{ rotate: '0deg' }, { rotate: -k.giro + 'deg', offset: .3 }, { rotate: k.giro + 'deg', offset: .7 }, { rotate: '0deg' }], { duration: 1500, delay: 250, easing: 'ease-in-out' });
+      // brillo que recorre el regalo (grande: dos veces)
+      for (let i = 0; i < k.brillo; i++) s.anims.push(banda.animate([{ transform: 'translateX(-120%)' }, { transform: 'translateX(120%)' }], { duration: 950, delay: 150 + i * 1500, easing: 'cubic-bezier(.45,0,.25,1)' }));
+      // chispas del color del regalo: salen de puntos al azar del regalo y se apagan
+      const ch = nuevo('gra-chispas'); caja(ch); par.insertBefore(ch, capa.nextSibling);
+      const tam = k.lat === 3 ? 26 : k.lat === 2 ? 22 : 18;
+      for (let i = 0; i < k.chis; i++) {
+        const c = document.createElement('i'); c.className = 'gra-chispa'; c.style.width = c.style.height = tam * 1.15 * (.7 + Math.random() * .6) + 'px';   // 25 nov: +15 % (brillan más); ya nacen en scale .2 con ease-out
+        c.style.left = (18 + Math.random() * 64) + '%'; c.style.top = (14 + Math.random() * 66) + '%'; ch.appendChild(c);
+        const a = Math.random() * Math.PI * 2, d = 26 + Math.random() * 38 * (k.lat === 3 ? 1.5 : 1);
+        s.anims.push(c.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(0)', opacity: 0 },
+          { transform: 'translate(calc(-50% + ' + (Math.cos(a) * d * .6).toFixed(1) + 'px), calc(-50% + ' + (Math.sin(a) * d * .6).toFixed(1) + 'px)) scale(1) rotate(60deg)', opacity: 1, offset: .35 },
+          { transform: 'translate(calc(-50% + ' + (Math.cos(a) * d).toFixed(1) + 'px), calc(-50% + ' + (Math.sin(a) * d).toFixed(1) + 'px)) scale(.2) rotate(140deg)', opacity: 0 }],
+          { duration: 900 + Math.random() * 300, delay: 150 + (i / Math.max(1, k.chis)) * 1700 + Math.random() * 150, easing: 'ease-out' }));
+      }
+      // halo del color del regalo que crece y se va (solo el grande), detrás del regalo
+      if (k.halo) {
+        const h = nuevo('gra-halo'); caja(h); h.style.left = (img.offsetLeft - img.offsetWidth * .25) + 'px'; h.style.top = (img.offsetTop - img.offsetHeight * .25) + 'px';
+        h.style.width = img.offsetWidth * 1.5 + 'px'; h.style.height = img.offsetHeight * 1.5 + 'px'; h.style.translate = '';
+        par.insertBefore(h, img);
+        s.anims.push(h.animate([{ transform: 'scale(.45)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .35 }, { transform: 'scale(1.35)', opacity: 0 }], { duration: 1500, easing: 'cubic-bezier(.2,.7,.3,1)' }));
+      }
+    }
+
+    // si la fuente se oculta o pasa a liviano en pleno juego: se corta y queda la fija
+    const cortar = () => { if (apagado()) [...activos].forEach((s) => parar(s.img)); };
+    addEventListener('skx-oculto', cortar); addEventListener('skx-liviano', cortar);
+    return { jugar, parar, preparar, VENTANA, LADO, activo: () => !apagado() };
+  })();
+  /* GRANIM:fin */
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const esRacha = P.get('modo') === 'racha';
+  // 29 nov · Chucho: «cada rosa es 1 sola moneda… se enviaron 20 rosas, pero sigue siendo 1 moneda… No es racha este de acá».
+  // En «Mejor regalo» el valor es el de UN regalo (su precio), sin multiplicar por la cantidad del combo y sin «×20»: eso va en «Mejor racha».
+  // El motor lo corrige también (nucleo.js); acá se calcula igual por si llega el dato viejo (las monedas del combo entero).
+  function monedasDe(d) {
+    if (!d) return 0;
+    if (esRacha) return Number(d.monedas) || 0;
+    const u = Number(d.regalo && d.regalo.monedas);
+    if (u > 0) return u;
+    return Number(d.monedas) || 0;
+  }
+  function porCombo(d) { return esRacha && d && d.cantidad > 1 ? ' ×' + d.cantidad : ''; }
+  const $ = (id) => document.getElementById(id);
+  // 19 nov · lienzo 600×600: k = min(ancho/600, alto/600). En las fuentes viejas de lienzo completo (≥1600×900 o ≥900×1600) no se agranda
+  // (k ≤ 1). Las partículas que van en <body> (monedas, chispas) multiplican tamaño y velocidad por LZK.
+  const LZ_W = 600, LZ_H = 600, LIENZO = $('lienzo');
+  let LZK = 1;
+  function ajustarLienzo() {
+    const w = innerWidth, h = innerHeight; let k = Math.min(w / LZ_W, h / LZ_H);
+    if ((w >= 1600 && h >= 900) || (h >= 1600 && w >= 900)) k = Math.min(k, 1);
+    LZK = k; LIENZO.style.transform = 'scale(' + (+k.toFixed(4)) + ')';
+    document.documentElement.style.setProperty('--zk', k.toFixed(4));
+  }
+  ajustarLienzo(); addEventListener('resize', ajustarLienzo);
+  // las fuentes que llegan tarde (Bungee del ×N) cambian los anchos: se vuelve a medir cuando terminan de cargar
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { if (typeof ajustarCartel === 'function' && !basico && !esNuevo()) ajustarCartel(); });
+  // texto de una línea: baja la letra de a 0,5 px hasta que entra; si ni así, devuelve false y lo deja en varias líneas (ver achicarLineas)
+  // 9 dic · tarjeta 254 (Mejor regalo): «los nombres que entran justo se cortan». scrollWidth es ENTERO: un nombre de 580,4 px en una caja de 580 daba «entra» y el CSS igual lo cortaba con «…».
+  // Ahora se mide el ancho real (con decimales) con canvas, con la misma letra, peso y espaciado; el «…» solo aparece cuando no entra ni a la letra mínima y lo pone JS, sin overflow:hidden (la sombra y el contorno salen enteros).
+  const _cv = document.createElement('canvas').getContext('2d');
+  function anchoTexto(el) {
+    const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize) || 16;
+    let t = el.textContent; if (cs.textTransform === 'uppercase') t = t.toUpperCase();
+    _cv.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + fs + 'px ' + cs.fontFamily;
+    const ls = parseFloat(cs.letterSpacing) || 0;   // 'normal' → 0
+    if ('letterSpacing' in _cv) { _cv.letterSpacing = ls + 'px'; return _cv.measureText(t).width; }
+    return _cv.measureText(t).width + ls * Array.from(t).length;
+  }
+  function anchoUtil(el) { const cs = getComputedStyle(el); return el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0); }
+  const cabeReal = (el) => anchoTexto(el) <= anchoUtil(el) - .5;
+  // si un ajuste anterior acortó el texto con «…», se vuelve al nombre completo (solo si nadie lo cambió desde entonces)
+  function restaurarTexto(el) { if (el.dataset.cortado !== undefined && el.textContent === el.dataset.cortado) el.textContent = el.dataset.completo; delete el.dataset.cortado; delete el.dataset.completo; }
+  // búsqueda binaria por caracteres (Array.from: no parte emojis); «entra» dice si lo que está puesto cabe
+  function cortarTexto(el, entra) {
+    restaurarTexto(el);
+    if (entra()) return false;
+    const completo = el.textContent, ch = Array.from(completo);
+    let lo = 0, hi = ch.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; el.textContent = ch.slice(0, mid).join('').trimEnd() + '…'; if (entra()) lo = mid; else hi = mid - 1; }
+    const t = ch.slice(0, lo).join('').trimEnd() + '…'; el.textContent = t; el.dataset.completo = completo; el.dataset.cortado = t;
+    return true;
+  }
+  function achicarAncho(el, max, min) {
+    restaurarTexto(el);
+    for (let fs = max; fs >= min; fs -= .5) { el.style.fontSize = fs + 'px'; if (cabeReal(el)) return true; }
+    el.style.fontSize = min + 'px'; el.style.whiteSpace = 'normal'; el.style.overflowWrap = 'anywhere'; el.style.textOverflow = 'clip';
+    return false;
+  }
+  // los nombres de los estilos nuevos (Vitrina, Neón, Botín, Escenario, Limpio): ER.ajustar (bloque compartido) ya los achicó con scrollWidth; acá se afina con el ancho real y, solo si no entra a 26 px, «…»
+  function afinarER(el) {
+    const nom = el && el.querySelector && el.querySelector('.er-nom'); if (!nom) return;
+    restaurarTexto(nom);
+    let fs = parseFloat(nom.style.fontSize) || parseFloat(getComputedStyle(nom).fontSize) || 50;
+    while (!cabeReal(nom) && fs > 26) { fs -= .5; nom.style.fontSize = fs + 'px'; }
+    if (!cabeReal(nom)) cortarTexto(nom, () => cabeReal(nom));
+  }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => document.querySelectorAll('.er').forEach(afinarER));   // va DESPUÉS del de ER: la letra llegó tarde y cambia los anchos
+  // texto en varias líneas: baja la letra hasta que entra en «lineas» (lh = line-height; el .2 es el aire de abajo para las letras que bajan)
+  function achicarLineas(el, max, min, lineas, lh) {
+    const cabe = (fs) => el.offsetHeight <= fs * (lh * lineas + .2) + 2;
+    for (let fs = max; fs >= min; fs -= .5) { el.style.fontSize = fs + 'px'; if (cabe(fs)) return; }
+    el.style.fontSize = min + 'px';
+    cortarTexto(el, () => cabe(min));   // 9 dic · tarjeta 254: ni en 2 líneas a la letra mínima: recién ahí «…» (antes lo cortaba overflow:hidden y la sombra)
+  }
+  // la fuente del ×N (Bungee) puede llegar después de medir: se vuelve a medir a los 0,7 s y a los 2,5 s (es idempotente)
+  function ajustarCartelLuego() { ajustarCartel(); setTimeout(ajustarCartel, 700); setTimeout(ajustarCartel, 2500); }
+  // 19 nov · lienzo 600×600 · cartel Pro: nombre y cifra se achican midiendo para entrar en 580 px (el nombre, si aún no, en 2 líneas) y el
+  // cartel entero se encaja en la altura del lienzo. Se llama cada vez que cambia el texto.
+  function ajustarCartel() {
+    const q = $('quien'), dato = $('dato'), ico = dato.querySelector('i'), fila = esRacha ? document.querySelector('.fila-racha') : dato;
+    if (esRacha) {   // 10 dic 2026 · 297: un título propio o otra letra miden distinto: el título se achica hasta entrar en 570 px (de fábrica no se toca)
+      const t = $('titulo'); t.style.fontSize = '';
+      if (RK.titulo || RK.letra !== 'Pop' || document.body.classList.contains('r3d')) { let fs = parseFloat(getComputedStyle(t).fontSize) || 63;   /* 16 dic 2026 · 462: el 3D también mide */ while (t.offsetWidth > 570 && fs > 22) { fs -= 1; t.style.fontSize = fs + 'px'; } }
+    }
+    ['fontSize', 'whiteSpace', 'overflowWrap', 'textOverflow'].forEach(k => { q.style[k] = ''; });
+    dato.style.fontSize = ''; ico.style.width = ico.style.height = '';
+    if (!achicarAncho(q, 91, 24)) achicarLineas(q, 40, 22, 2, 1.05);   // 25 nov: el nombre del clásico (dirección A) arranca en 91 px y baja hasta que entra
+    else if (!esRacha && parseFloat(q.style.fontSize) < 91) q.style.fontSize = Math.max(24, parseFloat(q.style.fontSize) - 1) + 'px';   // 3 dic · 1 px de aire: los anchos se redondean y salía «Todavía nad…»
+    const base = esRacha ? 112 : 100;   // 25 nov: la cifra del clásico (dirección A) arranca en 100 px
+    for (let fs = base; fs >= 34 && fila.scrollWidth > 580; fs -= 2) {
+      dato.style.fontSize = fs + 'px'; const m = (fs * .857) + 'px'; ico.style.width = ico.style.height = m;
+    }
+    const alto = $('cartel').offsetHeight;
+    $('encaje').style.transform = 'scale(' + (+Math.min(1, 570 / alto).toFixed(4)) + ')';
+  }
+  $('titulo').textContent = esRacha ? 'Mejor racha' : 'Mejor regalo';
+  document.title = (esRacha ? 'Mejor racha' : 'Mejor regalo') + ' · Skalix';
+  if (esRacha) {   // 1.9.52: regalo y ×N en la misma fila
+    const filaR = document.createElement('div'); filaR.className = 'fila-racha';
+    $('figura').before(filaR); filaR.append($('figura'), $('dato'));
+  }
+  const fmt = (n) => Number(n || 0).toLocaleString('es', { useGrouping: 'always' });
+
+  if (document.fonts && document.fonts.load) document.fonts.load('800 40px ErG').then(() => ajustarCartelLuego()).catch(() => { });   // 25 nov: la sans del nombre (Geist) se pide ya; al llegar se vuelve a medir
+
+  // Caja de regalo de espera, dibujada aca (vectorial, nitida a cualquier tamaño)
+  // 1.9.69: la caja de espera ahora es la de ChatGPT, en el estilo de la opción C (dorada, moño violeta)
+  const CAJA_IMG = '<img class="pieza" src="arte/caja-regalo.webp" alt="" width="280" height="280">';
+  const CAJA = '<div class="pieza-giro">' + CAJA_IMG + '</div>';   // 23 nov: envoltorio que gira + imagen que flota
+
+  // 10 dic 2026 · 297/556: color, color2, fondo, sinfondo, letra, txtTitulo y txtEspera de Mejor racha (config «top-racha»), en vivo y sin recargar. Mejor regalo no los lee.
+  const RK = { color: '', color2: '', fondo: '', sin: false, letra: 'Pop', titulo: '', espera: '' };
+  const rkColor = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const rkTxt = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+  const rkMezcla = (hex, t, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(i, 2), 16) * (1 - f) + t * f).toString(16).padStart(2, '0')).join('');   // t = 0 (negro) o 255 (blanco)
+  const rkRgba = (hex, a) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(',') + ',' + a + ')';
+  const RK_LETRAS = { Gst: 'ErG, "Geist", "Segoe UI", system-ui, sans-serif', Unb: 'ErU, ErG, "Segoe UI Black", sans-serif', Car: '"Lilita One", ErG, "Segoe UI", system-ui, sans-serif' };
+  const tituloTop = () => esRacha ? (RK.titulo || 'Mejor racha') : 'Mejor regalo';
+  // devuelve true si algo cambió (entonces hay que volver a dibujar)
+  function estiloRacha(m) {
+    const n = { color: rkColor(m.color), color2: rkColor(m.color2), fondo: rkColor(m.fondo), sin: m.sinfondo === true || m.sinfondo === 1 || m.sinfondo === '1' || m.sinfondo === 'true',
+      letra: m.letra === 'Gst' || m.letra === 'Unb' || m.letra === 'Car' ? m.letra : 'Pop', titulo: rkTxt(m.txtTitulo, 20), espera: rkTxt(m.txtEspera, 30) };
+    if (Object.keys(n).every((k) => n[k] === RK[k])) return false;
+    Object.assign(RK, n);
+    const B = document.body, s = B.style, v = (k, x) => { if (x) s.setProperty(k, x); else s.removeProperty(k); };
+    const c = RK.color, c2 = RK.color2, caja = RK.fondo && !RK.sin ? RK.fondo : '';
+    v('--rosa-2', c); v('--rosa-1', c2 || (c && rkMezcla(c, 255, .45)));
+    v('--rk-c', c); v('--rk-cl', c2 || (c && rkMezcla(c, 255, .5))); v('--rk-cl2', c && rkMezcla(c, 255, .6)); v('--rk-c2', c2);
+    [['g3', .3], ['g5', .5], ['g6', .6], ['g75', .75]].forEach(([k, a]) => v('--rk-' + k, c && rkRgba(c, a)));
+    const lum = c ? (.299 * parseInt(c.substr(1, 2), 16) + .587 * parseInt(c.substr(3, 2), 16) + .114 * parseInt(c.substr(5, 2), 16)) : 0;
+    v('--rk-ct', c && (lum > 150 ? '#241600' : '#ffffff'));   // texto de la pastilla de monedas: oscuro sobre colores claros, blanco sobre oscuros
+    v('--rk-f', caja); v('--rk-fl', caja && rkMezcla(caja, 255, .15)); v('--rk-fd', caja && rkMezcla(caja, 0, .45)); v('--rk-fb', caja && rkRgba(caja, .95));   // la tarjeta del Básico conserva su .95
+    v('--rk-lf', RK_LETRAS[RK.letra] || '');
+    B.classList.toggle('rk-c', !!c); B.classList.toggle('rk-c2', !!c2); B.classList.toggle('rk-f', !!caja); B.classList.toggle('rk-sin', RK.sin);
+    B.classList.toggle('rk-l', RK.letra !== 'Pop'); B.classList.toggle('rk-car', RK.letra === 'Car');
+    $('titulo').textContent = tituloTop();
+    if (RK.letra !== 'Pop' && document.fonts && document.fonts.load) document.fonts.load(RK.letra === 'Car' ? '400 40px "Lilita One"' : RK.letra === 'Unb' ? '800 40px ErU' : '800 40px ErG').catch(() => { });   // al llegar, los oyentes de loadingdone vuelven a medir
+    return true;
+  }
+
+  // Color por tamaño (se usa si no se puede leer el color del regalo)
+  function tonoPorTamano(d) {
+    // 16 dic 2026 · colorregalo: si la imagen no deja leerse (CORS), el color sale de la tabla por nombre del regalo; sin nombre conocido, por tamaño
+    const pn = ER.porNombre(d.regalo && d.regalo.nombre); if (pn) { const [r, g, b] = pn; return [ER.css(pn), `rgb(${Math.round(r * .75)}, ${Math.round(g * .75)}, ${Math.round(b * .75)})`, `rgba(${r}, ${g}, ${b}, .6)`]; }
+    const n = pc() ? (d.cantidad >= 50 ? 3 : d.cantidad >= 10 ? 2 : 1) : (monedasDe(d) >= 300 ? 3 : monedasDe(d) >= 20 ? 2 : 1);
+    return n === 3 ? ['#ffb547', '#e2560f', 'rgba(255,140,40,.65)'] : n === 2 ? ['#c9a6ff', '#6a3fd0', 'rgba(167,123,255,.6)'] : ['#ffe08a', '#c98a12', 'rgba(255,201,60,.5)'];
+  }
+  function ponerTono([a, b, c]) {
+    // 10 dic 2026 · 297: Mejor racha con color propio manda sobre el del regalo (el halo, los rayos y el destello toman el elegido). Sin clave, el del regalo de siempre.
+    if (esRacha) { if (RK.color) { a = RK.color; b = RK.color2 || rkMezcla(RK.color, 0, .4); c = rkRgba(RK.color, .6); } else if (RK.color2) b = RK.color2; }
+    const r = document.documentElement.style;
+    r.setProperty('--acento', a); r.setProperty('--acento-2', b);
+    // 18 nov · Chucho: todo del color del regalo (antes --brillo y el dorado quedaban fijos)
+    // 16 dic 2026 · colorregalo (463): con la opción encendida, el rosa fijo del clásico (título, raya, cifra, aro de la foto) pasa al color del regalo; apagada, queda el rosa de siempre
+    const cr = CFGT.colorRegaloTop === true && !esRacha; document.body.classList.toggle('cr', cr);
+    if (cr) { r.setProperty('--rosa-1', a); r.setProperty('--rosa-2', b); } else { r.removeProperty('--rosa-1'); r.removeProperty('--rosa-2'); }
+    r.setProperty('--brillo', c); r.setProperty('--oro-1', `color-mix(in srgb, ${a} 45%, #fff)`); r.setProperty('--oro-2', a); r.setProperty('--oro-3', b);
+  }
+  // Color sacado del propio regalo: promedio de los pixeles con color de la imagen.
+  // Si la imagen no deja leerse (CORS), queda el color por tamaño.
+  function tonoDelRegalo(img) {
+    const c = ER.dom(img); if (!c) return null;   // 16 dic 2026 · colorregalo: color dominante (antes el promedio)
+    const [r, g, b] = c;
+    const claro = `rgb(${Math.min(255, r + 70)}, ${Math.min(255, g + 70)}, ${Math.min(255, b + 70)})`;
+    return [claro, `rgb(${Math.round(r * .75)}, ${Math.round(g * .75)}, ${Math.round(b * .75)})`, `rgba(${r}, ${g}, ${b}, .6)`];
+  }
+
+
+  // ---- efecto segun el regalo: se elige por el nombre (en español o en inglés) ----
+  const TIPOS_EFECTO = [
+    ['estrella', /galax|univers|planet|star|estrell|meteor|cosmo|space|espacio|cohete|rocket/i],
+    ['corazon', /heart|coraz|love|amor|kiss|beso|quiero/i],
+    ['petalo', /rose|rosa|flower|flor|tulip|bouquet|ramo/i],
+    ['fuego', /lion|le[oó]n|dragon|drag[oó]n|fire|fuego|phoenix|f[eé]nix|tiger|tigre/i],
+  ];
+  const DIBUJO = {
+    estrella: '<svg viewBox="0 0 20 20" width="100%" height="100%" style="overflow:visible"><circle cx="10" cy="10" r="15" fill="#ffe27a" fill-opacity=".16"/><circle cx="10" cy="10" r="10.5" fill="#ffe27a" fill-opacity=".26"/><path d="M10 0 L12.6 7.4 L20 10 L12.6 12.6 L10 20 L7.4 12.6 L0 10 L7.4 7.4 Z" fill="#fffdf0"/></svg>',
+    corazon: '<svg viewBox="0 0 20 18" width="100%" height="100%"><path d="M10 17 C2 11 0 7 2.5 3.5 C5 0.5 8.5 1.5 10 4.5 C11.5 1.5 15 0.5 17.5 3.5 C20 7 18 11 10 17 Z" fill="#ff3d85"/></svg>',
+    petalo: '<svg viewBox="0 0 14 20" width="100%" height="100%"><ellipse cx="7" cy="10" rx="6" ry="9.5" fill="#ff5c92"/></svg>',
+    fuego: '<svg viewBox="0 0 20 20" width="100%" height="100%"><circle cx="10" cy="10" r="9" fill="#ff9a1f"/><circle cx="10" cy="11" r="5" fill="#ffe27a"/></svg>',
+    chispa: '<svg viewBox="0 0 20 20" width="100%" height="100%" style="overflow:visible"><circle cx="10" cy="10" r="14" fill="#ffe066" fill-opacity=".18"/><circle cx="10" cy="10" r="10" fill="#ffe066" fill-opacity=".28"/><circle cx="10" cy="10" r="7.5" fill="#fff1a8"/></svg>',
+  };
+  function efectoRegalo(nombre, cx, cy, cuantos, escala) {
+    const t = (TIPOS_EFECTO.find(([, re]) => re.test(nombre || '')) || ['chispa'])[0];
+    const k = escala || 1;
+    for (let i = 0; i < cuantos; i++) {
+      const p = document.createElement('i');
+      const tam = (t === 'fuego' ? 18 + Math.random() * 22 : 12 + Math.random() * 16) * k;
+      p.style.cssText = 'position:absolute;pointer-events:none;width:' + tam + 'px;height:' + tam + 'px;left:' + cx + 'px;top:' + cy + 'px;z-index:6';
+      p.innerHTML = DIBUJO[t];
+      document.body.appendChild(p);
+      const a = Math.random() * Math.PI * 2, v = (90 + Math.random() * 170) * k;
+      let cuadros;
+      if (t === 'petalo') {          // caen girando
+        const dx = (Math.random() - .5) * 360 * k;
+        cuadros = [{ transform: 'translate(-50%,-50%) scale(.2) rotate(0)', opacity: 0 }, { transform: 'translate(calc(-50% + ' + dx * .3 + 'px), calc(-50% - ' + 60 * k + 'px)) scale(1) rotate(120deg)', opacity: 1, offset: .2 },
+          { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + 260 * k + 'px)) scale(1) rotate(' + (360 + Math.random() * 360) + 'deg)', opacity: 0 }];
+      } else if (t === 'fuego') {    // suben y se apagan
+        const dx = (Math.random() - .5) * 220 * k;
+        cuadros = [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: .95 }, { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% - ' + (160 + Math.random() * 160) * k + 'px)) scale(1.3)', opacity: 0 }];
+      } else if (t === 'corazon') {  // salen y flotan hacia arriba
+        cuadros = [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + Math.cos(a) * v * .6 + 'px), calc(-50% + ' + (Math.sin(a) * v * .4 - 120 * k) + 'px)) scale(1)', opacity: 1, offset: .6 },
+          { transform: 'translate(calc(-50% + ' + Math.cos(a) * v * .8 + 'px), calc(-50% - ' + 220 * k + 'px)) scale(.8)', opacity: 0 }];
+      } else {                        // estrellas y chispas: estallan y titilan
+        cuadros = [{ transform: 'translate(-50%,-50%) scale(.2) rotate(0)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + Math.cos(a) * v + 'px), calc(-50% + ' + Math.sin(a) * v + 'px)) scale(1) rotate(90deg)', opacity: 1, offset: .5 },
+          { transform: 'translate(calc(-50% + ' + Math.cos(a) * v * 1.25 + 'px), calc(-50% + ' + Math.sin(a) * v * 1.25 + 'px)) scale(.2) rotate(180deg)', opacity: 0 }];
+      }
+      p.animate(cuadros, { duration: 1300 + Math.random() * 900, delay: Math.random() * 350, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = () => p.remove();
+    }
+  }
+
+  /* MONEDA:inicio (igual en alertas, seguidor, top-regalo y festejos)
+     Moneda 3D sin motor 3D: --img-moneda3d trae 16 cuadros de media vuelta;
+     aca solo se corre la tira con transform + steps(16). */
+  const MONEDA = (() => {
+    function armar(el) {
+      el.classList.add('mon3d');
+      return el.querySelector('b') || el.appendChild(document.createElement('b'));
+    }
+    // gira mientras exista (o o.vueltas vueltas y queda de frente)
+    function girar(el, o = {}) {
+      return armar(el).animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], {
+        duration: o.ms || 340 + Math.random() * 300, iterations: o.vueltas ? o.vueltas * 2 : Infinity, easing: 'steps(16)',
+        direction: o.sentido || (Math.random() < .5 ? 'normal' : 'reverse'), delay: o.delay != null ? o.delay : -Math.random() * 700 });
+    }
+    // sale disparada desde (x, y): empuje + roce del aire + gravedad, girando
+    // o = { v: [min, max] px/s, abre: apertura en radianes, g: px/s2, t: ms, escalon: ms }
+    function lanzar(x, y, o) {
+      const m = document.createElement('i'); m.className = 'moneda';
+      m.style.left = x + 'px'; m.style.top = y + 'px'; document.body.appendChild(m);
+      const giro = girar(m);
+      const a = -Math.PI / 2 + (Math.random() - .5) * o.abre, v = o.v[0] + Math.random() * (o.v[1] - o.v[0]);
+      const vx = Math.cos(a) * v, vy = Math.sin(a) * v, k = 1.2, T = o.t * (.85 + Math.random() * .3) / 1000;
+      const inclina = (Math.random() - .5) * 40, tam = .8 + Math.random() * .4, kf = [];
+      for (let i = 0; i <= 16; i++) {
+        const p = i / 16, t = p * T, roce = (1 - Math.exp(-k * t)) / k;
+        const dx = vx * roce, dy = vy * roce + .5 * o.g * t * t, s = (p < .1 ? .35 + 6.5 * p : 1) * tam;
+        kf.push({ offset: p, opacity: p < .7 ? 1 : (1 - p) / .3,
+          transform: `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px)) rotate(${(inclina * (.5 + p)).toFixed(1)}deg) scale(${s.toFixed(3)})` });
+      }
+      m.animate(kf, { duration: T * 1000, easing: 'linear', delay: Math.random() * (o.escalon || 0), fill: 'backwards' })
+        .onfinish = () => { giro.cancel(); m.remove(); };
+      return m;
+    }
+    return { armar, girar, lanzar };
+  })();
+  /* MONEDA:fin */
+  function monedas(n, ref) {   // 24 nov: ref = el elemento desde donde salen (por defecto la figura del cartel de siempre)
+    const f = (ref || $('figura')).getBoundingClientRect(), cx = f.left + f.width / 2, cy = f.top + f.height / 2;
+    for (let i = 0; i < n; i++) MONEDA.lanzar(cx, cy, { v: [420 * LZK, 900 * LZK], abre: Math.PI * 1.35, g: 1080 * LZK, t: 1800, escalon: 160 });   // 19 nov · lienzo 600×600: × k
+  }
+
+  // 1.9.30: el número ya no "cuenta" reescribiendo el texto en cada cuadro:
+  // rueda con MOV.odometro (solo transform), desde el récord anterior.
+
+  // 19 nov · BÁSICO (gratis): con pro === false al cargar sale el cartel simple; con pro true o sin el dato, el de siempre.
+  // ?basico=1 lo fuerza (vista previa y pruebas).
+  let basico = false;
+  let sinPlan = false, ultimaCfg = null;   // 3 dic · Mejor regalo: Clásico es gratis; sin Pro, los otros estilos salen como Clásico (lo guardado no se toca)
+  function ponerModo(b) { basico = !!b; document.body.classList.toggle('es-basico', basico); $('basico').hidden = !basico; }
+  // 19 nov · lienzo 600×600: la tarjeta mide 580 px FIJOS. Mide el texto y baja la letra: primero la cifra (máx. 150 px de ancho), luego el
+  // nombre (de 40 a 22 px; si aún no entra, 2 líneas) y el «Envió…» (de 19 a 14 px; si aún no, 2 líneas). Ya no crece hasta 940 px.
+  function ajustarBasico() {
+    const c = $('basico'), nom = $('b-nom'), que = $('b-que'), num = $('b-num');
+    if (basico === false || c.hidden) return;
+    [nom, que].forEach(e => { e.style.fontSize = ''; e.style.whiteSpace = ''; e.style.overflowWrap = ''; e.style.textOverflow = ''; });
+    num.style.fontSize = '';
+    for (let fs = 48; fs > 26 && num.offsetWidth > 150; fs -= 1) num.style.fontSize = fs + 'px';
+    if (!achicarAncho(nom, 40, 22)) achicarLineas(nom, 30, 18, 2, 1.05);
+    if (!achicarAncho(que, 19, 14)) achicarLineas(que, 17, 12, 2, 1.2);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => ajustarBasico());
+  function pintarBasico(d, animar) {
+    $('b-tit').textContent = tituloTop();   // 10 dic 2026 · 297: txtTitulo (solo racha)
+    $('b-uni').textContent = pc() ? (esRacha ? 'seguidos' : 'unidades') : 'monedas';
+    const img = document.querySelector('#basico .b-img img');
+    if (!d) {
+      img.src = 'arte/caja-regalo.webp';
+      $('b-nom').textContent = vacio();
+      $('b-que').textContent = esRacha ? (RK.espera || 'Esperando la primera racha') : 'Esperando el primer regalo';   // 10 dic 2026 · 297: txtEspera (solo racha)
+      $('b-num').textContent = '—';
+      return;
+    }
+    const url = d.regalo && d.regalo.imagen;
+    img.onerror = () => { img.onerror = null; img.src = 'arte/caja-regalo.webp'; };
+    img.src = url || 'arte/caja-regalo.webp';
+    $('b-nom').textContent = (d.usuario && (d.usuario.nombre || d.usuario.arroba)) || 'Alguien';   // textContent: nunca HTML
+    const nombreRegalo = (d.regalo && d.regalo.nombre) || 'un regalo';
+    $('b-que').textContent = 'Envió ' + nombreRegalo + (!pc() ? porCombo(d) : '');
+    $('b-num').textContent = pc() ? '×' + fmt(d.cantidad || 1) : fmt(monedasDe(d));
+    if (!pc() && monedasDe(d) === 1) $('b-uni').textContent = 'moneda';   // 29 nov: «1 moneda», no «1 monedas»
+    ajustarBasico();
+    if (animar) $('basico').animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+  ponerModo(P.get('basico') === '1');
+  /* 24 nov · Ola 2 (regalos): estilos nuevos de Mejor regalo / Mejor racha. Ajuste `estiloTop` (config «top-regalo» y «top-racha») o ?estilo= en el link
+     (el link manda): 'clasico' (de fábrica, el cartel de siempre) | 'vitrina' | 'neon' | 'botin' | 'escenario' | 'limpio' (Ola 8, solo Mejor regalo). Sin Pro sigue saliendo el BÁSICO (sin efectos). */
+  const ESTILOS_TOP = ['clasico', 'vitrina', 'neon', 'botin'].concat(esRacha ? [] : ['basico', 'escenario', 'limpio']);   // 3 dic · «Básico» se elige en Mejor regalo
+  /* 25 nov · Mejoras de Mejor regalo / Mejor racha. Ajustes en la config del overlay («top-regalo» / «top-racha») o en el link (el link manda):
+       cuentaTop  'monedas' | 'cantidad'   ?cuenta=   por monedas (mejorRegalo) o por unidades del regalo / largo de la racha (mejorRacha).
+                  De fábrica: Mejor regalo = 'monedas'; Mejor racha = 'cantidad' (así lo de siempre no cambia).
+       fotoTop    true | false             ?foto=0    false = sin la foto de quien regaló (clásico: no gira al reverso; estilos nuevos: sin insignia)
+       periodoTop 'directo' | 'semana'     ?periodo=  'semana' lee mejorRegaloSemana / mejorRachaSemana; si todavía no llegan, cae en directo
+       vacioTop   texto (máx. 30)          ?vacio=    lo que dice cuando no hay nadie (vacío = «Todavía nadie»)
+     Los 4 datos que puede mostrar (combinación cuenta × periodo) viven en DATOS; undefined = «no vino» (semana cae en directo), null = «vino vacío». */
+  const FOTO_EJEMPLO = 'arte/persona-ejemplo.webp';   // persona ficticia hecha con IA: en datos de ejemplo se ve que ahí va la foto de quien regaló
+  const VACIO_DEF = 'Todavía nadie';
+  // Nombres de campo/evento del motor (confirmados 25 nov). Si cambian, se tocan SOLO estas dos tablas.
+  const CAMPOS_ESTADO = { regalo: 'mejorRegalo', racha: 'mejorRacha', regaloSemana: 'mejorRegaloSemana', rachaSemana: 'mejorRachaSemana' };
+  const TIPOS_EVENTO = { 'mejor-regalo': 'regalo', 'mejor-racha': 'racha', 'mejor-regalo-semana': 'regaloSemana', 'mejor-racha-semana': 'rachaSemana' };
+  const TIPO_PROPIO = esRacha ? 'mejor-racha' : 'mejor-regalo';   // lo que pide la prueba de la app y el formato viejo {mejor} sin tipo
+  const CUENTA_DEF = esRacha ? 'cantidad' : 'monedas';
+  const DATOS = { regalo: undefined, racha: undefined, regaloSemana: undefined, rachaSemana: undefined };
+  // 3 dic · «Color» de Escenario y Limpio (Chucho: todo overlay nuevo nace editable). Ajuste colorTop o ?color=; de fábrica violeta.
+  const COLORES_O8 = { violeta: '#9500ff', rosa: '#ff3d8b', rojo: '#ff3b4f', celeste: '#3cc8ff', verde: '#2bd96f', oro: '#ffc53d', naranja: '#ff8a2a', blanco: '#ffffff', 'rosa-pastel': '#ffc2dd', lavanda: '#d6c2ff', menta: '#bff0dc' };
+  const colorO8 = () => COLORES_O8[CFGT.colorTop] || '#9500ff';
+  const pintarO8 = () => { const n = parseInt(colorO8().slice(1), 16); document.body.style.setProperty('--o8', [n >> 16, n >> 8 & 255, n & 255].join(',')); };
+  // 10 dic 2026 · quitar-estilos-10dic (Chucho): Neón y Botín se quitaron de Mejor regalo y Mejor racha. Un link con ?estilo=neon (o botin) o una config guardada con uno de ellos dibuja Vitrina.
+  // El dibujo de Neón y Botín sigue más arriba (ER.crear), sin usarse. Sin Pro, Vitrina sigue saliendo como Clásico (más abajo).
+  const QUITADOS = { neon: 'vitrina', botin: 'vitrina' }, caeTop = (e) => (Object.prototype.hasOwnProperty.call(QUITADOS, e) ? QUITADOS[e] : e);
+  function ajustesTop(m) {
+    m = m || {};
+    let estilo = P.has('estilo') ? (ESTILOS_TOP.includes(caeTop(P.get('estilo'))) ? caeTop(P.get('estilo')) : 'clasico') : (ESTILOS_TOP.includes(caeTop(m.estiloTop)) ? caeTop(m.estiloTop) : 'clasico');
+    if (sinPlan && (esRacha || estilo !== 'basico')) estilo = 'clasico';   // 3 dic · 9 dic 2026 · tarjeta 331: la racha sin Pro sale siempre en Clásico (ni vitrina, neón, botín ni básico, aunque lo pidan la config o el ?estilo=; lo guardado no se toca)
+    const cuenta = P.has('cuenta') ? P.get('cuenta') : m.cuentaTop;
+    // 9 dic 2026 · tarjeta 331: la racha sin Pro lleva siempre la foto (aunque la config o ?foto=0 digan otra cosa). Mejor regalo no cambia.
+    const foto = (sinPlan && esRacha) ? true : P.has('foto') ? !['0', 'false', 'no'].includes(String(P.get('foto')).toLowerCase()) : !(m.fotoTop === false || m.fotoTop === 'false');
+    const periodo = P.has('periodo') ? P.get('periodo') : m.periodoTop;
+    const vacio = String(P.has('vacio') ? P.get('vacio') : (m.vacioTop == null ? '' : m.vacioTop)).replace(/\s+/g, ' ').trim().slice(0, 30);
+    const color = P.has('color') ? P.get('color') : m.colorTop;
+    // 16 dic 2026 · colorregalo (tarjeta 463): «Color según el regalo» (colorRegaloTop, ?colorregalo=1; NO de fábrica: el clásico lleva el rosa fijo que Chucho eligió el 25 nov, el halo y las chispas ya seguían al regalo)
+    // y ritmo del giro de la foto (ritmoFotoTop, ?ritmo=; 'auto' = de siempre). Encendido, también cambian el título, la raya, la cifra y el aro de la foto.
+    const colorRegalo = P.has('colorregalo') ? ['1', 'true', 'si'].includes(String(P.get('colorregalo')).toLowerCase()) : (m.colorRegaloTop === true || m.colorRegaloTop === 'true');
+    const ritmo = String(P.has('ritmo') ? P.get('ritmo') : m.ritmoFotoTop);
+    // 16 dic 2026 · 462/631 (solo Mejor racha): letra 3D (estiloLetraRacha ?estiloletra=), su color (colorLetraRacha ?colorletra=, colorLetraRachaPropio ?colorpropio=), regalo animado (animarRegaloTop ?animarregalo=0) y voltear la foto (voltearFotoTop ?voltear=0)
+    const no = (x) => ['0', 'false', 'no'].includes(String(x).toLowerCase()), cl = String(P.has('colorletra') ? P.get('colorletra') : m.colorLetraRacha);
+    const extra = { estiloLetraRacha: (P.has('estiloletra') ? P.get('estiloletra') : m.estiloLetraRacha) === 'clasica' ? 'clasica' : '3d', colorLetraRacha: ['violeta', 'dorado', 'cian', 'propio'].includes(cl) ? cl : 'violeta',
+      colorLetraRachaPropio: rkColor(P.has('colorpropio') ? P.get('colorpropio') : m.colorLetraRachaPropio) || '#9500ff',
+      animarRegaloTop: P.has('animarregalo') ? !no(P.get('animarregalo')) : !(m.animarRegaloTop === false || m.animarRegaloTop === 'false'), voltearFotoTop: P.has('voltear') ? !no(P.get('voltear')) : !(m.voltearFotoTop === false || m.voltearFotoTop === 'false') };
+    return { ...extra, colorRegaloTop: colorRegalo, ritmoFotoTop: ['4', '6', '10', '15'].includes(ritmo) ? ritmo : 'auto', estiloTop: estilo, colorTop: Object.keys(COLORES_O8).includes(color) ? color : 'violeta', cuentaTop: cuenta === 'monedas' || cuenta === 'cantidad' ? cuenta : CUENTA_DEF, fotoTop: foto, periodoTop: periodo === 'semana' ? 'semana' : 'directo', vacioTop: vacio };
+  }
+  const CFGT = ajustesTop(null); pintarO8();
+  // 16 dic 2026 · 631: «regalo fijo» (animarRegaloTop apagado) solo existe en Mejor racha; GRA.apagado lo consulta
+  function regaloFijo() { try { return esRacha && CFGT.animarRegaloTop === false; } catch (e) { return false; } }
+  // 16 dic 2026 · 462: colores de la letra 3D = [cara arriba, cara medio, cara abajo, extrusión (el más oscuro, arranca de aquí), brillo]. «propio» los saca del color elegido.
+  const PAL3D = { violeta: ['#f6c4ff', '#d05cff', '#a32fe6', '#7a24b8', 'rgba(200,80,255,.55)'], dorado: ['#fff4a8', '#ffc21a', '#f08a00', '#b5560a', 'rgba(255,170,30,.55)'], cian: ['#c4fbff', '#35d4ff', '#1e88ff', '#1560c8', 'rgba(40,190,255,.55)'] };
+  function poner3d() {
+    const on = esRacha && CFGT.estiloLetraRacha === '3d', B = document.body;
+    B.classList.toggle('r3d', on);
+    ['--l3-hi', '--l3-mid', '--l3-lo', '--l3-x', '--l3-glow'].forEach((k) => B.style.removeProperty(k));
+    if (!on) return;
+    let p = PAL3D[CFGT.colorLetraRacha];
+    if (!p) { const c = rkColor(CFGT.colorLetraRachaPropio) || '#9500ff'; p = [rkMezcla(c, 255, .6), rkMezcla(c, 255, .1), rkMezcla(c, 0, .2), rkMezcla(c, 0, .55), rkRgba(c, .55)]; }
+    ['--l3-hi', '--l3-mid', '--l3-lo', '--l3-x', '--l3-glow'].forEach((k, i) => B.style.setProperty(k, p[i]));
+    if (document.fonts && document.fonts.load) document.fonts.load('900 italic 60px BarlowC').then(() => ajustarCartelLuego()).catch(() => { });
+    ajustarCartelLuego();
+  }
+  poner3d();
+  const pc = () => CFGT.cuentaTop === 'cantidad';   // «por cantidad»: se muestra ×N (unidades / largo de racha) en vez de monedas
+  const vacio = () => CFGT.vacioTop || VACIO_DEF;
+  const esEjemplo = (d) => !!(d && (d.ejemplo === true || (d.usuario && d.usuario.id === 'prueba')));   // vista del editor, demo y «Probar»
+  const fotoDe = (d) => (!CFGT.fotoTop || !d) ? null : esEjemplo(d) ? FOTO_EJEMPLO : ((d.usuario && d.usuario.foto) || null);
+  // cuál de los 4 datos toca mostrar; la semana cae en el directo mientras el motor no la haya mandado
+  function claveTop() { const b = pc() ? 'racha' : 'regalo'; return (CFGT.periodoTop === 'semana' && DATOS[b + 'Semana'] !== undefined) ? b + 'Semana' : b; }
+  const actual = () => DATOS[claveTop()] || null;
+  function recibir(clave, dato, animar) { DATOS[clave] = dato || null; if (clave === claveTop()) pintar(dato || null, animar); }
+  const ID_CFG_TOP = esRacha ? 'top-racha' : 'top-regalo';
+  let ultimoD = null, seqNuevo = 0, valorNuevo = 0;
+  function esNuevo() { return CFGT.estiloTop !== 'clasico' && CFGT.estiloTop !== 'basico'; }
+  // 3 dic · Mejor regalo: la barra sale solo si se eligió «Básico» (o con ?basico=1); el plan decide si valen Vitrina, Neón y Botín. Mejor racha sigue como siempre.
+  const modoRegalo = () => { if (!esRacha) ponerModo(P.get('basico') === '1' || CFGT.estiloTop === 'basico'); };
+  function ponerPlan(pro) {
+    // 9 dic 2026 · tarjeta 331: la racha ya no pone el modo básico por el plan; hace lo mismo que Mejor regalo (sinPlan + recalcular) y, sin Pro, sale en Clásico con foto
+    sinPlan = pro === false;
+    const n = ajustesTop(ultimaCfg); if (Object.keys(n).some(k => n[k] !== CFGT[k])) { Object.assign(CFGT, n); aplicarEstilo(); }
+  }
+  modoRegalo();
+  document.body.classList.toggle('es-nuevo', esNuevo());   // 24 nov: con ?estilo= la capa clásica se esconde desde el inicio (antes solo al cambiar de estilo y se veía detrás tras un reinicio)
+  function aplicarEstilo() {
+    pintarO8();   // 3 dic
+    poner3d();   // 16 dic 2026 · 462
+    document.body.classList.toggle('es-nuevo', esNuevo());
+    $('er-host').replaceChildren(); seqNuevo++; valorNuevo = 0;
+    modoRegalo(); if (!esRacha && basico) carta(null);   // 3 dic
+    pintar(actual(), false);   // vuelve a dibujar con el estilo / la cuenta / el periodo elegidos (sin animar)
+  }
+  function tomarConfig(c) {
+    if (typeof SKX !== 'undefined') SKX.aplicarConfig(c, ID_CFG_TOP);
+    const m = c && c[ID_CFG_TOP];
+    if (m) {   // 25 nov: estilo, cuenta, foto, periodo y texto vacío; si cambia algo se vuelve a dibujar (sin animar)
+      ultimaCfg = m; const n = ajustesTop(m);
+      const cambioRacha = esRacha && estiloRacha(m);   // 10 dic 2026 · 297: solo Mejor racha
+      if (Object.keys(n).some(k => n[k] !== CFGT[k])) { Object.assign(CFGT, n); aplicarEstilo(); }
+      else if (cambioRacha) aplicarEstilo();
+    }
+  }
+  function leerConfigTop() {
+    const leer = () => fetch('/config-overlay?o=' + ID_CFG_TOP, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+  }
+  async function pintarNuevo(d, animar) {
+    const mi = ++seqNuevo, host = $('er-host');
+    carta(null);   // sin giro de foto en estos estilos
+    await ER.precargar();
+    if (mi !== seqNuevo) return;   // llegó otro récord mientras esperaba
+    const valor = d ? (pc() ? (d.cantidad || 1) : monedasDe(d)) : null;
+    const el = ER.crear(CFGT.estiloTop, { titulo: tituloTop(), quien: d ? ((d.usuario && (d.usuario.nombre || d.usuario.arroba)) || 'Alguien') : vacio(), valor, racha: pc(), foto: fotoDe(d), flota: true });
+    if (!d) el.classList.add('er-espera');
+    const img = el.querySelector('.er-img'), caja = 'arte/caja-regalo.webp';
+    img.crossOrigin = 'anonymous';   // para poder leerle el color
+    img.onerror = () => { img.onerror = null; img.removeAttribute('crossorigin'); img.src = caja; };
+    img.src = (d && d.regalo && d.regalo.imagen) || caja;
+    try { await Promise.race([img.decode(), ER.espera(900)]); } catch (e) { /* imagen rota: sale la caja */ }
+    if (mi !== seqNuevo) return;
+    const color = (esRacha && RK.color) || (d && ER.colorDe(img, d.regalo && d.regalo.nombre)) || (d ? tonoPorTamano(d)[0] : '#ffe08a');   // 10 dic 2026 · 297: color propio de la racha
+    el.style.setProperty('--er-c', color);
+    // 27 nov · Ola 8: en los 2 estilos nuevos la tarjeta vieja SALE (~220 ms) antes de que entre la nueva; si llega otro récord en el medio, gana el último (mi !== seqNuevo). Liviano u oculto: cambio instantáneo.
+    if (d && animar && ER8.es(CFGT.estiloTop) && !ER8.sinAnim()) { await ER8.salir(host.firstElementChild, CFGT.estiloTop); if (mi !== seqNuevo) return; }
+    host.replaceChildren(el); ER.ajustar(el); afinarER(el);   // 9 dic · tarjeta 254: ancho real, no scrollWidth
+    const previo = valorNuevo; valorNuevo = valor || 0;
+    if (!d || !animar) return;
+    // ---- nuevo récord: destello con rayos detrás del regalo (tapa el cambio de imagen), el regalo salta, llegan nombre y monedas ----
+    despertar();
+    const fig = el.querySelector('.er-fig'), nom = el.querySelector('.er-nom'), pil = el.querySelector('.er-pil'), num = el.querySelector('.er-num');
+    if (ER8.es(CFGT.estiloTop)) return ER8.entrar(el, CFGT.estiloTop, { valor, previo, d, img });   // 27 nov · Ola 8: entrada propia de los 2 estilos nuevos
+    ER.rafagaEn(el, color);
+    MOV.tramos(fig, [{ transform: 'scale(.5) rotate(-10deg)', opacity: 0, ms: 90, e: 'ease-out' }, { transform: 'scale(1.1) rotate(2deg)', opacity: 1, r: [300, 15] }, { transform: 'none', opacity: 1 }]);
+    [nom, pil].forEach((p, i) => MOV.tramos(p, [{ transform: 'translateY(16px) scale(.94)', opacity: 0, r: [300, 20] }, { transform: 'none', opacity: 1 }], { delay: 70 + i * 90 }));
+    MOV.odometro(num, valor, { desde: previo, prefijo: pc() ? '×' : '', demora: 260 });
+    if (!pc()) MONEDA.girar(el.querySelector('.er-mon'), { vueltas: 2, ms: 300, delay: 260, sentido: 'normal' });
+    GRA.jugar(img, d.regalo, { retraso: 400, color: color, monedas: d.monedas / Math.max(1, d.cantidad || 1) });   // 24 nov · regalo animado
+    setTimeout(() => {
+      if (mi !== seqNuevo || !fig.isConnected) return;
+      const r = fig.getBoundingClientRect();
+      efectoRegalo((d.regalo && d.regalo.nombre) || '', r.left + r.width / 2, r.top + r.height / 2, 20, 1.2 * LZK);
+      monedas(valor >= (pc() ? 50 : 300) ? 30 : 12, fig);
+    }, 130);
+  }
+  // 9 dic · tarjeta 254: la firma «Hecho con Skalix Tool» (11 s, en la web de quien no tiene Pro) ocupa el lugar del cartel. Un récord que llegaba en ese momento se festejaba sin que nadie lo viera.
+  // La página que contiene al overlay (o.html) avisa con postMessage({ firma: true }) al empezar y ({ firma: false }) al terminar. Mientras dura, el último récord queda en cola y se festeja al volver el cartel.
+  // Sin ese aviso (la app, el link directo, versiones anteriores de o.html) no cambia nada. Si el «false» nunca llega, se suelta solo a los 15 s.
+  let firmaOn = false, firmaPend = null, firmaT = 0;
+  function firmaSoltar() {
+    clearTimeout(firmaT); if (!firmaOn) return; firmaOn = false;
+    const p = firmaPend; firmaPend = null;
+    if (p) setTimeout(() => { if (!firmaOn) pintar(p.d, true); }, 450);   // el cartel vuelve en ~350 ms: se festeja ya visible
+  }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || typeof e.data.firma !== 'boolean') return;
+    if (e.data.firma) { firmaOn = true; clearTimeout(firmaT); firmaT = setTimeout(firmaSoltar, 15000); } else firmaSoltar();
+  });
+  function pintar(d, animar) {
+    if (!animar || !d) firmaPend = null;   // algo más nuevo (reinicio, vista sin animar) ya reemplazó al récord en cola
+    else if (firmaOn) { firmaPend = { d }; return; }   // firma en pantalla: queda en cola (gana el último)
+    ultimoD = d;
+    if (basico) return pintarBasico(d, animar);
+    if (esNuevo()) return pintarNuevo(d, animar);
+    const cartel = $('cartel'), fig = $('figura');
+    fig.querySelectorAll('.pieza-giro, .pieza').forEach(e => e.remove());
+    if (!d) {
+      carta(null);
+      cartel.classList.add('espera');
+      $('quien-fila').querySelectorAll('.avatar').forEach(e => e.remove());
+      fig.insertAdjacentHTML('beforeend', CAJA);
+      $('quien').textContent = vacio();
+      const n0 = $('dato').firstElementChild; n0.classList.remove('con-odo'); n0.textContent = '—';
+      valorMostrado = 0;
+      ponerTono(['#ffe08a', '#c98a12', 'rgba(255,201,60,.45)']);
+      ajustarCartelLuego();
+      return;
+    }
+    cartel.classList.remove('espera');
+    ponerTono(tonoPorTamano(d));
+    const url = d.regalo && d.regalo.imagen;
+    let pieza, envo;
+    if (url) {
+      envo = document.createElement('div'); envo.className = 'pieza-giro';
+      pieza = document.createElement('img'); pieza.className = 'pieza'; pieza.alt = '';
+      pieza.crossOrigin = 'anonymous';           // para poder leerle el color, si el servidor lo permite
+      pieza.onload = () => { const t = tonoDelRegalo(pieza); if (t) ponerTono(t); };
+      pieza.onerror = () => { pieza.replaceWith(Object.assign(document.createElement('div'), { innerHTML: CAJA_IMG }).firstChild); };
+      pieza.src = url;
+      envo.appendChild(pieza); fig.appendChild(envo);
+    } else {
+      fig.insertAdjacentHTML('beforeend', CAJA); envo = fig.querySelector('.pieza-giro'); pieza = envo.firstElementChild;
+    }
+    $('quien').textContent = (d.usuario && (d.usuario.nombre || d.usuario.arroba)) || 'Alguien';
+    // su foto de perfil, si TikTok la mando
+    const fila = $('quien-fila'); fila.querySelectorAll('.avatar').forEach(e => e.remove());
+    const fAv = fotoDe(d);
+    if (fAv) { const av = document.createElement('img'); av.className = 'avatar'; av.alt = ''; av.src = fAv; av.onerror = () => av.remove(); fila.prepend(av); }
+    const nombreRegalo = (d.regalo && d.regalo.nombre) || 'un regalo';
+    $('que-regalo').querySelector('b').textContent = nombreRegalo + (!pc() ? porCombo(d) : '');
+    const num = $('dato').firstElementChild;
+    const valor = pc() ? (d.cantidad || 1) : monedasDe(d);
+    $('dato').querySelector('i').style.display = pc() ? 'none' : '';
+    const previo = valorMostrado; valorMostrado = valor;
+    if (!animar) { num.classList.remove('con-odo'); num.textContent = (pc() ? '×' : '') + fmt(valor); ajustarCartelLuego(); carta(d, 6000); return; }
+    carta(d, GRA.activo() ? GRA.LADO + 1000 : 3200);   // 24 nov: animacion del regalo + flotando antes de girar a la foto. 10 dic 2026 · 105: sigue 1 s más que cada lado (antes 6000 con LADO 5000, ahora 9000)
+
+    // ---- nuevo récord (1.9.30) ----
+    // El cartel toma aire (se encoge un instante), el regalo cae de arriba y
+    // GOLPEA: el cartel se sacude y de ese golpe salen el destello, las ondas,
+    // los rayos, las partículas y las monedas. Después llegan los textos y el
+    // número rueda desde el récord anterior hasta el nuevo.
+    despertar();
+    const aire = MOV.tramos(cartel, [
+      { scale: '1', ms: 150, e: 'ease-out' },
+      { scale: '.94', ms: 130, e: 'cubic-bezier(.55,0,.85,.35)' },
+      { scale: '1.045', r: [300, 16] },
+      { scale: '1' },
+    ]);
+    const golpe = aire.marcas[2];
+    setTimeout(() => ER.rafaga(fig, 'var(--acento)'), Math.max(0, golpe - 40));   // 24 nov · destello con rayos del color del regalo, detrás de la pieza
+    MOV.tramos(envo, [   // 23 nov: la entrada va en el envoltorio (la imagen sigue flotando por dentro)
+      { transform: 'translateY(-240px) scale(1.35) rotate(-8deg)', opacity: 0, ms: 200, e: 'cubic-bezier(.55,0,.9,.4)' },
+      { transform: 'translateY(0) scale(1.22, .8) rotate(0)', opacity: 1, r: [320, 14] },
+      { transform: 'none', opacity: 1 },
+    ], { delay: golpe - 200 });
+    MOV.golpe(cartel, 10, 360, golpe);
+    const flash = document.createElement('div'); flash.className = 'flash'; fig.appendChild(flash);
+    flash.animate([{ transform: 'scale(0)', opacity: 1 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 700, delay: golpe - 30, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }).onfinish = () => flash.remove();
+    for (let i = 0; i < 2; i++) {
+      const o = document.createElement('div'); o.className = 'onda'; fig.appendChild(o);
+      o.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(2.2)', opacity: 0 }], { duration: 900, delay: golpe + i * 200, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = () => o.remove();
+    }
+    fig.querySelector('.rayos').animate([{ transform: 'scale(.4) rotate(0)', opacity: 0 }, { transform: 'scale(1.75) rotate(30deg)', opacity: 1, offset: .25 }, { transform: 'scale(1) rotate(70deg)', opacity: 1 }], { duration: 1300, delay: golpe - 40, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards' });
+    setTimeout(() => { const r = $('figura').getBoundingClientRect(); efectoRegalo((d.regalo && d.regalo.nombre) || '', r.left + r.width / 2, r.top + r.height / 2, 26, 1.3 * LZK); }, golpe + 60);
+    setTimeout(() => monedas(valor >= (pc() ? 50 : 300) ? 36 : 16), golpe);
+    // la luz cruza el título una vez, ya con el regalo apoyado
+    setTimeout(pasarLuz, golpe + 120);
+    fig.querySelectorAll('.destello').forEach((el, i) => el.animate([{ transform: 'scale(.2) rotate(-45deg)', opacity: 0 }, { transform: 'scale(1.15) rotate(10deg)', opacity: 1, offset: .5 }, { transform: 'none', opacity: 1 }],
+      { duration: 620, delay: golpe + 80 + i * 90, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));   // 25 nov: nace en .2 y crece con ease-out (antes 0 con rebote)
+    [$('quien-fila'), $('que-regalo'), $('dato')].forEach((el, i) => MOV.tramos(el, [{ transform: 'translateY(20px) scale(.9)', opacity: 0, r: [300, 19] }, { transform: 'none', opacity: 1 }], { delay: golpe + 60 + i * 100 }));
+    MOV.odometro(num, valor, { desde: previo, prefijo: pc() ? '×' : '', demora: golpe + 360 });
+    ajustarCartelLuego();   // 19 nov · lienzo 600×600: el odómetro ya armó todas las cifras del número final
+    MONEDA.girar($('dato').querySelector('i'), { vueltas: 2, ms: 300, delay: golpe + 360, sentido: 'normal' });
+    GRA.jugar(pieza, d.regalo, { retraso: golpe + 300, color: 'var(--acento)', monedas: d.monedas / Math.max(1, d.cantidad || 1) });   // 24 nov · regalo animado
+  }
+  let valorMostrado = 0;
+
+  // ---- 18 nov · flip de carta (lo pidió Chucho, como BetterTok): el regalo gira y del otro lado aparece la foto de quien lo mandó;
+  // a los 3,4 s vuelve. Se repite cada 14 s mientras el récord siga. Sin foto: la inicial sobre el color del regalo.
+  let giroT = 0, vueltaT = 0;
+  function carta(d, primeraMs) {
+    clearTimeout(giroT); clearTimeout(vueltaT);
+    const fig = $('figura'); fig.querySelectorAll('.reverso').forEach(e => e.remove());
+    if (!d || !d.usuario || !CFGT.fotoTop) return;   // 25 nov: fotoTop=false → no gira al reverso
+    // 16 dic 2026 · 631 (Mejor racha): «Voltear la foto» apagado, «Menos movimiento» del sistema o modo liviano / fuente oculta: no gira (el regalo queda de frente)
+    if (esRacha && (CFGT.voltearFotoTop === false || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (typeof SKX !== 'undefined' && (SKX.liviano || SKX.oculto)))) return;
+    const nombre = String(d.usuario.nombre || d.usuario.arroba || '?');
+    const rev = document.createElement('div'); rev.className = 'reverso';
+    const inicial = () => { rev.innerHTML = ''; const sp = document.createElement('span'); sp.textContent = inicialDe(nombre); rev.appendChild(sp); };
+    const fRev = fotoDe(d);   // 25 nov: en ejemplo, la persona de muestra; con datos reales, la foto real (o la inicial si no hay)
+    if (fRev) { const im = document.createElement('img'); im.alt = ''; im.onerror = inicial; im.src = fRev; rev.appendChild(im); } else inicial();
+    fig.appendChild(rev);
+    const P = 'perspective(800px) ';
+    // 20 nov · Chucho: al volver al regalo duraba «ni medio segundo» y saltaba otra vez la persona. Ahora es un ciclo
+    // fijo y de una sola cadena de temporizadores: regalo 3 s → gira → persona 3 s → gira → regalo 3 s → … Cada cara
+    // queda en su estado final (fill 'forwards') y el giro siguiente parte de ahí; nada de cancel() que la devuelva de golpe.
+    // 23 nov · giro corto y limpio: cierra (de frente a canto) 80 ms, la otra cara sale de canto y abre 90 ms; en el canto no se ve nada
+    // (el contenido se cambia ahí) y el halo/los rayos tapan el instante. Antes 240 + 520 ms con rebote, que se notaba a tirones.
+    // La pieza que gira es el ENVOLTORIO (.pieza-giro); la imagen flota por dentro, así que al cancelar/terminar no hay salto de fase.
+    const MUESTRA = CFGT.ritmoFotoTop !== 'auto' ? Number(CFGT.ritmoFotoTop) * 1000 : GRA.activo() ? GRA.LADO : 3000, SALE   /* 16 dic 2026 · colorregalo: «Cada cuánto gira la foto» (ritmoFotoTop) manda sobre el ritmo de siempre */ = 240, ENTRA = 260;   // 16 dic · tarjeta 315: giro más lento (antes 80 + 90 ms, ahora 240 + 260 ms; en el canto sigue sin verse nada). 24 nov: cada lado (regalo / foto); 10 dic 2026 · 105: ~8 s (GRA.LADO); en liviano u oculto, los 3 s de siempre
+    // 24 nov · el flotado se pausa mientras gira (el envoltorio gira y la imagen flota por dentro: nunca comparten transform)
+    const pausarFlota = () => { };   // 24 nov: ya no hace falta pausar nada: el flotado está en la figura y el giro en un hijo (capas separadas)
+    const propias = (el) => el.getAnimations().filter(a => !(window.CSSAnimation && a instanceof CSSAnimation));
+    const girar = (sale, entra, desdeEntra) => {
+      propias(sale).forEach(a => a.cancel()); propias(entra).forEach(a => a.cancel());   // sin pilas de animaciones viejas (el envoltorio no flota: no hay fase a la que saltar)
+      sale.animate([{ transform: P + 'rotateY(0)', opacity: 1 }, { transform: P + 'rotateY(90deg)', opacity: 1 }], { duration: SALE, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      entra.animate([{ transform: P + 'rotateY(' + desdeEntra + ')', opacity: 1 }, { transform: P + 'rotateY(0)', opacity: 1 }], { duration: ENTRA, delay: SALE, easing: 'cubic-bezier(0,0,.2,1)', fill: 'both' });   // 21 nov: 'both' = de canto mientras espera, nunca vuelve de golpe
+    };
+    // 23 nov · que no asome una imagen a medio cargar en el primer giro: se decodifican las dos caras antes
+    const decodificar = async (el) => { try { if (el && el.decode) await el.decode(); } catch (e) { /* imagen rota: sale la inicial/caja */ } };
+    const listo = Promise.all([decodificar(fig.querySelector('.pieza')), decodificar(rev.querySelector('img'))]);
+    const aPersona = async () => {
+      await listo;
+      const pieza = fig.querySelector('.pieza-giro'); if (!pieza || !rev.isConnected) return;   // (si llegó otro récord mientras esperaba, esta cadena ya no vale)
+      GRA.parar(fig.querySelector('.pieza')); GRA.preparar(d.regalo); pausarFlota();   // 24 nov: se corta la animacion y se deja lista la proxima (descarga una vez + decodifica) para que la vuelta no parpadee
+      girar(pieza, rev, '-90deg');
+      vueltaT = setTimeout(aRegalo, SALE + ENTRA + MUESTRA);
+    };
+    const aRegalo = () => {
+      const pieza = fig.querySelector('.pieza-giro'); if (!pieza || !rev.isConnected) return;
+      girar(rev, pieza, '-90deg');
+      pausarFlota(); GRA.jugar(fig.querySelector('.pieza'), d.regalo, { retraso: SALE + ENTRA + 40, color: 'var(--acento)', monedas: d.monedas / Math.max(1, d.cantidad || 1) });   // 24 nov · regalo animado: al volver el flip al regalo
+      giroT = setTimeout(aPersona, SALE + ENTRA + MUESTRA);   // 24 nov: lado regalo = animacion una vez + 1,5 s flotando
+    };
+    giroT = setTimeout(aPersona, Math.max(MUESTRA, primeraMs || 0));
+  }
+
+  // 1.9.29 · Reposo (ver body.quieto)
+  let calma = 0;
+  function despertar(ms) {
+    document.body.classList.remove('quieto');
+    clearTimeout(calma);
+    calma = setTimeout(() => document.body.classList.add('quieto'), ms || 25000);
+  }
+  // una pasada de luz por el título (se reinicia la clase para dispararla ya)
+  function pasarLuz() { const el = $('titulo'); el.classList.add('luz'); el.classList.remove('ya'); void el.offsetWidth; el.classList.add('ya');
+    if (document.body.classList.contains('r3d')) { const d3 = $('dato'); d3.classList.remove('ya3'); void d3.offsetWidth; d3.classList.add('ya3'); }   /* 16 dic 2026 · 462: el destello también cruza el ×N */ }
+  despertar(8000); pasarLuz();
+  setInterval(() => { if (document.body.classList.contains('quieto') && !document.body.classList.contains('r3d')) { despertar(7000); pasarLuz(); } }, 45000);   // 16 dic 2026 · 462: en 3D el destello solo sale con un regalo nuevo o una racha que sube, no en bucle
+
+  // 16 dic 2026 · colorregalo (tarjeta 463): demo con 3 regalos de colores distintos (?colores). Gemas facetadas en SVG propio (sin red): verde, azul y rojo.
+  const GEMA_SVG = (a, b, c) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient></defs><path d="M50 30h100l35 50-85 100L15 80z" fill="url(#g)"/><path d="M15 80h170L100 180z" fill="' + b + '" opacity=".55"/><path d="M50 30l-35 50h170l-35-50-50 50z" fill="#fff" opacity=".22"/><path d="M100 80l-35-50h70z" fill="#fff" opacity=".18"/></svg>');
+  const COLORES_DEMO = [{ r: 'Money Gun', m: 500, c: 1, i: GEMA_SVG('#7dffb0', '#16a85a', '#0c7a3d') }, { r: 'Galaxia', m: 1500, c: 1, i: GEMA_SVG('#8cb4ff', '#3a64d8', '#1f3c9c') }, { r: 'Rosa', m: 800, c: 1, i: GEMA_SVG('#ff9aae', '#e0264a', '#a01232') }];
+  const ejemploColor = (k) => { const g = COLORES_DEMO[k % 3]; return { ejemplo: true, usuario: { id: 'prueba', nombre: 'sofi.plays' }, regalo: { nombre: g.r, imagen: g.i }, cantidad: 1, monedas: g.m }; };
+  window.__colorDemo = (k) => { const d = ejemploColor(k); for (const c of Object.keys(DATOS)) DATOS[c] = d; pintar(d, true); };   // 16 dic 2026 · colorregalo: ?vista&colores muestra los 3 colores uno tras otro (también se puede pedir uno: __colorDemo(0|1|2))
+  if (P.has('vista') && P.has('colores')) { let k = 0; setTimeout(function otro() { window.__colorDemo(k++); setTimeout(otro, 9000); }, 700); }
+  pintar(null, false);
+  if (P.has('vista') || P.has('previa')) {   // 25 nov: el modo EJEMPLO solo existe aquí (editor); en vivo (SSE) nunca se marca ejemplo
+    let llegoMejores = false;
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data) return;
+      if (typeof e.data.pro === 'boolean') ponerPlan(e.data.pro);   // 19 nov: la app puede avisar el plan
+      if (e.data.config) tomarConfig(e.data.config);
+      // 25 nov · app online (o.html): foto inicial {mejores: {regalo, racha, regaloSemana, rachaSemana}} y después {mejorDe: {tipo, dato}} con los 4 tipos
+      // (dato:null = semana nueva / reinicio → se ve el texto vacío). Con `mejores` ya recibido, el formato viejo {mejor} se IGNORA.
+      if (e.data.mejores && typeof e.data.mejores === 'object') {
+        llegoMejores = true;
+        for (const k of Object.keys(DATOS)) if (k in e.data.mejores) DATOS[k] = e.data.mejores[k] || null;
+        pintar(actual(), false);
+      }
+      if (e.data.mejorDe && typeof e.data.mejorDe === 'object') {
+        llegoMejores = true;
+        const clave = TIPOS_EVENTO[e.data.mejorDe.tipo];
+        if (clave) recibir(clave, e.data.mejorDe.dato, true);
+      }
+      if (e.data.mejor && !llegoMejores) {   // formato viejo / demo del editor ({mejor}): es un EJEMPLO y vale para cualquier cuenta × periodo → persona de muestra
+        const d = Object.assign({}, e.data.mejor, { ejemplo: true });
+        for (const k of Object.keys(DATOS)) DATOS[k] = d;
+        pintar(d, true);
+      }
+      if (e.data.reinicio) { for (const k of Object.keys(DATOS)) DATOS[k] = null; pintar(null, false); }
+    });
+  } else {
+    // 18 nov (Chucho: en el directo de Hannah quedó «Prueba de Skalix» como mejor regalo): la prueba se muestra 8 s
+    // y después vuelve el mejor regalo REAL del directo. Nunca se queda pegada.
+    let volver = null;
+    leerConfigTop();   // 24 nov: estilo elegido en la app (estiloTop) · 25 nov: + cuenta, foto, periodo y texto vacío
+    conectar({
+      alCargar(d) {
+        // 19 nov: sin Pro (pro === false) → estilo básico. Con pro true o si el servidor todavía no manda el dato, el de siempre.
+        ponerPlan(d && d.pro);   // 3 dic · Mejor regalo sin Pro = Clásico
+        const est = (d && d.estado) || {};
+        for (const k of Object.keys(CAMPOS_ESTADO)) DATOS[k] = (CAMPOS_ESTADO[k] in est) ? (est[CAMPOS_ESTADO[k]] || null) : (/Semana$/.test(k) ? undefined : null);   // semana ausente = cae en directo
+        pintar(actual(), false);
+      },
+      alEvento(ev) {
+        if (ev.tipo === 'reinicio') { DATOS.regalo = null; DATOS.racha = null; clearTimeout(volver); return pintar(actual(), false); }   // reinicio borra solo los del directo
+        const clave = TIPOS_EVENTO[ev.tipo];
+        if (!clave) return;
+        if (ev.prueba || (ev.dato && ev.dato.usuario && ev.dato.usuario.id === 'prueba')) {
+          if (ev.tipo !== TIPO_PROPIO) return;
+          clearTimeout(volver);
+          pintar(ev.dato, true);
+          volver = setTimeout(() => pintar(actual(), true), 8000);
+        } else { if (clave === claveTop()) clearTimeout(volver); recibir(clave, ev.dato, true); }
+      },
+    });
+  }
+  // 9 dic 2026 · tarjeta 402: muestra (galería). La vista de la ficha queda vacía hasta que la app manda {mejor}; en muestra se manda un mejor regalo de ejemplo (persona ficticia) por el mismo camino.
+  if (SKXM.on) {
+    const mejor = (n, m, c) => dispatchEvent(new MessageEvent('message', { data: { mejor: { usuario: { nombre: n }, regalo: { nombre: 'León', imagen: null }, monedas: m, cantidad: c } }, origin: location.origin }));
+    if (SKXM.guardado) SKXM.leerGuardado(ID_CFG_TOP);
+    mejor('sofi.plays', 29999, 12);
+    SKXM.alEjemplo(() => mejor('el_tano22', 9999, 20), 4500);
+    SKXM.pintado();
+  }
+</script>
+</body>
+</html>

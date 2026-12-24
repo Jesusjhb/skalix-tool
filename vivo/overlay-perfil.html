@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Tarjeta de perfil</title>
+<!-- 25 nov 2026 · «Tarjeta de perfil / dúo». Chucho eligió «las 3» del diseño de ChatGPT (tarjeta-perfil.png).
+     estiloPerfil: 'carta' (A, de fábrica, vertical) | 'horizontal' (B) | 'duo' (C, dos perfiles enfrentados: violeta contra dorado, con el corazón partido en el medio).
+     Sin `duo` en el estado, el estilo duo muestra UNA sola carta (el lado violeta) centrada.   piel: 'skalix' (de fábrica) | 'ciudad' | 'battle' | 'bloques' | 'shooter' (pieles.css: cambian los COLORES del panel).
+     El arte de los marcos de la foto (img/marcos/nivel-1…6.webp) y de las insignias (img/insignias/*.webp) NO cambia con la piel.
+     ?estilo= y ?piel= mandan sobre la config. segPerfil (cuánto se ve) lo maneja el motor: este overlay muestra lo que llega mientras `visible` sea true y después se va.
+     Tamaños recomendados (ancho × alto): carta 411 × 616   horizontal 1048 × 470   duo 1464 × 472. Se escala a TODO EL ANCHO de la ventana; el alto lo pone el contenido, anclado arriba.
+     · Datos locales: GET /perfil/estado → { visible, perfil, duo|null, hasta }.  SSE '/perfil/eventos?avisos=1' → { tipo:'perfil', estado }.
+       perfil = { nombre, foto|null, nivel:{ n (1–999), rango (1–6), nombre }, insignias:[mod|sub|fan|seguidor|donador|nuevo], puntos, regalos, monedas, diasViendo, mensajes }.
+       `n` es el nivel real y se escribe tal cual («NIVEL 37»); `rango` solo elige el ARTE del marco; el nombre del rango («DIAMANTE») va al lado del nivel.
+     · Online (o.html): postMessage { perfil: estado } y { config: { perfil: { estiloPerfil, piel } } }; con uno de ellos no se pide nada más por red.
+     · ?vista = ejemplo QUIETO, CERO red. Parámetros de prueba: ?rango=1…6 ?n= ?nombre= ?foto=0 (sin foto) ?ins=ninguna|todas|mod,sub ?duo=1 ?largo=1 ?pts= ?msg= ?mon=.  ?vista&demo = bucle (aparece, se va, vuelve con otro rango). ?remoto = sin red ni ejemplo. ?fondo=verde.
+     · Estados: invisible = lienzo transparente · carta / horizontal / dúo · sin foto (inicial dentro del marco) · sin insignias (la fila se oculta) · nombre larguísimo (achica hasta ~70 %, después 2 líneas y recién ahí «…»).
+       Insignias: img/insignias/<mod|sub|fan|seguidor|donador|nuevo>.webp (arte de la biblioteca; si falta una imagen, esa insignia no se dibuja).
+     · Rendimiento: en reposo 0 rAF, 0 animaciones, 0 filtros animados. Solo opacity (entrada y salida, ~.4 s). _comun.js (opcional) da SKX.liviano.
+     25 nov 2026 · Tres estilos FREE (Chucho: «los 3 van bien»): oscuro | claro | texto. carta, horizontal y duo (con arte) siguen siendo Pro.
+       · Los tres usan la disposición de la carta (foto, nombre, «NIVEL n · RANGO», insignias y 5 filas de datos) dibujada en código, sin imágenes de fondo ni marco de nivel (la foto lleva un aro simple).
+         oscuro = placa de la piel con borde fino · claro = tarjeta blanca con franja a la izquierda · texto = sin fondo, letras con sombra.
+       · Con `duo` en el estado: dos cartas lado a lado (violeta contra dorado, con «VS» en el medio); sin `duo`, una sola carta.
+       · Tamaños recomendados (ancho × alto): una carta 411 × 616 · dúo 804 × 616. Se escala a todo el ancho de la ventana; el alto lo pone el contenido, anclado arriba.
+       · Respaldo «sin Pro»: GET /pro/estado → { pro } al abrir y cada 60 s, solo en OBS local (ni ?vista ni ?demo ni online). Con pro === false carta, horizontal y duo se dibujan como «oscuro»;
+         con true, null, 404 o error se respeta lo elegido. Al abrir se espera la config y el plan con un tope de 1,5 s. -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Poppins", "Geist", "Segoe UI", system-ui, sans-serif; font-weight: 800; color: var(--p-texto); }
+  #lienzo { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; padding: 24px; pointer-events: none; }
+  #lienzo:empty { display: none; }
+
+  /* ── entrada / salida: solo opacidad ── */
+  .cnt { position: relative; opacity: 0; transition: opacity .4s ease-out; }
+  .cnt.ok { opacity: 1; }
+  .cnt.va { opacity: 0; transition-duration: .3s; }
+  body.liviano .cnt, body.liviano .cnt.va { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .cnt { transition: none; } }
+
+  /* ── paneles: aro de 3 px y esquinas cortadas (clip-path) ── */
+  .sh { position: absolute; }
+  .sh::before, .sh::after { content: ''; position: absolute; clip-path: var(--cp); }
+  .sh::before { inset: 0; background: var(--bc); }
+  .sh::after { inset: var(--bw, 3px); background: var(--fc); }
+  .pn { filter: drop-shadow(0 0 8px var(--glow1)) drop-shadow(0 0 22px var(--glow2)); }
+  /* lado violeta (el de siempre) y lado dorado (el rival del dúo) */
+  .viol { --bc: linear-gradient(135deg, var(--p-oro) 0%, var(--p-acento-2) 24%, var(--p-acento) 70%, var(--p-oro) 100%);
+          --glow1: rgba(var(--p-borde-rgb), .6); --glow2: rgba(var(--p-borde-rgb), .25);
+          --fc: radial-gradient(70% 45% at 50% 0%, rgba(var(--p-acento-2-rgb), .38), transparent 70%), radial-gradient(60% 40% at 85% 95%, rgba(var(--p-acento-rgb), .38), transparent 70%), linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2));
+          --txt: var(--p-acento-claro); --lin: rgba(var(--p-acento-2-rgb), .6); --fila: rgba(var(--p-acento-rgb), .16); --gema: var(--p-acento-claro); --gema2: var(--p-acento-2); }
+  .dor { --bc: linear-gradient(225deg, var(--p-oro-claro) 0%, var(--p-oro) 40%, #b9770e 100%);
+          --glow1: rgba(var(--p-oro-rgb), .6); --glow2: rgba(var(--p-oro-rgb), .22);
+          --fc: radial-gradient(70% 45% at 50% 0%, rgba(var(--p-oro-rgb), .3), transparent 70%), radial-gradient(60% 40% at 15% 95%, rgba(var(--p-oro-rgb), .3), transparent 70%), linear-gradient(180deg, #2a1c07, #0f0a03);
+          --txt: var(--p-oro-claro); --lin: rgba(var(--p-oro-rgb), .6); --fila: rgba(var(--p-oro-rgb), .13); --gema: var(--p-oro-claro); --gema2: var(--p-oro); }
+
+
+  /* ── foto con marco de nivel (el arte del marco es imagen de la biblioteca) ── */
+  .ft { position: absolute; width: var(--D); height: var(--D); }
+  .ft .fo { position: absolute; left: 50%; top: 50%; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 40% 30%, var(--p-acento-2), var(--p-panel-1)); }
+  .ft .fo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ft .fo i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; text-transform: uppercase; color: var(--p-texto); text-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+  .ft .mc { position: absolute; max-width: none; pointer-events: none; }
+  .ft .hex { position: absolute; left: 50%; width: 46px; height: 52px; margin-left: -23px; display: flex; align-items: center; justify-content: center; z-index: 3; }
+  .ft .hex svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .55)) drop-shadow(0 0 7px rgba(var(--p-oro-rgb), .55)); }
+  .ft .hex b { position: relative; color: var(--p-oro-claro); font-weight: 800; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+
+  /* ── nombre en placa con puntas, «NIVEL 5 · DIAMANTE», insignias y filas de datos ── */
+  .nm { z-index: 4; --cp: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%); --bc: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro) 55%, #b9770e); --fc: linear-gradient(180deg, rgba(var(--p-panel-rgb), .97), var(--p-panel-2)); --bw: 2.5px;
+    filter: drop-shadow(0 0 7px var(--glow1)); }
+  .nm .nt { position: absolute; left: 22px; right: 22px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center; z-index: 2; box-sizing: border-box; }
+  .nm .nt span { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.12; }
+  .nm .nt span.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pl { position: absolute; z-index: 3; box-sizing: border-box; display: flex; align-items: center; justify-content: center; white-space: nowrap; border-radius: 999px; border: 2px solid var(--lin); color: var(--p-texto); font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .9), var(--p-panel-2)); box-shadow: inset 0 0 10px var(--fila); }
+  .pl .d { flex: none; width: 8px; height: 8px; margin: 0 9px; background: var(--gema); transform: rotate(45deg); box-shadow: 0 0 6px var(--gema2); }
+  .pl .tx { display: inline-block; }
+  .bd { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .bd img, .bd svg { display: block; height: 100%; width: auto; max-width: calc((100% - 40px) / 6); object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .55)); }
+  .bd > span { display: block; height: 100%; max-width: calc((100% - 40px) / 6); }
+  .st { position: absolute; z-index: 3; display: flex; flex-direction: column; justify-content: space-between; }
+  .st .r { display: flex; align-items: center; box-sizing: border-box; height: var(--rh); border-radius: 999px; border: 2px solid rgba(var(--p-oro-rgb), .75); padding: 0 14px 0 11px;
+    background: linear-gradient(180deg, var(--fila), rgba(0, 0, 0, 0) 90%), var(--p-panel-2); box-shadow: inset 0 0 10px var(--fila); }
+  .st .r svg { flex: none; width: calc(var(--rh) * .52); height: calc(var(--rh) * .52); margin-right: 10px; fill: var(--p-oro); }
+  .st .r .l { flex: 1; min-width: 0; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; color: var(--p-texto); }
+  .st .r .v { flex: none; color: var(--p-oro); white-space: nowrap; }
+  .sep { position: absolute; width: 2px; background: linear-gradient(180deg, rgba(var(--p-oro-rgb), 0), rgba(var(--p-oro-rgb), .7) 30%, rgba(var(--p-oro-rgb), .7) 70%, rgba(var(--p-oro-rgb), 0)); }
+
+  /* ── fondo: arte de ChatGPT (img/perfil/*.webp, tarjetas vacías con alfa); si no carga, panel de CSS de respaldo. El arte no cambia con la piel ── */
+  .bg { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
+
+  /* ───── A · carta (363 × 568: el arte a tamaño nativo) ───── */
+  .K { width: 363px; height: 568px; --D: 170px; }
+  .K .pn { left: 0; top: 0; width: 363px; height: 568px; --cp: polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% calc(100% - 22px), calc(100% - 22px) 100%, 22px 100%, 0 calc(100% - 22px), 0 22px); }
+  .K .bg { width: 363px; height: 568px; }
+  .K .ft { left: 96px; top: 30px; }
+  .K .nm { left: 40px; top: 230px; width: 283px; height: 44px; font-size: 25px; }
+  .K .pl { left: 64px; top: 280px; width: 235px; height: 26px; font-size: 13px; }
+  .K .bd { left: 31px; top: 311px; width: 301px; height: 36px; }
+  .K .st { left: 34px; top: 354px; width: 295px; height: 164px; --rh: 29px; font-size: 14px; }
+  .K .st .v { font-size: 16px; }
+
+  /* ───── B · horizontal (1000 × 422: el arte escalado 1,053) ───── */
+  .H { width: 1000px; height: 422px; --D: 226px; }
+  .H .pn { left: 0; top: 0; width: 1000px; height: 422px; --cp: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px); }
+  .H .bg { width: 1000px; height: 422px; }
+  .H .ft { left: 52px; top: 98px; }
+  .H .nm { left: 345px; top: 122px; width: 295px; height: 62px; font-size: 32px; }
+  .H .pl { left: 362px; top: 194px; width: 261px; height: 32px; font-size: 15px; }
+  .H .bd { left: 345px; top: 244px; width: 295px; height: 56px; }
+  .H .sep { left: 660px; top: 60px; height: 302px; }
+  .H .st { left: 680px; top: 58px; width: 292px; height: 306px; --rh: 50px; font-size: 18px; }
+  .H .st .v { font-size: 21px; }
+
+  /* ───── C · dúo (1416 × 424: el arte a tamaño nativo, con el corazón partido incluido): dos lados de 708 ───── */
+  .D { width: 1416px; height: 424px; --D: 150px; }
+  .D .bg { width: 1416px; height: 424px; }
+  .D .lado { position: absolute; top: 0; width: 708px; height: 424px; }
+  .D .lado.i { left: 0; } .D .lado.d { left: 708px; }
+  .D .lado .ft { top: 128px; } .D .lado.i .ft { left: 64px; } .D .lado.d .ft { left: 494px; }
+  .D .lado .nm { top: 40px; width: 330px; height: 52px; font-size: 27px; } .D .lado.i .nm { left: 262px; } .D .lado.d .nm { left: 112px; }
+  .D .lado .pl { top: 100px; width: 256px; height: 27px; font-size: 14px; } .D .lado.i .pl { left: 299px; } .D .lado.d .pl { left: 149px; }
+  .D .lado .bd { top: 136px; width: 330px; height: 40px; } .D .lado.i .bd { left: 262px; } .D .lado.d .bd { left: 112px; }
+  .D .lado .st { top: 188px; width: 330px; height: 196px; --rh: 33px; font-size: 16px; } .D .lado.i .st { left: 262px; } .D .lado.d .st { left: 112px; }
+  .D .lado .st .v { font-size: 18px; }
+  .H.uno { margin-left: 208px; }
+
+  /* ───── 25 nov · estilos FREE: oscuro | claro | texto (carta de 363 × 568, todo en código) ───── */
+  .SM { display: flex; align-items: flex-start; gap: 30px; }
+  .sc { position: relative; flex: none; box-sizing: border-box; width: 363px; height: 568px; padding: 22px; display: flex; flex-direction: column; align-items: center; border-radius: 21px;
+    --a: var(--p-acento); --a-rgb: var(--p-acento-rgb); --ac: var(--p-acento-claro); --tx: var(--p-texto); --tx2: var(--p-texto-2); --aro: var(--p-panel-1); }
+  .sc.dor { --a: var(--p-oro); --a-rgb: var(--p-oro-rgb); --ac: var(--p-oro-claro); }
+  .sf { position: relative; flex: none; width: 118px; height: 118px; margin-top: 8px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 40% 30%, var(--p-acento-2), var(--p-panel-1)); box-shadow: 0 0 0 4px var(--aro), 0 0 0 7px var(--a); }
+  .sf img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .sf i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 54px; text-transform: uppercase; color: #fff; }
+  .sn { flex: none; width: 100%; margin-top: 16px; text-align: center; color: var(--tx); font-size: 32px; line-height: 1.15; }
+  .sn span { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sn span.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .sl { flex: none; margin-top: 6px; display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--ac); font: 700 18px/1.3 "Geist", "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+  .sl svg { flex: none; width: 15px; height: 15px; fill: currentColor; }
+  .sb { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 30px; margin-top: 10px; }
+  .sb img { display: block; height: 100%; width: auto; object-fit: contain; }
+  .ss { flex: none; width: 100%; margin-top: auto; padding-top: 10px; display: grid; gap: 7px; }
+  .sr { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 44px; padding: 0 15px; border-radius: 12px; font: 600 19px/1 "Geist", "Segoe UI", system-ui, sans-serif; color: var(--tx2); }
+  .sr b { font: 800 21px/1 "Poppins", "Segoe UI", sans-serif; color: var(--tx); white-space: nowrap; }
+  .vs { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; z-index: 2; display: flex; align-items: center; justify-content: center; font: 800 17px/1 "Poppins", sans-serif; }
+  /* oscuro */
+  .s-oscuro .sc { overflow: hidden; background: linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2)); border: 2px solid rgba(var(--a-rgb), .55);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 12px 40px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .07); }
+  .s-oscuro .sc::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% 0%, rgba(var(--a-rgb), .28), transparent 60%); pointer-events: none; }
+  .s-oscuro .sc > * { position: relative; }
+  .s-oscuro .sr { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+  .s-oscuro .vs { background: var(--p-panel-2); border: 2px solid var(--p-acento); color: var(--p-texto); }
+  /* claro */
+  .s-claro .sc { overflow: hidden; background: #fff; --tx: #16121f; --tx2: #5d566c; --ac: var(--a); --aro: #fff; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); }
+  .s-claro .sc.dor { --a: #b9770e; --a-rgb: 185, 119, 14; }
+  .s-claro .sc::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--a); }
+  .s-claro .sr { background: #f2eef9; }
+  .s-claro .vs { background: #16121f; color: #fff; }
+  /* texto: sin fondo */
+  .s-texto .sc { background: none; --tx: #fff; --tx2: rgba(255, 255, 255, .85); }
+  .s-texto .sc, .s-texto .sc * { text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 4px 18px rgba(0, 0, 0, .85); }
+  .s-texto .sf { box-shadow: 0 0 0 5px var(--a), 0 6px 24px rgba(0, 0, 0, .8); }
+  .s-texto .vs { color: #fff; }
+  /* ================= 10 dic 2026 · 297: personalización (color, color2, letra; fondo y sinfondo solo en oscuro y claro; txtNivel, txtVs). Los colores van como variables de la piel en <html>;
+     las clases pf-* de <body> solo existen si la clave está: sin ellas la tarjeta queda idéntica a hoy. color = acento de la carta (aro de la foto, borde, línea «NIVEL»); color2 = la segunda carta del dúo (la dorada). ================= */
+  @font-face { font-family: "Unbounded"; src: url("fuentes/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url("fuentes/lilita-one-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  body.pf-c2 .s-claro .sc.dor { --a: var(--p-oro); --a-rgb: var(--p-oro-rgb); }
+  body.pf-fondo .s-oscuro .sc, body.pf-fondo .s-claro .sc { background: var(--pf-fondo); --aro: var(--pf-fondo); }
+  body.pf-sin .s-oscuro .sc, body.pf-sin .s-claro .sc { background: none; border-color: transparent; box-shadow: none; --aro: transparent; text-shadow: 0 2px 10px rgba(0, 0, 0, .75), 0 0 3px rgba(0, 0, 0, .6); }
+  body.pf-sin .s-oscuro .sc::before, body.pf-sin .s-claro .sc::after { display: none; }
+  body.pf-f .sn, body.pf-f .sl, body.pf-f .sr, body.pf-f .sr b, body.pf-f .vs, body.pf-f .sf i { font-family: var(--pf-f); }
+  body.pf-car .sn, body.pf-car .sl, body.pf-car .sr, body.pf-car .sr b, body.pf-car .vs { font-weight: 400; -webkit-text-stroke: .1em #14001f; paint-order: stroke fill; }
+  body.pf-car .s-texto .sc, body.pf-car .s-texto .sc * { text-shadow: 0 .06em 0 #14001f; }
+</style>
+<link rel="stylesheet" href="animaciones.css">   <!-- 10 dic 2026 · 593 tanda 2: animaciones por parte (después del CSS propio) -->
+</head>
+<body>
+<div id="lienzo"></div>
+<script src="animaciones-texto.js"></script>
+<script>
+(function () {
+  'use strict';
+  const ID = 'perfil';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU, REMOTO = P.has('remoto');   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista (sin bucle)
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+
+  const LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV) || sinMov.matches;
+  const origenOk = (o) => { if (o === location.origin) return true; try { const u = new URL(o); return /(^|\.)skalix\.localhost$/.test(u.hostname) && u.port === location.port && u.protocol === location.protocol; } catch (e) { return false; } };
+
+  // tamaño de diseño (ancho × alto en «unidades de imagen», con 24 u de margen para el brillo)
+  const DIS = { carta: [411, 616], horizontal: [1048, 470], duo: [1464, 472], oscuro: [411, 616], claro: [411, 616], texto: [411, 616] };
+  // 25 nov · Free: oscuro | claro | texto (los simples en dúo miden 804 de ancho). Pro: carta, horizontal y duo. Sin Pro se dibuja «oscuro» (respaldo al DIBUJAR; el servidor ya no deja guardarlos).
+  const SIMPLES = ['oscuro', 'claro', 'texto'], SOLO_PRO = ['carta', 'horizontal', 'duo'], RUTA_PLAN = '/pro/estado';
+  const disDe = (est, duo) => (SIMPLES.indexOf(est) >= 0 && duo ? [804, 616] : DIS[est]);
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { estiloPerfil: 'oscuro', piel: 'skalix' };   // 10 dic 2026 · quitar-estilos-10dic: de fábrica Simple oscuro (Carta, Horizontal y Dúo ya no se ofrecen)
+  const pielActual = () => { const q = P.get('piel'); return PIELES.indexOf(q) >= 0 ? q : (PIELES.indexOf(CFG.piel) >= 0 ? CFG.piel : 'skalix'); };
+  const aplicarPiel = () => document.documentElement.setAttribute('data-piel', pielActual());
+  aplicarPiel();
+  // 10 dic 2026 · quitar-estilos-10dic (Chucho): Carta, Horizontal y Dúo se quitaron. Un link con ?estilo=carta (o horizontal / duo) o una config guardada con uno de ellos dibuja Simple oscuro;
+  // con !duo, oscuro ya dibuja las dos cartas lado a lado. El dibujo de los tres estilos viejos sigue más arriba, sin usarse.
+  const QUITADOS = { carta: 'oscuro', horizontal: 'oscuro', duo: 'oscuro' }, cae = (e) => (Object.prototype.hasOwnProperty.call(QUITADOS, e) ? QUITADOS[e] : e);
+  const estiloElegido = () => { const q = cae(P.get('estilo')), c = cae(CFG.estiloPerfil); return DIS[q] ? q : (DIS[c] ? c : 'oscuro'); };
+  const estiloActual = () => { const e = estiloElegido(); return (SIN_PRO && SOLO_PRO.indexOf(e) >= 0) ? 'oscuro' : e; };   // lo que se dibuja
+
+  // 24 nov: nivel-6 con r = 0.275 (copia de marcos.json; si el json está, se lee de ahí y manda). Encaje de la foto en cada marco de nivel (de biblioteca\app\img\marcos\marcos.json): ancho/alto en px, centro (cx,cy) y radio del hueco (r), en fracciones
+  const MARCOS = /*MARCOS*/{
+    1: { ancho: 425, alto: 431, cx: 0.4975, cy: 0.4961, r: 0.3936 },
+    2: { ancho: 435, alto: 428, cx: 0.5018, cy: 0.5002, r: 0.3648 },
+    3: { ancho: 463, alto: 436, cx: 0.4995, cy: 0.481, r: 0.3426 },
+    4: { ancho: 464, alto: 449, cx: 0.4999, cy: 0.4543, r: 0.3383 },
+    5: { ancho: 477, alto: 472, cx: 0.5022, cy: 0.4449, r: 0.3204 },
+    6: { ancho: 547, alto: 512, cx: 0.5029, cy: 0.4486, r: 0.275 }
+  }/*FIN*/;
+  const RANGOS = ['', 'METAL', 'BRONCE', 'PLATA', 'ORO', 'DIAMANTE', 'LEYENDA'];
+
+  const lienzo = document.getElementById('lienzo');
+  // 10 dic 2026 · 593 tanda 2: animaciones por parte (como los pilotos). Los estilos que se ofrecen son oscuro, claro y texto (carta, horizontal y dúo ya no se eligen): partes y elemento que se anima:
+  //  fondo → .sc (la tarjeta; en «texto» no tiene fondo propio) · imagen → .sf (la foto) · titulo → .sn (el nombre) y .sl (la línea «NIVEL 5 · DIAMANTE») · numero → .sr (cada fila de datos). Con dúo, las dos tarjetas.
+  // Sin nada elegido no hace nada: la tarjeta se ve y se mueve igual que siempre.
+  const ANIM_NADA = { config() { }, entra() { }, sale() { return Promise.resolve(true); }, limpiar() { }, texto() { }, rehecho() { } };   // si animaciones-texto.js no cargó, el overlay sigue como siempre
+  const ANIM_LETRAS = ['letra-por-letra', 'maquina', 'palabra-por-palabra', 'foco', 'onda', 'onda-color'];
+  // qué animaciones NO se ven en cada parte ahora mismo (el editor las saca de su lista): Brillo en imágenes, en un fondo transparente o donde el elemento ya usa su ::after; las de letras donde el texto
+  // lleva degradé recortado a las letras (una letra con transform dentro de un padre con background-clip:text queda invisible)
+  const animNo = (id, els) => {
+    const r = [], css = (e, p) => getComputedStyle(e, p || null);
+    const transp = (e) => { const c = css(e); return c.backgroundImage === 'none' && (c.backgroundColor === 'transparent' || /,\s*0\)$/.test(c.backgroundColor)); };
+    if (els.length && (els.every((e) => e.tagName === 'IMG') || (id === 'fondo' && els.every(transp)) || els.some((e) => { const c = css(e, '::after').content; return c && c !== 'none' && c !== 'normal'; }))) r.push('brillo');
+    if (id !== 'fondo' && els.some((e) => [e].concat(Array.from(e.querySelectorAll('*'))).some((x) => { const c = css(x); return (c.webkitBackgroundClip || c.backgroundClip) === 'text'; }))) ANIM_LETRAS.forEach((x) => r.push(x));
+    return r;
+  };
+  let animCfg = {}, animCfgOk = false;   // animCfg = lo último que llegó de la config; la Salida elegida decide si el fundido de siempre espera
+  const haySalida = () => Object.keys(animCfg).some((k) => /\.animSalida$/.test(k) && animCfg[k]);
+  const anim = window.SkxAnim && SkxAnim.montar ? SkxAnim.montar({ partes: [['fondo', '.sc', 'caja'], ['imagen', '.sf', 'i'], ['titulo', '.sn, .sl', 't'], ['numero', '.sr', 't']], vista: VISTA || DEMO, no: animNo }) : ANIM_NADA;
+  const miles = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  // ---- 10 dic 2026 · 297: personalización común. Vacío = de fábrica ----
+  const HEX = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const RGB = (hex) => [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(', ');
+  const MEZ = (hex, t, base) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(i, 2), 16) * (1 - t) + base * t).toString(16).padStart(2, '0')).join('');   // mezcla con blanco (255) o negro (0)
+  const TXT = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+  const LETRAS = { Gst: '"Geist", "Segoe UI", system-ui, sans-serif', Unb: '"Unbounded", "Geist", system-ui, sans-serif', Car: '"Lilita One", "Geist", "Segoe UI", sans-serif' };
+  const PERS = { color: '', color2: '', fondo: '', sin: false, letra: 'Pop', nivel: '', vs: '' };
+  // devuelve true si cambió un rótulo (hay que redibujar); lo demás se aplica en vivo con variables y clases
+  function aplicarPers(m) {
+    const n = { color: HEX(m.color), color2: HEX(m.color2), fondo: HEX(m.fondo), sin: m.sinfondo === true || m.sinfondo === 'true' || m.sinfondo === 1 || m.sinfondo === '1',
+      letra: m.letra === 'Gst' || m.letra === 'Unb' || m.letra === 'Car' ? m.letra : 'Pop', nivel: TXT(m.txtNivel, 10), vs: TXT(m.txtVs, 4) };
+    if (['color', 'color2', 'fondo', 'sin', 'letra', 'nivel', 'vs'].every((k) => n[k] === PERS[k])) return false;
+    const rotulo = n.nivel !== PERS.nivel || n.vs !== PERS.vs, letraCambia = n.letra !== PERS.letra; Object.assign(PERS, n);
+    const r = document.documentElement.style, b = document.body, v = (k, x) => { if (x) r.setProperty(k, x); else r.removeProperty(k); };
+    v('--p-acento', n.color); v('--p-acento-rgb', n.color && RGB(n.color)); v('--p-acento-claro', n.color && MEZ(n.color, .4, 255));
+    v('--p-oro', n.color2); v('--p-oro-rgb', n.color2 && RGB(n.color2)); v('--p-oro-claro', n.color2 && MEZ(n.color2, .4, 255));
+    if (n.fondo) b.style.setProperty('--pf-fondo', n.fondo); else b.style.removeProperty('--pf-fondo');
+    if (LETRAS[n.letra]) b.style.setProperty('--pf-f', LETRAS[n.letra]); else b.style.removeProperty('--pf-f');
+    b.classList.toggle('pf-c2', !!n.color2); b.classList.toggle('pf-fondo', !!n.fondo); b.classList.toggle('pf-sin', n.sin); b.classList.toggle('pf-f', n.letra !== 'Pop'); b.classList.toggle('pf-car', n.letra === 'Car');
+    if (letraCambia && nodo) {   // con otra letra el nombre se vuelve a medir (ya con la fuente cargada)
+      const medir = () => { if (nodo) nodo.querySelectorAll('.nm, .sn').forEach(ajustarNombre); };
+      medir();
+      if (n.letra !== 'Pop' && document.fonts && document.fonts.load) document.fonts.load('800 32px ' + (n.letra === 'Unb' ? '"Unbounded"' : n.letra === 'Car' ? '"Lilita One"' : '"Geist"')).then(medir, () => { });
+    }
+    return rotulo;
+  }
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  let estado = null, nodo = null, estilo = 'carta', ultimo = '', enLinea = false, es = null, cfgTimer = 0, saleT = 0, SIN_PRO = false, planTimer = 0, entrada = VISTA || DEMO || REMOTO;   // entrada: en OBS local se espera config y plan (tope 1,5 s) antes del primer dibujo
+
+  // ---- íconos (SVG plano propio) ----
+  const IC = {
+    puntos: '<svg viewBox="0 0 32 32"><path d="M16 2l4.2 9.2 10 1.1-7.5 6.8 2.1 9.9L16 23.8 7.2 29l2.1-9.9L1.8 12.3l10-1.1z"/></svg>',
+    regalos: '<svg viewBox="0 0 32 32"><path d="M10.5 11C7.5 11 6 8.2 7.6 6.6 9.5 4.8 13 6.6 16 11 19 6.6 22.5 4.8 24.4 6.6 26 8.2 24.5 11 21.5 11z"/><rect x="3" y="11" width="26" height="6" rx="1.6"/><path d="M5 18.5h22V28a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/></svg>',
+    monedas: '<svg viewBox="0 0 32 32"><path d="M16 2a14 14 0 1 0 0 28 14 14 0 0 0 0-28zm0 4a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.8 4v2.2c-1.6.4-2.6 1.5-2.6 2.9 0 1.7 1.3 2.5 3.4 3 1.4.3 1.8.6 1.8 1.1s-.5.9-1.4.9c-.9 0-1.6-.3-2.2-.9l-1.3 1.6c.6.7 1.6 1.2 2.6 1.4V25h2v-2c1.8-.3 2.8-1.4 2.8-2.9 0-1.6-1.1-2.4-3.2-2.9-1.5-.4-2-.6-2-1.1s.5-.8 1.3-.8 1.4.2 2 .7l1.2-1.6c-.6-.5-1.3-.8-2.1-.9V10z"/></svg>',
+    dias: '<svg viewBox="0 0 32 32"><path d="M9 2h3v3.4h8V2h3v3.4h2.6A3.4 3.4 0 0 1 29 8.8v17.8a3.4 3.4 0 0 1-3.4 3.4H6.4A3.4 3.4 0 0 1 3 26.6V8.8a3.4 3.4 0 0 1 3.4-3.4H9zM6 12.5V26.6c0 .2.2.4.4.4h19.2c.2 0 .4-.2.4-.4V12.5zm3.2 3h3.4v3.4H9.2zm5.2 0h3.4v3.4h-3.4zm5.2 0H23v3.4h-3.4zM9.2 20.6h3.4V24H9.2zm5.2 0h3.4V24h-3.4z"/></svg>',
+    mensajes: '<svg viewBox="0 0 32 32"><path d="M16 3C8.3 3 2 8 2 14.2c0 3.3 1.8 6.2 4.6 8.3L5.4 28.6l6.3-3.2c1.3.3 2.8.5 4.3.5 7.7 0 14-5 14-11.2S23.700 3 16 3zM9.500 15.700a1.900 1.900 0 1 1 0-3.800 1.900 1.900 0 0 1 0 3.800zm6.500 0a1.900 1.900 0 1 1 0-3.800 1.900 1.900 0 0 1 0 3.800zm6.500 0a1.900 1.900 0 1 1 0-3.800 1.900 1.900 0 0 1 0 3.800z"/></svg>',
+  };
+  const ORDEN = ['mod', 'sub', 'fan', 'seguidor', 'donador', 'nuevo'];
+
+  const GI = 'k' + Math.floor(Math.random() * 1e6);
+  function hexagono(n) {
+    return '<svg viewBox="0 0 46 52" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="' + GI + 'h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-oro-claro)"/><stop offset="1" style="stop-color:var(--p-oro)"/></linearGradient></defs>' +
+      '<path d="M23 2L43 13.500V38.500L23 50 3 38.500V13.500Z" fill="#241046" stroke="url(#' + GI + 'h)" stroke-width="3.500" stroke-linejoin="round"/></svg>';
+  }
+
+  // ---- piezas de una tarjeta ----
+  function marcoDe(rango) { const r = Math.min(6, Math.max(1, Math.round(Number(rango)) || 1)); return [r, MARCOS[r]]; }
+  // foto con marco: el hueco del marco se hace del tamaño de la foto; si el marco es muy grande hacia abajo se achica un poco (rango 5 y 6) para no pisar el nombre
+  function foto(p, D, tam) {
+    const [r, f] = marcoDe(p.nivel && p.nivel.rango);
+    const nat = 2 * f.r * f.ancho, abajo = (1 - f.cy) * f.alto;
+    const dh = Math.min(D, nat * (0.9 * D) / abajo), s = dh / nat, W = f.ancho * s, H = f.alto * s;
+    const box = el('div', 'ft'); box.style.setProperty('--D', D + 'px');
+    const fo = el('div', 'fo'); fo.style.width = fo.style.height = (dh * 1.04) + 'px'; fo.style.marginLeft = fo.style.marginTop = (-dh * 1.04 / 2) + 'px';
+    const ini = el('i', '', (String(p.nombre || '?').replace(/^[^\p{L}\p{N}]+/u, '')[0] || '?')); ini.style.fontSize = (dh * .46) + 'px';
+    fo.appendChild(ini);
+    if (p.foto && /^(https:\/\/|img\/)/.test(p.foto)) {
+      const im = new Image(); im.alt = ''; im.onload = () => { ini.style.display = 'none'; }; im.onerror = () => im.remove(); im.src = p.foto; fo.appendChild(im);
+    }
+    box.appendChild(fo);
+    const mc = new Image(); mc.className = 'mc'; mc.alt = ''; mc.width = W; mc.height = H; mc.src = 'img/marcos/nivel-' + r + '.webp';
+    mc.style.width = W + 'px'; mc.style.height = H + 'px'; mc.style.left = (D / 2 - f.cx * W) + 'px'; mc.style.top = (D / 2 - f.cy * H) + 'px';
+    box.appendChild(mc);
+    const n = Math.max(1, Math.min(999, Math.round(Number(p.nivel && p.nivel.n) || 1)));
+    const hex = el('div', 'hex'); hex.innerHTML = hexagono(); hex.style.top = (D / 2 + dh / 2 - 26 + (tam || 0)) + 'px';
+    const b = el('b', '', String(n)); b.style.fontSize = (String(n).length >= 3 ? 17 : String(n).length === 2 ? 22 : 26) + 'px'; hex.appendChild(b);
+    box.appendChild(hex);
+    return box;
+  }
+  // nombre: achica hasta ~70 %, después 2 líneas y recién ahí «…»; nunca parte una palabra (una sola palabra larguísima va en 1 línea con «…»)
+  function nombre(p) {
+    const n = el('div', 'sh nm'), t = el('div', 'nt'), s = el('span', '', String(p.nombre || '—'));
+    t.appendChild(s); n.appendChild(t); n._s = s; return n;
+  }
+  function ajustarNombre(n) {
+    const e = n._s; if (!e) return;
+    e.style.fontSize = ''; e.style.lineHeight = ''; e.classList.remove('dos');
+    const f0 = parseFloat(getComputedStyle(e).fontSize);
+    if (e.scrollWidth <= e.clientWidth + 1) return;
+    for (let k = 0.95; k >= 0.699; k -= 0.05) { e.style.fontSize = (f0 * k) + 'px'; if (e.scrollWidth <= e.clientWidth + 1) return; }
+    e.style.fontSize = (f0 * 0.7) + 'px'; e.style.lineHeight = '1.12';
+    e.classList.add('dos');
+    // una palabra sola más ancha que la caja no se puede partir: se queda en 1 línea con «…» (el «…» de la 2.ª línea lo pone line-clamp)
+    const cx = (ajustarNombre.cv || (ajustarNombre.cv = document.createElement('canvas'))).getContext('2d'), cs = getComputedStyle(e);
+    cx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    if (e.textContent.split(/\s+/).some((w) => cx.measureText(w).width > e.clientWidth)) { e.classList.remove('dos'); e.style.lineHeight = ''; }   // una sola palabra larguísima: 1 línea con «…»
+  }
+  function nivelPill(p) {
+    const v = el('div', 'pl'), n = Math.max(1, Math.min(999, Math.round(Number(p.nivel && p.nivel.n) || 1)));
+    const nom = String((p.nivel && p.nivel.nombre) || RANGOS[marcoDe(p.nivel && p.nivel.rango)[0]] || '').toUpperCase();
+    v.innerHTML = '<span class="d"></span><span class="tx">NIVEL ' + n + (nom ? ' · ' + esc(nom) : '') + '</span><span class="d"></span>';
+    return v;
+  }
+  function insignias(p) {
+    const lista = ORDEN.filter((k) => Array.isArray(p.insignias) && p.insignias.indexOf(k) >= 0);
+    const b = el('div', 'bd');
+    lista.forEach((k) => {
+      const i = new Image(); i.alt = k; i.src = 'img/insignias/' + k + '.webp'; i.onerror = () => i.remove(); b.appendChild(i);
+    });
+    b._n = lista.length; return b;
+  }
+  function datos(p) {
+    const st = el('div', 'st');
+    [['puntos', 'PUNTOS', p.puntos], ['regalos', 'REGALOS', p.regalos], ['monedas', 'MONEDAS', p.monedas], ['dias', 'DÍAS VIENDO', p.diasViendo], ['mensajes', 'MENSAJES', p.mensajes]].forEach((x) => {
+      const r = el('div', 'r'); r.innerHTML = IC[x[0]] + '<span class="l">' + x[1] + '</span><span class="v">' + miles(x[2]) + '</span>'; st.appendChild(r);
+    });
+    return st;
+  }
+
+  // fondo con el arte de ChatGPT; si no carga, aparece el panel de CSS de respaldo (mismo tamaño)
+  function fondo(cont, cl, arte) {
+    const im = new Image(); im.className = 'bg'; im.alt = ''; im.src = 'img/perfil/' + arte + '.webp';
+    im.onerror = () => { im.remove(); if (cont.isConnected !== false) cont.insertBefore(el('div', 'sh pn ' + cl), cont.firstChild); };
+    cont.insertBefore(im, cont.firstChild);
+  }
+  // arma una tarjeta (piezas) dentro de `cont`; `cl` = 'viol' | 'dor' (los tokens de color de filas y textos)
+  function tarjeta(cont, p, cl) {
+    const piezas = [foto(p, parseFloat(getComputedStyle(cont).getPropertyValue('--D')) || 140, 0), nombre(p), nivelPill(p), insignias(p), datos(p)];
+    piezas.forEach((x) => { x.classList.add(cl); cont.appendChild(x); });
+    if (!piezas[3]._n) piezas[3].style.display = 'none';
+    return piezas;
+  }
+
+  // ---- los tres estilos ----
+  function carta(e) { const n = el('div', 'cnt K viol'); tarjeta(n, e.perfil, 'viol'); fondo(n, 'viol', 'carta'); return n; }
+  function horizontal(e) {
+    const n = el('div', 'cnt H viol'); tarjeta(n, e.perfil, 'viol'); fondo(n, 'viol', 'horizontal');
+    n.appendChild(el('div', 'sep')); return n;
+  }
+  function lado(cont, p, cl, lado) { const l = el('div', 'lado ' + lado + ' ' + cl); cont.appendChild(l); tarjeta(l, p, cl); }
+  function duo(e) {
+    if (!e.duo) { const n = horizontal(e); n.classList.add('uno'); return n; }   // sin rival: una sola carta (la horizontal) centrada en el lienzo del dúo
+    const n = el('div', 'cnt D');
+    lado(n, e.perfil, 'viol', 'i'); lado(n, e.duo, 'dor', 'd');
+    fondo(n, 'viol', 'duo');
+    return n;
+  }
+  // ---- 25 nov · estilos FREE: la carta en código (sin arte); con `duo`, dos cartas lado a lado ----
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.3 7 1-5 4.8 1.2 6.9L12 17.8 5.8 21l1.2-6.9-5-4.8 7-1z"/></svg>';
+  const DATOS_S = [['Puntos', 'puntos'], ['Regalos', 'regalos'], ['Monedas', 'monedas'], ['Días viendo', 'diasViendo'], ['Mensajes', 'mensajes']];
+  function cartaS(p, cl) {
+    const c = el('div', 'sc ' + cl);
+    const f = el('div', 'sf'), ini = el('i', '', (String(p.nombre || '?').replace(/^[^\p{L}\p{N}]+/u, '')[0] || '?'));
+    f.appendChild(ini);
+    if (p.foto && /^(https:\/\/|img\/)/.test(p.foto)) { const im = new Image(); im.alt = ''; im.onload = () => { ini.style.display = 'none'; }; im.onerror = () => im.remove(); im.src = p.foto; f.appendChild(im); }
+    c.appendChild(f);
+    const n = el('div', 'sn'), s = el('span', '', String(p.nombre || '—')); n.appendChild(s); n._s = s; c.appendChild(n);
+    const lv = el('div', 'sl'), num = Math.max(1, Math.min(999, Math.round(Number(p.nivel && p.nivel.n) || 1)));
+    const nom = String((p.nivel && p.nivel.nombre) || RANGOS[marcoDe(p.nivel && p.nivel.rango)[0]] || '').toUpperCase();
+    lv.innerHTML = STAR; lv.appendChild(el('span', '', (PERS.nivel || 'NIVEL') + ' ' + num + (nom ? ' · ' + nom : '')));   // 10 dic 2026 · 297: txtNivel
+     c.appendChild(lv);
+    const lista = ORDEN.filter((k) => Array.isArray(p.insignias) && p.insignias.indexOf(k) >= 0);
+    if (lista.length) { const b = el('div', 'sb'); lista.forEach((k) => { const i = new Image(); i.alt = k; i.src = 'img/insignias/' + k + '.webp'; i.onerror = () => i.remove(); b.appendChild(i); }); c.appendChild(b); }
+    const ss = el('div', 'ss');
+    DATOS_S.forEach((x) => { const r = el('div', 'sr'); r.appendChild(el('span', '', x[0])); r.appendChild(el('b', '', miles(p[x[1]]))); ss.appendChild(r); });
+    c.appendChild(ss);
+    return c;
+  }
+  function simple(e, est) {
+    const n = el('div', 'cnt SM s-' + est);
+    n.appendChild(cartaS(e.perfil, 'viol'));
+    if (e.duo) { n.appendChild(cartaS(e.duo, 'dor')); const vs = el('div', 'vs', PERS.vs || 'VS'); if (PERS.vs.length > 2) vs.style.fontSize = PERS.vs.length > 3 ? '10px' : '13px'; n.appendChild(vs); }   // 10 dic 2026 · 297: txtVs (más largo = letra más chica para que entre en el círculo)
+    return n;
+  }
+  const ESTILOS = { carta, horizontal, duo, oscuro: (e) => simple(e, 'oscuro'), claro: (e) => simple(e, 'claro'), texto: (e) => simple(e, 'texto') };
+
+  // 10 dic · un link viejo de Carta horizontal o Dúo (1048 × 470, 1464 × 472) ahora dibuja Simple oscuro: si el alto no alcanza, se achica para entrar entero y se centra (antes se agrandaba por el ancho y se cortaba). Con el alto que alcanza queda igual que antes.
+  // 16 dic 2026 · #48 (medidas fijas): la caja de OBS es UNA por familia y cada estilo va centrado adentro, sin agrandarse para llenarla.
+  // Fuentes que ya existían: con la ventana de la forma del estilo (su medida vieja) se ve igual que antes (llena el ancho). Ventana con la forma de la caja nueva: escala la caja entera (centrado, sin pasar de su tamaño). Cualquier otra forma: entra entera y centrada.
+  function encajar(d, c) {
+    const W = innerWidth, H = innerHeight > 10 ? innerHeight : W * d[1] / d[0], a = Math.min(W / d[0], H / d[1]), kc = Math.min(W / c[0], H / c[1]);
+    const s = Math.abs((W / H) / (d[0] / d[1]) - 1) < .002 ? a : Math.abs((W / H) / (c[0] / c[1]) - 1) < .01 ? Math.min(a, kc) : Math.min(a, Math.max(1, kc));
+    return 'translate(' + ((W - d[0] * s) / 2) + 'px, ' + ((H - d[1] * s) / 2) + 'px) scale(' + s + ')';
+  }
+  // 16 dic 2026 · #48: la caja fija es 804 × 616 (las dos cartas lado a lado); con una sola carta (411 × 616) va centrada, sin agrandarse. Ver overlays.js (TAM_ESTILO.perfil)
+  function ajustar(duo) { const d = disDe(estilo, duo); lienzo.style.width = d[0] + 'px'; lienzo.style.transform = encajar(d, [804, 616]); }
+  const limpioP = (p) => (p && typeof p === 'object' && p.nombre != null) ? p : null;
+  function dibujar() {
+    clearTimeout(saleT);
+    if (!entrada) return;   // 25 nov · todavía se espera el plan junto con la config: no entrar con un estilo y saltar a otro
+    estilo = estiloActual();
+    document.body.classList.toggle('liviano', liviano());
+    lienzo.textContent = ''; nodo = null; anim.limpiar();   // 10 dic 2026 · 593 tanda 2: los nodos son nuevos: nada de lo que corría sigue
+    if (!estado || !estado.visible || !limpioP(estado.perfil)) return;
+    const e = { perfil: estado.perfil, duo: limpioP(estado.duo) };
+    ajustar(!!e.duo);
+    nodo = ESTILOS[estilo](e);
+    lienzo.appendChild(nodo);
+    nodo.querySelectorAll('.nm, .sn').forEach(ajustarNombre);
+    anim.entra();   // 10 dic 2026 · 593 tanda 2: las partes entran con lo que eligió la persona (sin elección no hace nada)
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (nodo) nodo.classList.add('ok'); }));   // un solo cuadro de entrada, no es un bucle
+  }
+  function poner(e) {
+    if (!e || typeof e !== 'object') return;
+    const clave = JSON.stringify([e.visible, e.perfil, e.duo, estiloActual()]);
+    estado = e;
+    if (e.visible && limpioP(e.perfil)) {
+      if (clave === ultimo && nodo) return;
+      ultimo = clave; dibujar();
+    } else if (nodo) {                                     // se va: fundido y después se vacía el lienzo
+      // 10 dic 2026 · 593 tanda 2: con una Salida elegida, primero corren las salidas de las partes y después el fundido de siempre (si no, el fundido de la tarjeta las taparía); sin Salida: igual que antes
+      ultimo = ''; const n = nodo, conSalida = haySalida();
+      const fundir = () => { n.classList.remove('ok'); n.classList.add('va'); saleT = setTimeout(() => { if (nodo === n) { lienzo.textContent = ''; nodo = null; anim.limpiar(); } }, liviano() ? 0 : 320); };
+      if (conSalida) anim.sale().then(() => { if (nodo === n) fundir(); }); else { anim.sale(); fundir(); }
+    }
+  }
+
+  // ---- red ----
+  function recargar() {
+    if (enLinea) return;
+    fetch('/perfil/estado', { cache: 'no-store' }).then((r) => { if (r.status === 404) { enLinea = true; cerrarRed(); return null; } return r.json(); })
+      .then((j) => { if (j && !enLinea) poner(j); }).catch(() => { });
+  }
+  function cerrarRed() { if (es) { es.close(); es = null; } clearInterval(cfgTimer); clearInterval(planTimer); }
+  // 25 nov · plan: sin Pro (pro === false) carta, horizontal y duo se dibujan como «oscuro»; si cambia lo que se dibuja, se redibuja
+  const leerPlan = () => (enLinea ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
+    if (enLinea || !d || typeof d.pro !== 'boolean') return;
+    const antes = estiloActual(); SIN_PRO = d.pro === false;
+    if (estiloActual() !== antes && estado && estado.visible) { ultimo = ''; dibujar(); }
+  }).catch(() => { }));
+  function avisos() {
+    es = new EventSource('/perfil/eventos?avisos=1');
+    es.onmessage = (ev) => {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d && d.tipo === 'perfil' && d.estado) poner(d.estado);
+    };
+    es.onopen = recargar;
+  }
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : c;
+    animCfg = m; anim.config(m);   // 10 dic 2026 · 593 tanda 2: las animaciones elegidas (también en vivo, sin recargar)
+    if (!animCfgOk) { animCfgOk = true; if (nodo) anim.entra(); }   // si la tarjeta se dibujó antes de que llegara la config (vista, online), la entrada corre al llegar
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    const antes = estiloActual();
+    if (typeof m.estiloPerfil === 'string' && DIS[m.estiloPerfil]) CFG.estiloPerfil = m.estiloPerfil;
+    if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0) { CFG.piel = m.piel; aplicarPiel(); }
+    const rotulos = aplicarPers(m);   // 10 dic 2026 · 297: con otro rótulo («NIVEL» / «VS») se redibuja; color, fondo y letra cambian en vivo
+    if ((estiloActual() !== antes || rotulos) && estado && estado.visible) { ultimo = ''; dibujar(); }
+  }
+
+  // ---- ejemplo ----
+  const NUM = (x, d) => (P.has(x) && isFinite(Number(P.get(x))) ? Math.round(Number(P.get(x))) : d);
+  const INS = (def) => { const q = P.get('ins'); return q == null ? def : q === 'ninguna' ? [] : q === 'todas' ? ORDEN.slice() : q.split(',').filter(Boolean); };
+  function perfilEj(o) {
+    const rango = Math.min(6, Math.max(1, o.rango));
+    return { nombre: o.nombre, foto: o.foto, nivel: { n: o.n, rango: rango, nombre: RANGOS[rango] }, insignias: o.ins, puntos: o.pts, regalos: o.reg, monedas: o.mon, diasViendo: o.dias, mensajes: o.msg };
+  }
+  function ejemplo() {
+    const largo = P.get('largo');
+    const nom = P.get('nombre') || (largo === '1' ? 'La_Reina_del_Directo_Increible_De_Verdad_2026' : largo === '2' ? 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' : largo === '3' ? 'Maria Fernanda de los Angeles Gonzalez Rodriguez' : 'sofi.plays');
+    const a = perfilEj({ nombre: nom, foto: P.get('foto') === '0' ? null : 'img/juega-demo/sofi.webp', n: NUM('n', 5), rango: NUM('rango', 5), ins: INS(['mod', 'sub', 'fan']), pts: NUM('pts', 12450), reg: 340, mon: NUM('mon', 1280), dias: 87, msg: NUM('msg', 2310) });
+    const b = perfilEj({ nombre: 'maurook', foto: P.get('foto') === '0' ? null : 'img/juega-demo/nico.webp', n: 37, rango: 4, ins: ['donador', 'fan', 'nuevo'], pts: 8920, reg: 126, mon: 540, dias: 52, msg: 1480 });
+    return { visible: true, perfil: a, duo: P.get('duo') === '1' ? b : null, hasta: Date.now() + 10000 };
+  }
+  function bucle() {
+    const L = [[1, 3, 'lucas_27', null], [2, 8, 'mili.costa', 'img/juega-demo/mili.webp'], [3, 12, 'valen_xd', 'img/juega-demo/valen.webp'], [4, 21, 'el_tano22', 'img/juega-demo/tano.webp'], [5, 37, 'sofi.plays', 'img/juega-demo/sofi.webp'], [6, 140, 'nico.fn', 'img/juega-demo/nico.webp']];
+    let i = 0;
+    const ver = () => {
+      const x = L[i % L.length]; i++;
+      poner({ visible: true, perfil: perfilEj({ nombre: x[2], foto: x[3], n: x[1], rango: x[0], ins: ['mod', 'sub', 'fan'], pts: 12450 + i * 300, reg: 340, mon: 1280, dias: 87, msg: 2310 }), duo: (i % 3 === 0) ? perfilEj({ nombre: 'maurook', foto: 'img/juega-demo/tano.webp', n: 37, rango: 4, ins: ['donador'], pts: 8920, reg: 126, mon: 540, dias: 52, msg: 1480 }) : null, hasta: 0 });
+      setTimeout(() => { poner({ visible: false, perfil: null, duo: null, hasta: 0 }); setTimeout(ver, 1500); }, 6000);
+    };
+    ver();
+  }
+
+  addEventListener('message', (ev) => {
+    if (!origenOk(ev.origin)) return;
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.config || d.perfil) entrada = true;   // online: sin red, no hay nada que esperar
+    if (d.config) tomarConfig(d.config);
+    if (d.perfil && typeof d.perfil === 'object') {
+      enLinea = true; cerrarRed();
+      poner(d.perfil.estado && d.perfil.tipo ? d.perfil.estado : d.perfil);
+    }
+  });
+  addEventListener('resize', () => { if (nodo) ajustar(!!(estado && limpioP(estado.duo))); });
+  addEventListener('skx-liviano', () => { if (estado && estado.visible) { ultimo = ''; dibujar(); } });
+
+  // marcos.json (archivo estático de la propia carpeta de la app): si está, manda sobre la tabla embebida y redibuja una vez
+  const leerMarcos = () => fetch('img/marcos/marcos.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((j) => {
+    if (!j) return; let cambio = false;
+    for (let r = 1; r <= 6; r++) { const f = j['nivel-' + r + '.webp']; if (f && f.ancho && f.alto && f.r && JSON.stringify([f.cx, f.cy, f.r]) !== JSON.stringify([MARCOS[r].cx, MARCOS[r].cy, MARCOS[r].r])) { MARCOS[r] = { ancho: f.ancho, alto: f.alto, cx: f.cx, cy: f.cy, r: f.r }; cambio = true; } }
+    if (cambio && estado && estado.visible) { ultimo = ''; dibujar(); }
+  }).catch(() => { });
+  const arrancar = () => {
+    leerMarcos();
+    if (DEMO) { bucle(); return; }
+    if (VISTA && !REMOTO) {
+      poner(ejemplo());
+      // 9 dic 2026 · tarjeta 402: el evento de ejemplo = la tarjeta se va y vuelve a entrar
+      skxMuestra({ guardado: [ID, (c) => { entrada = true; tomarConfig(c); }], ejemplo: () => { poner({ visible: false, perfil: null, duo: null, hasta: 0 }); setTimeout(() => poner(ejemplo()), SKX_QUIETO ? 0 : 450); }, ms: 1300 });
+      return;
+    }
+    if (VISTA || REMOTO) return;
+    recargar(); avisos();
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const c1 = cfg(), p1 = leerPlan();
+    cfgTimer = setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
+    Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { entrada = true; if (estado && estado.visible) { ultimo = ''; dibujar(); } });
+  };
+  const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Poppins"'), document.fonts.load('600 25px "Poppins"'), document.fonts.load('600 19px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin;
+  document.head.appendChild(s);
+})();
+</script>
+<script>
+// 10 dic 2026 · 593 tanda 2: las PARTES de este overlay para el editor de la app (como los pilotos). Solo en ?vista / ?demo / ?muestra (en OBS no hace nada).
+// El editor manda postMessage({skx:'partes'}) a la vista previa y aquí se contesta con las cajas de cada parte, en píxeles de ESTA ventana:
+// { skx:'partes', partes:[{ id, n, x, y, w, h }] }. Cada fila de PARTES_ED es [id, nombre que ve la persona, selector CSS de lo que la forma]; lo que no se ve en el estilo elegido se omite solo.
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (!(Q.has('vista') || Q.has('demo') || Q.get('muestra'))) return;
+  const PARTES_ED = [["fondo","Fondo",".sc"],["imagen","Foto",".sf"],["titulo","Nombre",".sn, .sl"],["numero","Datos",".sr"]];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.skx !== 'partes') return;
+    const out = [];
+    for (const [id, n, sel] of PARTES_ED) {
+      let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      document.querySelectorAll(sel).forEach((el) => {
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+        if (r.width < 2 || r.height < 2 || c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) === 0) return;
+        x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom);
+      });
+      if (x2 > x1 && y2 > y1) out.push({ id, n, x: Math.round(x1), y: Math.round(y1), w: Math.round(x2 - x1), h: Math.round(y2 - y1) });
+    }
+    try { e.source.postMessage({ skx: 'partes', partes: out }, location.origin); } catch (er) { }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pantallas · Skalix</title>
+<!-- 24 nov 2026 · ola 6 · PACKS DE STREAM (aprobados por Chucho: tecno, energia, fantasia, neon). Un solo overlay con las 5 pantallas de stream.
+     Lienzo de 1920 × 1080 que se escala a la fuente (cabe entero y centrado). Fondo = escena del pack (img/packs/<estilo>-escena.webp, sin texto);
+     los títulos son texto vivo calcado del «EMPEZANDO PRONTO» de la hoja de cada pack (arriba plateado, abajo dorado o violeta según el pack).
+       ?pantalla=empezando | vuelvo | pausa | fin | offline      (la pantalla va por URL: OBS tiene una fuente de navegador por escena)
+       ?estilo=tecno | energia | fantasia | neon                 (manda sobre la config `estiloPantalla`)
+       ?texto=...  (manda sobre `textoPantalla`: la línea chica de abajo)      ?minutos=N  (manda sobre `minutosPantalla`: cuenta regresiva)
+     Textos grandes:  empezando «EMPEZANDO / PRONTO» · vuelvo «VUELVO / ENSEGUIDA» · fin «GRACIAS POR / VENIR» · offline «ESTOY / DESCONECTADO».
+     La cuenta regresiva (mm:ss; con 60 min o más, h:mm:ss) solo en empezando y vuelvo, si minutosPantalla > 0 (0 = sin cuenta). Arranca al abrirse la fuente.
+     PAUSA (pedida por Chucho): marco de cámara del pack a la izquierda (hueco transparente para la cámara de OBS), caja de chat del pack a la derecha
+     (hueco transparente para el overlay de chat) y una franja con 3 casilleros: ÚLTIMO SEGUIDOR · ÚLTIMO REGALO · ÚLTIMO SUB. Los dos huecos se RECORTAN del
+     fondo (clip-path), así lo que haya debajo en OBS se ve de verdad. Los datos salen de la MISMA fuente que overlay-ultimos.html:
+       · al abrir GET /api/vivo/directo → ultimosRegalos;  después se consulta GET /api/vivo?desde=N cada 2 s (overlay-ultimos NO usa SSE: usa ese sondeo) y solo
+         mientras la pantalla es «pausa» y la fuente se ve;
+       · lo último se guarda en localStorage con la MISMA clave que ultimos («skalix-ultimos»): un directo nuevo arranca mostrando lo de antes;
+       · seguidor = último «seguidor»; regalo = último regalo de TikTok o bits de Twitch; sub = último sub de Twitch (mismas reglas que ultimos).
+     Modos: ?vista = datos de ejemplo QUIETOS, cero red (ni config ni datos), la cuenta fija en el valor de arranque · ?vista&demo = bucle de ejemplo
+       (la cuenta corre; en pausa cambian los datos cada 3,5 s) · ?remoto = online (o.html): sin red, llegan por postMessage {config:{pantalla:{...}}},
+       {vivo}, {vivoLote} y {directo}.   ?fondo=verde = fondo verde para probar sin OBS.   ?forzar=lleno|largo|vacio (solo con ?vista: casilleros de prueba)
+     Neon · pausa: la barra del marco (entre la estrella y la moneda) lleva el nombre del streamer: ?nombre= → config 'marco-camara'.nombre (+ corteNombre, igual que el marco) → GET /yo/estado → {twitch:{usuario,nombre},tiktok:{usuario,nombre}} (404 ok). Sin nombre se recorta la barra y queda solo el marco.
+     Ajustes (config-overlays.js → 'pantalla'): estiloPantalla · textoPantalla (hasta 60 letras) · minutosPantalla (0–180).
+     Rendimiento: en reposo 0 requestAnimationFrame, 0 animaciones infinitas, 0 filtros animados. La entrada (~0,6 s) anima solo opacity y transform y queda quieta.
+     La cuenta usa 1 setTimeout por segundo y solo mientras corre. _comun.js (opcional) da SKX.liviano / SKX.oculto; prefers-reduced-motion: sin entrada.
+     Nombres largos en los casilleros: la letra achica hasta ~70 %, después 2 líneas (si tiene espacios) y recién ahí «…». Números con punto de miles.
+     Letra: Poppins 800/600 locales (fuentes/). Fantasía oscura: Cinzel local (OFL, fuentes/cinzel-latin-wght.woff2).
+     25 nov 2026 · ola 6 · ESTILOS FREE SIMPLES (Chucho: «los Free»; los 4 packs con arte siguen siendo Pro). Tres estilos nuevos, sin imágenes (todo CSS):
+       ?estilo=oscuro  «Simple oscuro»: placa oscura (degradé panel) con borde violeta fino · claro «Simple claro»: fondo blanco con franja violeta a la izquierda
+       · texto «Solo texto»: sin fondo (OBS deja ver el juego), letras blancas con sombra y una raya violeta.
+     Cubren las 5 pantallas con el mismo lenguaje: título en UNA línea («EMPEZANDO PRONTO», el 2.º renglón en acento), subtítulo (textoPantalla; si está vacío
+     sale uno por defecto de cada pantalla) y la cuenta regresiva (minutosPantalla) en una pastilla. La PAUSA lleva dos marcos vacíos (cámara y chat: el fondo se recorta
+     con esquinas redondeadas para que OBS muestre lo de abajo) y los 3 casilleros; el nombre del streamer (si lo hay) va bajo el marco de la cámara, en la franja libre.
+     Lienzo recomendado: 1920 × 1080 (el de siempre; se ajusta solo a la fuente).
+     RESPALDO «sin Pro» al dibujar (copiado de overlay-encuesta): GET /pro/estado → {pro} al abrir y cada 60 s, solo en OBS local (ni ?vista, ni ?demo, ni online).
+     Con pro === false los 4 estilos con arte se dibujan como «oscuro»; con true, null, 404 o error se respeta lo elegido. Al abrir se espera config y plan (tope 1,5 s). -->
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Cinzel"; src: url("fuentes/cinzel-latin-wght.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }   /* 24 nov · fantasía oscura (OFL, fuentes/OFL-cinzel.txt) */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Poppins", "Geist", "Segoe UI", system-ui, sans-serif; font-weight: 800; color: #fff; }
+  #lienzo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  #fondo { position: absolute; inset: 0; background: #07040f center / 100% 100% no-repeat; }
+  #escena { position: absolute; inset: 0; }
+
+  /* ---------- pantallas con título ---------- */
+  .centro { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .tit { display: flex; flex-direction: column; align-items: center; line-height: 1; filter: drop-shadow(0 0 22px rgba(var(--glow), .5)) drop-shadow(0 6px 10px rgba(0, 0, 0, .6)); }
+  .l1, .l2 { display: inline-block; white-space: nowrap; font-weight: 800; letter-spacing: .015em; transform: skewX(-9deg); padding: .04em .1em; -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .l1 { font-size: 150px; background-image: linear-gradient(180deg, #ffffff 25%, #b8b6c6 100%); }
+  .l2 { font-size: 168px; margin-top: .02em; background-image: linear-gradient(180deg, var(--g1) 20%, var(--g2) 100%); }
+  .sub { display: flex; align-items: center; justify-content: center; gap: 34px; margin-top: 44px; max-width: 1500px; min-height: 52px; }
+  .sub .tx { font: 600 44px/1.15 "Poppins", "Geist", "Segoe UI", sans-serif; letter-spacing: .02em; color: #f1ecff; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); overflow-wrap: normal; max-width: 1100px; }
+  .sub i { display: block; width: 190px; height: 3px; background: linear-gradient(90deg, transparent, var(--g1)); }
+  .sub i:last-child { transform: scaleX(-1); }
+  .sub .mk { color: var(--g1); font-weight: 800; font-size: 34px; letter-spacing: .1em; }
+  .cuenta { margin-top: 38px; padding: 12px 44px 16px; border-radius: 18px; background: rgba(8, 5, 18, .78); border: 2.5px solid var(--g1); box-shadow: 0 0 26px rgba(var(--glow), .45);
+    font: 800 96px/1 "Poppins", "Geist", sans-serif; color: var(--g1); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .cuenta[hidden] { display: none; }
+
+  /* packs: color del segundo renglón y del resplandor */
+  .p-tecno   { --g1: #ffe08a; --g2: #f0a31a; --glow: 149, 0, 255; --oro: #f6b93b; --borde: rgba(255, 255, 255, .6); }
+  .p-energia { --g1: #e9b8ff; --g2: #8d2dff; --glow: 170, 70, 255; --oro: #ffb52e; --borde: #b46bff; }
+  .p-fantasia{ --g1: #f2d48a; --g2: #c79a3b; --glow: 150, 60, 255; --oro: #e8c36a; --borde: #c9a24a; }
+  .p-neon    { --g1: #ffd04a; --g2: #f0a000; --glow: 210, 70, 255; --oro: #ffc531; --borde: #d246ff; }
+  .p-energia .tit { filter: drop-shadow(0 0 26px rgba(160, 60, 255, .9)) drop-shadow(0 6px 10px rgba(0, 0, 0, .6)); }
+  /* fantasía oscura: serif, renglón de arriba en versalitas y adornos dorados */
+  .p-fantasia .l1, .p-fantasia .l2 { font-family: "Cinzel", Georgia, serif; font-weight: 700; transform: none; letter-spacing: .06em; }
+  .p-fantasia .l1 { text-transform: lowercase; font-size: 150px; background-image: linear-gradient(180deg, #ffffff 20%, #a9a7b8 100%); }
+  .p-fantasia .l1::first-letter { text-transform: uppercase; font-size: 1.22em; }
+  .p-fantasia .l2 { font-size: 132px; }
+  .p-fantasia .sub .tx { font-family: "Cinzel", Georgia, serif; font-weight: 400; letter-spacing: .08em; }
+  .p-fantasia .sub i { background: linear-gradient(90deg, transparent, #e8c36a 40%, #e8c36a); height: 2px; }
+  .p-fantasia .sub .mk { font-family: "Cinzel", Georgia, serif; font-size: 30px; }
+  .p-fantasia .cuenta { font-family: "Cinzel", Georgia, serif; font-weight: 700; border-radius: 6px; }
+  .p-neon .l1, .p-neon .l2 { transform: skewX(-9deg); }
+  .p-fantasia .centro { padding-bottom: 80px; }   /* el cristal de abajo del arte no toca la cuenta */
+  .p-neon .sub i { background: linear-gradient(90deg, transparent, #fff); height: 2px; }
+
+  /* ---------- pausa ---------- */
+  /* 24 nov · neon: el nombre del streamer va DENTRO de la barra del marco (entre la estrella y la moneda); sin nombre la barra se recorta y queda solo el marco */
+  .barnom { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; font: 800 italic 52px/1 "Poppins", sans-serif; color: #fff; letter-spacing: .03em;
+    text-shadow: 0 0 6px #2a0a4a, 0 0 6px #2a0a4a, 0 2px 8px rgba(160, 40, 255, .6); }
+  .barnom b { font: inherit; color: #ffc531; }
+  .pz { position: absolute; display: block; }
+  .pz img { position: absolute; display: block; }
+  .franja { position: absolute; left: 40px; top: 796px; width: 1840px; height: 228px; display: flex; gap: 36px; }
+  .cas { position: relative; box-sizing: border-box; flex: 1 1 0; min-width: 0; padding: 24px 40px 0; border-radius: 16px; display: flex; flex-direction: column; align-items: center; text-align: center;
+    background: linear-gradient(180deg, rgba(26, 20, 40, .94), rgba(9, 6, 18, .96)); border: 3px solid var(--borde); box-shadow: 0 0 24px rgba(var(--glow), .45), inset 0 0 30px rgba(var(--glow), .18); }
+  .cas .etq { font: 800 25px/1 "Poppins", sans-serif; letter-spacing: .16em; color: var(--oro); text-transform: uppercase; white-space: nowrap; }
+  .cas .nom { margin-top: 18px; font: 800 50px/1.05 "Poppins", sans-serif; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); }
+  .cas .nom.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.05; }
+  .cas .que { margin-top: 12px; font: 600 25px/1.1 "Poppins", sans-serif; color: rgba(236, 228, 255, .78); width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cas.vacio .nom { color: rgba(255, 255, 255, .45); font-size: 40px; }
+  .cas::before { content: ""; position: absolute; left: 50%; top: -9px; width: 150px; height: 8px; margin-left: -75px; border-radius: 3px; background: var(--oro); }
+  .p-tecno .cas { border-radius: 14px; box-shadow: inset 10px 0 24px -10px rgba(var(--glow), .8), inset -10px 0 24px -10px rgba(var(--glow), .8), 0 4px 18px rgba(0, 0, 0, .55); }
+  .p-energia .cas { background: linear-gradient(180deg, rgba(20, 8, 40, .94), rgba(6, 2, 14, .97)); }
+  .p-fantasia .cas { border-radius: 8px; border-color: #c9a24a; background: linear-gradient(180deg, rgba(34, 14, 54, .94), rgba(10, 4, 20, .97)); }
+  .p-fantasia .cas .etq, .p-fantasia .cas .nom, .p-fantasia .cas .que { font-family: "Cinzel", Georgia, serif; }
+  .p-fantasia .cas .etq { font-weight: 700; letter-spacing: .12em; }
+  .p-fantasia .cas .nom { font-weight: 700; }
+  .p-fantasia .cas::before { width: 22px; height: 22px; margin-left: -11px; top: -13px; border-radius: 0; transform: rotate(45deg); background: #e8c36a; box-shadow: 0 0 0 3px #1a0b2a; }
+  .p-neon .cas { border-radius: 12px; }
+  .p-neon .cas::before { width: 8px; height: 62px; left: -6px; top: 50%; margin: -31px 0 0; border-radius: 3px; }
+
+  /* ---------- 25 nov · estilos Free simples (oscuro | claro | texto): solo CSS, sin imágenes ---------- */
+  body.p-oscuro, body.p-claro, body.p-texto { --s-acento: #9500ff; --s-rgb: 149, 0, 255; --s-p1: #1a1328; --s-p2: #0b0814; --s-sh: none; }
+  body.p-oscuro { --s-tx: #fff; --s-acc: #c08cff; --s-sub: rgba(255, 255, 255, .72); --s-chip: rgba(255, 255, 255, .06); --s-chipb: 1px solid rgba(255, 255, 255, .1); }
+  body.p-claro  { --s-tx: #16121f; --s-acc: #9500ff; --s-sub: #5d566c; --s-chip: #f2eef9; --s-chipb: 0 solid transparent; }
+  body.p-texto  { --s-tx: #fff; --s-acc: #c08cff; --s-sub: rgba(255, 255, 255, .88); --s-chip: transparent; --s-chipb: 0 solid transparent; --s-sh: 0 2px 0 rgba(0, 0, 0, .55), 0 4px 18px rgba(0, 0, 0, .85); }
+  body.p-oscuro #fondo { background: radial-gradient(120% 90% at 85% 0%, rgba(var(--s-rgb), .28), transparent 60%), linear-gradient(180deg, var(--s-p1), var(--s-p2)); box-shadow: inset 0 0 0 4px rgba(var(--s-rgb), .55); }
+  body.p-claro #fondo { background: #fff; }
+  body.p-claro #fondo::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--s-acento); }
+  body.p-texto #fondo { background: none; }
+  .sx { gap: 30px; color: var(--s-tx); text-shadow: var(--s-sh); }
+  .sx .ti { font: 800 150px/1 "Poppins", "Geist", sans-serif; letter-spacing: -.02em; white-space: nowrap; }
+  .sx .ti b { font: inherit; color: var(--s-acc); }
+  .sx .raya { display: none; width: 340px; height: 6px; border-radius: 6px; background: var(--s-acento); box-shadow: 0 0 18px rgba(var(--s-rgb), .8); }
+  .p-texto .sx .raya { display: block; }
+  .sx .sb { font: 600 46px/1.2 "Poppins", "Geist", sans-serif; color: var(--s-sub); max-width: 1500px; overflow-wrap: normal; }
+  .sx .cu { font: 800 80px/1 "Poppins", "Geist", sans-serif; padding: 10px 46px 14px; letter-spacing: .04em; font-variant-numeric: tabular-nums; border-radius: 12px; background: var(--s-chip); border: var(--s-chipb); }
+  .sx .cu[hidden] { display: none; }
+  /* pausa simple: dos marcos vacíos (cámara y chat) y los 3 casilleros */
+  .mc { position: absolute; box-sizing: border-box; border: 4px solid var(--s-acento); border-radius: 24px; }
+  .p-texto .mc { border-color: var(--s-acc); box-shadow: 0 4px 18px rgba(0, 0, 0, .7); }
+  .ncam { position: absolute; display: flex; align-items: center; gap: 12px; height: 36px; max-width: 1200px; font: 800 30px/1 "Poppins", sans-serif; letter-spacing: .06em; white-space: nowrap; color: var(--s-tx); text-shadow: var(--s-sh); }
+  .ncam i { display: block; width: 6px; height: 26px; border-radius: 3px; background: var(--s-acc); }
+  .ncam b { font: inherit; color: var(--s-acc); }
+  body.p-oscuro .cas { border: 2px solid rgba(var(--s-rgb), .55); border-radius: 16px; background: linear-gradient(180deg, var(--s-p1), var(--s-p2)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 12px 40px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .07); }
+  body.p-claro .cas { border: 0; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); }
+  body.p-texto .cas { border: 0; background: none; box-shadow: none; }
+  body.p-oscuro .cas::before { display: none; }
+  body.p-claro .cas::before { left: 0; top: 0; bottom: 0; width: 10px; height: auto; margin: 0; border-radius: 0; background: var(--s-acento); }
+  body.p-texto .cas::before { top: 4px; width: 120px; height: 6px; margin-left: -60px; border-radius: 6px; background: var(--s-acento); box-shadow: 0 0 18px rgba(var(--s-rgb), .8); }
+  body.p-oscuro .cas .etq, body.p-claro .cas .etq, body.p-texto .cas .etq { color: var(--s-acc); }
+  body.p-oscuro .cas .nom, body.p-claro .cas .nom, body.p-texto .cas .nom { color: var(--s-tx); text-shadow: var(--s-sh); }
+  body.p-oscuro .cas .que, body.p-claro .cas .que, body.p-texto .cas .que { color: var(--s-sub); text-shadow: var(--s-sh); }
+  body.p-oscuro .cas.vacio .nom, body.p-texto .cas.vacio .nom { color: rgba(255, 255, 255, .5); }
+  body.p-claro .cas.vacio .nom { color: rgba(22, 18, 31, .45); }
+</style>
+</head>
+<body>
+<div id="lienzo"><div id="fondo"></div><div id="escena"></div></div>
+<script>
+(() => {
+  const Q = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const VISTA = Q.has('vista') || !!SKX_MU, DEMO = Q.has('demo') && !SKX_MU, REMOTO = Q.has('remoto');   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista (sin bucle)
+  // 9 dic · para-tiktok-config-9dic · «Para un LIVE de TikTok»: en la pausa, solo lo de TikTok. Lo prende el interruptor del editor (paraTiktok en la configuración;
+  // el link de OBS no cambia). tiktok=1 o tiktok=0 en el link manda sobre la configuración. Demo, vista y online: solo el link. Empezando, vuelvo, fin y offline no cambian.
+  const PT_LINK = Q.has('tiktok'), PT_LOCAL = !VISTA && !DEMO && !REMOTO, PT_K = 'skalix-para-tiktok-pantalla';
+  const ptGuardado = () => { if (Q.has('ptc')) return Q.get('ptc') === '1'; try { return localStorage.getItem(PT_K) === '1'; } catch { return false; } };
+  const TK = (PT_LINK ? Q.get('tiktok') === '1' : PT_LOCAL && ptGuardado());
+  let ptNo = 0;
+  const ptConfig = (v) => {   // la configuración dice otra cosa: lo anota y se recarga con ptc= (lo pone el overlay; el link de OBS sigue igual)
+    if (PT_LINK || !PT_LOCAL) return;
+    const on = v === true; if (on === TK) { ptNo = 0; return; }
+    if (!on && ++ptNo < 2) return;   // apagarlo pide 2 lecturas seguidas: una lectura a medias no deja ver Twitch en un LIVE de TikTok
+    try { localStorage.setItem(PT_K, on ? '1' : '0'); } catch { }
+    const u = new URL(location.href); u.searchParams.set('ptc', on ? '1' : '0'); location.replace(u.href);
+  };
+  if (Q.get('fondo') === 'verde') document.body.classList.add('verde');
+  const $ = (s, r) => (r || document).querySelector(s);
+  const hijo = (tag, cls, txt, padre) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (padre) padre.appendChild(e); return e; };
+
+  const PANTALLAS = { empezando: ['EMPEZANDO', 'PRONTO'], vuelvo: ['VUELVO', 'ENSEGUIDA'], pausa: null, fin: ['GRACIAS POR', 'VENIR'], offline: ['ESTOY', 'DESCONECTADO'] };
+  const PRO_VIEJOS = ['tecno', 'energia', 'fantasia', 'neon'], SIMPLES = ['oscuro', 'claro', 'texto'];
+  const ESTILOS = PRO_VIEJOS.concat(SIMPLES);
+  const SUB_DEF = { empezando: 'Prepárate, ya arrancamos', vuelvo: 'Ya vuelvo, no te vayas', fin: 'Gracias por acompañarme hoy', offline: 'Nos vemos en el próximo directo' };   // subtítulo de los estilos simples cuando textoPantalla está vacío
+  const RUTA_PLAN = '/pro/estado';
+  let SIN_PRO = false, planTimer = 0;
+  // 25 nov · respaldo «sin Pro» al DIBUJAR: se guarda lo elegido (CFG.estilo) y se calcula lo que se dibuja. Sin dato (404, error, null) se respeta lo elegido.
+  const estiloActual = () => (SIN_PRO && PRO_VIEJOS.includes(CFG.estilo)) ? 'oscuro' : CFG.estilo;
+  const tieneNombre = (e) => e === 'neon' || SIMPLES.includes(e);
+  const PANTALLA = PANTALLAS[(Q.get('pantalla') || '').toLowerCase()] !== undefined ? (Q.get('pantalla') || '').toLowerCase() : 'empezando';
+  const limpiar = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 60).trim();
+  const minutosOk = (v) => Math.min(180, Math.max(0, Math.round(Number(v) || 0)));
+  const CFG = { estilo: ESTILOS.includes(Q.get('estilo')) ? Q.get('estilo') : 'tecno', texto: limpiar(Q.get('texto')), minutos: minutosOk(Q.get('minutos')) };
+  const URL_ESTILO = ESTILOS.includes(Q.get('estilo')), URL_TEXTO = Q.has('texto'), URL_MIN = Q.has('minutos');
+
+  // _comun.js es opcional (SKX.liviano / SKX.oculto). Sin él se lee ?liviano=1 y document.hidden.
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const LIV = Q.get('liviano') === '1';
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV) || sinMov.matches;
+  const oculto = () => (typeof SKX !== 'undefined' && SKX.oculto) || document.hidden;
+
+  // ---------- escala del lienzo: cabe entero y centrado en la fuente ----------
+  function escalar() {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080) || 1, l = $('#lienzo');
+    l.style.transform = `translate(${((innerWidth - 1920 * k) / 2).toFixed(2)}px, ${((innerHeight - 1080 * k) / 2).toFixed(2)}px) scale(${k.toFixed(5)})`;
+  }
+  addEventListener('resize', escalar);
+
+  // ---------- medidas del arte (px del WEBP ya recortado; hueco = [izq, arriba, der, abajo] de lo transparente, medido en el arte) ----------
+  const ARTE = {
+    tecno:    { marco: { w: 1598, h: 880, hueco: [87, 96, 1509, 799] },    chat: { w: 646, h: 721, hueco: [70, 104, 577, 660] } },
+    energia:  { marco: { w: 1647, h: 934, hueco: [114, 84, 1541, 843] },   chat: { w: 625, h: 751, hueco: [85, 114, 559, 709] } },
+    fantasia: { marco: { w: 1662, h: 939, hueco: [124, 126, 1538, 832] },  chat: { w: 492, h: 907, hueco: [49, 203, 442, 836] } },
+    neon:     { marco: { w: 1426, h: 873, hueco: [69, 66, 1354, 706] },    chat: { w: 578, h: 814, hueco: [42, 113, 540, 777] } }
+  };
+  // zonas de la pausa (px del lienzo): el arte cabe entero y centrado en su zona
+  const ZONA_CAM = { x: 40, y: 36, w: 1236, h: 716 }, ZONA_CHAT = { x: 1316, y: 36, w: 564, h: 716 };
+  const AGRANDA = 3;   // px que se agranda el recorte del fondo: queda tapado por el borde del arte, sin rendija
+
+  // ---------- datos de la pausa (misma fuente que overlay-ultimos.html) ----------
+  const GUARDA = TK ? 'skalix-ultimos-tiktok' : 'skalix-ultimos';   // aparte, para no pisar lo último de Twitch (para-tiktok-config-9dic)
+  let ULT = { dona: null, sub: null, seguidor: null };
+  if (!VISTA) { try { ULT = Object.assign(ULT, JSON.parse(localStorage.getItem(GUARDA) || '{}')); } catch { } }
+  const guardar = () => { if (DEMO || VISTA || REMOTO) return; try { localStorage.setItem(GUARDA, JSON.stringify(ULT)); } catch { } };
+  const fmt = (n) => Number(n).toLocaleString('es-AR');
+  const nombreDe = (e) => String(e.nombre || e.arroba || 'Alguien').slice(0, 40);
+  function deEvento(e) {
+    if (!e || !e.tipo) return null;
+    const plat = e.plat || e.plataforma;
+    if (e.tipo === 'regalo' && plat === 'tiktok') {
+      const reg = (e.regalo && (e.regalo.nombre || e.regalo)) || 'un regalo', c = Number(e.cantidad) || 1, mon = Number(e.monedas) || 0;
+      return ['dona', { plat, nombre: nombreDe(e), que: (typeof reg === 'string' ? reg : 'un regalo') + (c > 1 ? ' ×' + c : '') + (mon ? ' · ' + fmt(mon) + (mon === 1 ? ' moneda' : ' monedas') : ''), t: e.hora || e.t || Date.now() }];
+    }
+    if (e.tipo === 'bits') { const b = Number(e.bits) || 0; return ['dona', { plat: 'twitch', nombre: nombreDe(e), que: fmt(b) + ' bits', t: e.hora || e.t || Date.now() }]; }
+    if (e.tipo === 'sub') {
+      const c = Number(e.cantidad) || 1;
+      const que = e.regalada ? (c > 1 ? c + ' subs de regalo' : 'Regaló un sub') : (e.meses > 1 ? 'Sub · ' + e.meses + ' meses' : 'Nuevo sub');
+      return ['sub', { plat: plat || 'twitch', nombre: nombreDe(e), que, t: e.hora || e.t || Date.now() }];
+    }
+    if (e.tipo === 'seguidor') return ['seguidor', { plat, nombre: nombreDe(e), que: 'Te sigue', t: e.hora || e.t || Date.now() }];
+    return null;
+  }
+  const PLAT = { tiktok: 'TIKTOK', twitch: 'TWITCH', youtube: 'YOUTUBE', kick: 'KICK' };
+  function tomar(e) {
+    const r = deEvento(e); if (!r) return;
+    if (TK && r[1].plat !== 'tiktok') return;   // para-tiktok-config-9dic
+    const [cual, v] = r, viejo = ULT[cual];
+    if (viejo && viejo.t > v.t) return;   // llegó uno más viejo (al abrir, el lote viene del más viejo al más nuevo)
+    ULT[cual] = v;
+    if (!e.prueba) guardar();             // «Probar» se ve pero no queda como el último de verdad
+    pintarCas(cual);
+  }
+  const DONDE = { seguidor: 'cas-seg', dona: 'cas-reg', sub: 'cas-sub' };
+  function pintarCas(cual) {
+    const c = document.getElementById(DONDE[cual]); if (!c) return;
+    const v = ULT[cual], nom = $('.nom', c), que = $('.que', c);
+    c.classList.toggle('vacio', !v);
+    nom.className = 'nom'; nom.style.fontSize = '';
+    nom.textContent = v ? v.nombre : 'Todavía nadie';
+    que.textContent = v ? ((PLAT[v.plat] ? PLAT[v.plat] + ' · ' : '') + v.que) : '';
+    if (!v) return;
+    // nombre largo: achica hasta ~70 %, después 2 líneas (si tiene espacios) y recién ahí «…»
+    const base = 50;
+    if (nom.scrollWidth > nom.clientWidth) {
+      const k = Math.max(.7, nom.clientWidth / nom.scrollWidth);
+      nom.style.fontSize = (base * k).toFixed(1) + 'px';
+      if (nom.scrollWidth > nom.clientWidth && /\s/.test(v.nombre)) { nom.classList.add('dos'); nom.style.fontSize = (base * .7).toFixed(1) + 'px'; }
+    }
+  }
+
+  // ---------- nombre del streamer (solo la barra del marco neon en la pausa) ----------
+  // orden: ?nombre= (pruebas) → config 'marco-camara'.nombre (la que ya lee el marco) → GET /yo/estado (twitch/tiktok; 404 tolerado) → nada = sin barra
+  const NOM = { cfg: limpiar(Q.get('nombre')).slice(0, 24), yo: '', corte: Math.max(0, parseInt(Q.get('corte'), 10) || 0) };
+  const nombreFinal = () => (NOM.cfg || NOM.yo || '').slice(0, 24);
+  const BARRA = { cx: 713.5, cy: 799, ancho: 570, cortePieza: 742 };   // px del arte neon recortado (las mismas medidas que marco-camara.html); cortePieza = donde termina el marco y empieza la barra
+  function tomarMarco(c) {
+    const m = c && c['marco-camara']; if (!m || typeof m !== 'object') return;
+    const antes = NOM.cfg + '|' + NOM.corte;
+    if (!Q.has('nombre') && typeof m.nombre === 'string') NOM.cfg = limpiar(m.nombre).slice(0, 24);
+    if (!Q.has('corte') && m.corteNombre != null) NOM.corte = Math.max(0, parseInt(m.corteNombre, 10) || 0);
+    if (listo && antes !== NOM.cfg + '|' + NOM.corte && tieneNombre(estiloActual()) && PANTALLA === 'pausa') dibujar(false);
+  }
+  function tomarYo(j) {
+    const y = j && (j.tiktok && (j.tiktok.nombre || j.tiktok.usuario) || !TK && j.twitch && (j.twitch.nombre || j.twitch.usuario)) || '';   // para-tiktok-config-9dic
+    const n = limpiar(y).slice(0, 24);
+    if (n !== NOM.yo) { NOM.yo = n; if (listo && !NOM.cfg && tieneNombre(estiloActual()) && PANTALLA === 'pausa') dibujar(false); }
+  }
+
+  // ---------- dibujo ----------
+  let hasta = 0, tCuenta = 0, minutosVistos = -1, dibujada = '';
+  function recortes(estilo) {
+    const A = ARTE[estilo], enZona = (art, z) => { const s = Math.min(z.w / art.w, z.h / art.h); return { s, w: art.w * s, h: art.h * s, x: z.x + (z.w - art.w * s) / 2, y: z.y + (z.h - art.h * s) / 2 }; };
+    const cam = enZona(A.marco, ZONA_CAM), chat = enZona(A.chat, ZONA_CHAT);
+    const rect = (c, hu) => ({ x: c.x + hu[0] * c.s - AGRANDA, y: c.y + hu[1] * c.s - AGRANDA, w: (hu[2] - hu[0]) * c.s + 2 * AGRANDA, h: (hu[3] - hu[1]) * c.s + 2 * AGRANDA });
+    return { cam, chat, hCam: rect(cam, A.marco.hueco), hChat: rect(chat, A.chat.hueco) };
+  }
+  function dibujar(animar) {
+    const estilo = estiloActual(), esc = $('#escena');
+    document.body.className = document.body.className.split(' ').filter(c => c === 'verde').concat(['p-' + estilo, 'pan-' + PANTALLA]).join(' ');
+    $('#fondo').style.backgroundImage = SIMPLES.includes(estilo) ? '' : `url(img/packs/${estilo}-escena.webp)`;   // los simples pintan su fondo por CSS
+    clearTimeout(tCuenta); esc.textContent = ''; $('#fondo').style.clipPath = '';
+    let raiz;
+    const simple = SIMPLES.includes(estilo);
+    if (PANTALLA === 'pausa') raiz = simple ? dibujarPausaSimple(esc) : dibujarPausa(esc, estilo); else raiz = simple ? dibujarSimple(esc) : dibujarTitulo(esc);
+    dibujada = estilo + '|' + CFG.texto + '|' + CFG.minutos;
+    if (animar && !liviano() && raiz) raiz.animate([{ opacity: 0, transform: 'translateY(18px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
+  }
+  function dibujarTitulo(esc) {
+    const [a, b] = PANTALLAS[PANTALLA], c = hijo('div', 'centro', null, esc), t = hijo('div', 'tit', null, c);
+    const l1 = hijo('span', 'l1', a, t), l2 = hijo('span', 'l2', b, t);
+    const s = hijo('div', 'sub', null, c); hijo('i', '', null, s); hijo('span', CFG.texto ? 'tx' : 'mk', CFG.texto || (CFG.estilo === 'fantasia' ? '✦' : '///'), s); hijo('i', '', null, s);
+    const q = hijo('div', 'cuenta', '', c); q.hidden = true; q.id = 'cuenta';
+    // entra a lo ancho: el título más largo achica la letra (todo el título por igual) hasta que cabe en 1500 px
+    const ancho = Math.max(l1.offsetWidth, l2.offsetWidth);
+    if (ancho > 1500) { const k = 1500 / ancho; l1.style.fontSize = (parseFloat(getComputedStyle(l1).fontSize) * k).toFixed(1) + 'px'; l2.style.fontSize = (parseFloat(getComputedStyle(l2).fontSize) * k).toFixed(1) + 'px'; }
+    if ((PANTALLA === 'empezando' || PANTALLA === 'vuelvo') && CFG.minutos > 0) iniciarCuenta(q);
+    return c;
+  }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function texto(seg) { const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = seg % 60; return h ? h + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s); }
+  function iniciarCuenta(q) {
+    q.hidden = false;
+    if (minutosVistos !== CFG.minutos || !hasta) { hasta = Date.now() + CFG.minutos * 60e3; minutosVistos = CFG.minutos; }
+    if (VISTA && !DEMO) { q.textContent = texto(CFG.minutos * 60); return; }   // ?vista: la cuenta queda fija en el valor de arranque
+    const tick = () => {
+      const r = Math.max(0, Math.ceil((hasta - Date.now()) / 1000));
+      if (!oculto()) q.textContent = texto(r);
+      if (r > 0) tCuenta = setTimeout(tick, 1000);   // 1 setTimeout por segundo, solo mientras corre
+    };
+    tick();
+  }
+  function dibujarPausa(esc, estilo) {
+    const R = recortes(estilo), A = ARTE[estilo], c = hijo('div', 'pz', null, esc);
+    c.style.cssText = 'left:0;top:0;width:1920px;height:1080px';
+    const imagen = (src, r) => { const i = hijo('img', '', null, c); i.src = src; i.alt = ''; i.draggable = false; i.style.cssText = `left:${r.x.toFixed(1)}px;top:${r.y.toFixed(1)}px;width:${r.w.toFixed(1)}px;height:${r.h.toFixed(1)}px`; };
+    imagen(`img/packs/${estilo}-marco.webp`, R.cam); imagen(`img/packs/${estilo}-pausa-chat.webp`, R.chat);
+    if (estilo === 'neon') {
+      const nom = nombreFinal(), im = c.firstChild;
+      if (!nom) im.style.clipPath = `inset(0 0 ${(ARTE.neon.marco.h - BARRA.cortePieza) / ARTE.neon.marco.h * 100}% 0)`;   // sin nombre: solo el marco, sin la barra
+      else {
+        const s = R.cam.s, b = hijo('div', 'barnom', null, c), u = nom.toLocaleUpperCase('es'), k = NOM.corte;
+        b.style.cssText = `left:${(R.cam.x + (BARRA.cx - BARRA.ancho / 2) * s).toFixed(1)}px;top:${(R.cam.y + (BARRA.cy - 50) * s).toFixed(1)}px;width:${(BARRA.ancho * s).toFixed(1)}px;height:${(100 * s).toFixed(1)}px;font-size:${(52 * s).toFixed(1)}px`;
+        const sp = hijo('span', '', null, b);
+        if (k > 0 && k < u.length) { sp.appendChild(document.createTextNode(u.slice(0, k))); hijo('b', '', u.slice(k), sp); } else sp.textContent = u;   // misma regla de corteNombre que el marco
+        const lib = BARRA.ancho * s;   // nombre largo: achica hasta ~55 % y, si aun así no entra, comprime a lo ancho
+        if (sp.offsetWidth > lib) { const f = Math.max(.55, lib / sp.offsetWidth); b.style.fontSize = (52 * s * f).toFixed(1) + 'px'; if (sp.offsetWidth > lib) sp.style.cssText = `display:inline-block;transform:scaleX(${(lib / sp.offsetWidth).toFixed(3)})`; }
+      }
+    }
+    // los dos huecos se recortan del fondo: ahí OBS muestra lo que haya debajo (la cámara y el chat)
+    const r = (h) => `M${h.x.toFixed(1)} ${h.y.toFixed(1)}h${h.w.toFixed(1)}v${h.h.toFixed(1)}h${(-h.w).toFixed(1)}Z`;
+    $('#fondo').style.clipPath = `path(evenodd, "M0 0H1920V1080H0Z ${r(R.hCam)} ${r(R.hChat)}")`;
+    franja(c);
+    return c;
+  }
+  function franja(c) {   // los 3 casilleros (los mismos para todos los estilos)
+    const f = hijo('div', 'franja', null, c);
+    [['cas-seg', 'ÚLTIMO SEGUIDOR'], ['cas-reg', 'ÚLTIMO REGALO'], ['cas-sub', 'ÚLTIMO SUB']].slice(0, TK ? 2 : 3).forEach(([id, etq]) => {   // para-tiktok-config-9dic
+      const k = hijo('div', 'cas', null, f); k.id = id; hijo('div', 'etq', etq, k); hijo('div', 'nom', '', k); hijo('div', 'que', '', k);
+    });
+    pintarCas('seguidor'); pintarCas('dona'); pintarCas('sub');
+  }
+  // ---------- estilos simples: título en una línea + subtítulo + cuenta ----------
+  function dibujarSimple(esc) {
+    const [a, b] = PANTALLAS[PANTALLA], c = hijo('div', 'centro sx', null, esc);
+    const ti = hijo('div', 'ti', null, c); ti.appendChild(document.createTextNode(a + ' ')); hijo('b', '', b, ti);
+    hijo('div', 'raya', null, c);
+    hijo('div', 'sb', CFG.texto || SUB_DEF[PANTALLA], c);
+    const q = hijo('div', 'cu', '', c); q.hidden = true; q.id = 'cuenta';
+    if (ti.offsetWidth > 1700) ti.style.fontSize = (150 * 1700 / ti.offsetWidth).toFixed(1) + 'px';   // «ESTOY DESCONECTADO» es el más largo: achica para caber
+    if ((PANTALLA === 'empezando' || PANTALLA === 'vuelvo') && CFG.minutos > 0) iniciarCuenta(q);
+    return c;
+  }
+  // ---------- pausa simple: marcos vacíos de cámara y chat (el fondo se recorta con esquinas redondeadas) + 3 casilleros ----------
+  function dibujarPausaSimple(esc) {
+    const c = hijo('div', 'pz', null, esc); c.style.cssText = 'left:0;top:0;width:1920px;height:1080px';
+    const marco = (z) => { const m = hijo('div', 'mc', null, c); m.style.cssText = `left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px`; };
+    marco(ZONA_CAM); marco(ZONA_CHAT);
+    const nom = nombreFinal();
+    if (nom) {   // el nombre del streamer, bajo el marco de la cámara (la franja libre de 44 px)
+      const n = hijo('div', 'ncam', null, c), u = nom.toLocaleUpperCase('es'), k = NOM.corte;
+      n.style.cssText = `left:${ZONA_CAM.x + 10}px;top:${ZONA_CAM.y + ZONA_CAM.h + 4}px`; hijo('i', '', null, n);
+      const sp = hijo('span', '', null, n);
+      if (k > 0 && k < u.length) { sp.appendChild(document.createTextNode(u.slice(0, k))); hijo('b', '', u.slice(k), sp); } else sp.textContent = u;
+    }
+    if (estiloActual() !== 'texto') {   // «solo texto» no tiene fondo que recortar
+      const rr = (z, r) => { const x = z.x + 4, y = z.y + 4, w = z.w - 8, h = z.h - 8; return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`; };
+      $('#fondo').style.clipPath = `path(evenodd, "M0 0H1920V1080H0Z ${rr(ZONA_CAM, 20)} ${rr(ZONA_CHAT, 20)}")`;
+    }
+    franja(c);
+    return c;
+  }
+
+  // ---------- config ----------
+  function tomarConfig(c) {
+    const m = c && c.pantalla; if (!m || typeof m !== 'object') return;
+    const antes = [estiloActual(), CFG.texto, CFG.minutos].join('|');
+    if (!URL_ESTILO && ESTILOS.includes(m.estiloPantalla)) CFG.estilo = m.estiloPantalla;
+    if (!URL_TEXTO && typeof m.textoPantalla === 'string') CFG.texto = limpiar(m.textoPantalla);
+    if (!URL_MIN && m.minutosPantalla != null) CFG.minutos = minutosOk(m.minutosPantalla);
+    if (listo && [estiloActual(), CFG.texto, CFG.minutos].join('|') !== antes) dibujar(antes.split('|')[0] !== estiloActual());
+  }
+  let listo = false;
+  const leerCfg = () => fetch('/config-overlay?o=pantalla', { cache: 'no-store' }).then(r => r.json()).then((c) => { if (PANTALLA === 'pausa') ptConfig(c && c.pantalla && c.pantalla.paraTiktok); tomarConfig(c); }).catch(() => { });   // 9 dic · + para-tiktok-config-9dic
+  // plan: GET /pro/estado → {pro}. Sin Pro los 4 estilos con arte se dibujan como «oscuro»; cambió lo que se dibuja → se redibuja
+  const leerPlan = () => fetch(RUTA_PLAN, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d || typeof d.pro !== 'boolean') return;
+    const antes = estiloActual(); SIN_PRO = d.pro === false;
+    if (listo && estiloActual() !== antes) dibujar(true);
+  }).catch(() => { });
+
+  // ---------- ejemplos (?vista) ----------
+  const EJ = [
+    { seguidor: ['valen_xd', 'tiktok'], regalo: ['mili.costa', 'Rosa', 5, 5], sub: ['el_tano22', 4] },
+    { seguidor: ['sofi.plays', 'tiktok'], regalo: ['nachoFN', 'León', 1, 29999], sub: ['kira.ttv', 1] },
+    { seguidor: ['brunoo_99', 'tiktok'], regalo: ['juancho_07', 'Universo', 1, 34999], sub: ['mili.costa', 12] }
+  ];
+  function ejemplo(i) {
+    const e = EJ[i % EJ.length], f = Date.now();
+    tomar({ tipo: 'seguidor', plat: 'tiktok', nombre: e.seguidor[0], t: f });
+    tomar({ tipo: 'regalo', plat: 'tiktok', nombre: e.regalo[0], regalo: { nombre: e.regalo[1] }, cantidad: e.regalo[2], monedas: e.regalo[3] * e.regalo[2], t: f + 1 });
+    tomar({ tipo: 'sub', plat: 'twitch', nombre: e.sub[0], meses: e.sub[1], t: f + 2 });
+  }
+  function forzar(modo) {
+    if (modo === 'vacio') { ULT = { dona: null, sub: null, seguidor: null }; return; }
+    if (modo === 'largo') {
+      ULT.seguidor = { plat: 'tiktok', nombre: 'MariaGuadalupeFernandezDeLaTorre_oficial', que: 'Te sigue', t: 1 };
+      ULT.dona = { plat: 'tiktok', nombre: 'Sebastián Alejandro Villanueva Ortiz de Mendoza', que: 'Universo ×12 · 419.988 monedas', t: 1 };
+      ULT.sub = { plat: 'twitch', nombre: 'xX_DarkLord_Slayer_Xx 999', que: 'Sub · 12 meses', t: 1 };
+    }
+    if (modo === 'lleno') ULT = { seguidor: { plat: 'tiktok', nombre: 'valen_xd', que: 'Te sigue', t: 1 }, dona: { plat: 'tiktok', nombre: 'mili.costa', que: 'Rosa ×5 · 5 monedas', t: 1 }, sub: { plat: 'twitch', nombre: 'el_tano22', que: 'Sub · 4 meses', t: 1 } };
+  }
+
+  function fin() {
+    escalar();
+    const fuentes = document.fonts ? Promise.race([Promise.all([document.fonts.load('800 100px "Poppins"'), document.fonts.load('700 100px "Cinzel"')]), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve();
+    fuentes.then(() => {
+      if (VISTA) {
+        const m = Q.get('forzar'); if (m) forzar(m); else forzar('lleno');
+        if (Q.get('forzar') === 'vacio') ULT = { dona: null, sub: null, seguidor: null };
+        if (!URL_MIN && PANTALLA !== 'pausa' && Q.has('conCuenta')) CFG.minutos = 5;
+      }
+      // OBS local: se espera la config y el plan (tope 1,5 s) para no dibujar un estilo Pro un instante a quien no lo tiene
+      if (!VISTA && !REMOTO) return Promise.race([Promise.all([leerCfg(), leerPlan()]), new Promise(r => setTimeout(r, 1500))]);
+    }).then(() => {
+      dibujar(true); listo = true;
+      if (document.fonts) document.fonts.addEventListener('loadingdone', () => { if (listo) dibujar(false); });
+      if (REMOTO) {
+        addEventListener('message', (e) => {
+          if (e.origin !== location.origin || !e.data) return;
+          if (e.data.config) { tomarConfig(e.data.config); tomarMarco(e.data.config); }
+          if (e.data.directo && Array.isArray(e.data.directo.ultimosRegalos)) e.data.directo.ultimosRegalos.slice().reverse().forEach(tomar);
+          if (Array.isArray(e.data.vivoLote)) e.data.vivoLote.forEach(tomar);
+          if (e.data.vivo) tomar(e.data.vivo);
+        });
+        return;
+      }
+      if (VISTA) {
+        addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) { tomarConfig(e.data.config); tomarMarco(e.data.config); } });
+        if (DEMO && PANTALLA === 'pausa') { let i = 1; const paso = () => { ejemplo(i++); setTimeout(paso, 3500); }; setTimeout(paso, 3500); }
+        let kEj = 0;   // 9 dic 2026 · tarjeta 402: el evento de ejemplo (solo en ?pantalla=pausa, la que reacciona a regalos) suma otro trío seguidor/regalo/sub
+        skxMuestra({ guardado: ['pantalla', (c) => { tomarConfig(c); tomarMarco(c); }], ejemplo: () => { if (PANTALLA === 'pausa') ejemplo(++kEj); }, ms: 1500 });
+        return;
+      }
+      // app (127.0.0.1): config cada 5 s; en pausa, lo del directo al abrir y después el sondeo de /api/vivo (igual que overlay-ultimos.html)
+      setInterval(leerCfg, 5000); planTimer = setInterval(leerPlan, 60000);
+      if (PANTALLA === 'pausa') {   // nombre del marco neon: config del marco y, si no hay, /yo/estado (404 tolerado)
+        const nm = () => fetch('/config-overlay?o=marco-camara', { cache: 'no-store' }).then(r => r.json()).then(tomarMarco).catch(() => { });
+        const yo = () => fetch('/yo/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j) tomarYo(j); }).catch(() => { });
+        nm(); yo(); setInterval(() => { nm(); if (!NOM.cfg) yo(); }, 5000);
+      }
+      if (PANTALLA === 'pausa') {
+        fetch('/api/vivo/directo', { cache: 'no-store' }).then(r => r.json()).then(j => { (j.ultimosRegalos || []).slice().reverse().forEach(tomar); }).catch(() => { });
+        let desde = null;
+        const leer = async () => {
+          try {
+            if (!oculto()) {
+              const j = await fetch('/api/vivo' + (desde === null ? '' : '?desde=' + desde), { cache: 'no-store' }).then(r => r.json());
+              if (desde !== null && j.ultimo < desde) desde = null;   // Skalix se reinició
+              (j.items || []).forEach(x => { if (desde === null) { if (!x.prueba) tomar(x); } else tomar(Object.assign({}, x, { t: x.t || Date.now() })); });
+              desde = j.ultimo;
+            }
+          } catch { }
+          setTimeout(leer, 2000);
+        };
+        leer();
+      }
+    });
+  }
+  if (VISTA) fin();                                   // ?vista: cero red, sin _comun.js
+  else { const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin; document.head.appendChild(s); }
+})();
+</script>
+</body>
+</html>

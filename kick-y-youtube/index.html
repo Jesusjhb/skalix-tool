@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Kick y YouTube, pronto (12 nov 2026). Movimiento de «Pronto» (Moxen), piel de Skalix.
+     ⛔ Sin fecha: Chucho no la tiene. Si un día hay fecha, se pone a mano.
+     ⛔ Sin lista de correos: la web no tiene dónde guardarlos. El aviso es por Discord.
+     ⛔ noindex mientras sea "pronto": que Google no muestre una función que la app no tiene.
+     El anillo es canvas 2D (sin WebGL): corre solo con la portada a la vista y la pestaña
+     abierta; con «reducir movimiento» se dibuja una vez y queda quieto. -->
+<title>Kick y YouTube en Skalix Tool, pronto · Skalix Tool</title>
+<meta name="description" content="Skalix Tool ya funciona con Twitch y TikTok. Lo próximo es Kick y YouTube. Todavía no tiene fecha: el aviso sale en el Discord.">
+<link rel="canonical" href="https://skalix.com.ar/kick-y-youtube/">
+<meta name="robots" content="noindex, follow">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/kick-y-youtube/">
+<meta property="og:title" content="Kick y YouTube en Skalix Tool, pronto">
+<meta property="og:description" content="Hoy, Twitch y TikTok. Lo próximo, Kick y YouTube. El aviso sale en el Discord.">
+<meta property="og:image" content="https://skalix.com.ar/img/og/multistream-twitch-tiktok.jpg?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#08060f">
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* ---------- portada: el anillo detrás, todo centrado ---------- */
+.pronto { position: relative; min-height: max(640px, 100svh); display: grid; place-items: center; overflow: hidden;
+          padding: 120px max(16px, env(safe-area-inset-right, 0px)) 72px max(16px, env(safe-area-inset-left, 0px)); isolation: isolate; }
+.pronto::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+                  background: radial-gradient(60% 46% at 50% 54%, rgba(149, 0, 255, .16), transparent 70%); }
+.pr-anillo { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+.pr-centro { position: relative; max-width: 760px; text-align: center; }
+.pr-estado { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px; border-radius: 999px;
+             border: 1px solid var(--accent-line); background: rgba(149, 0, 255, .08);
+             font: 500 14px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.pr-estado i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-text); box-shadow: 0 0 0 4px rgba(192, 140, 255, .18); }
+.pronto h1 { margin: 22px 0 0; font: 600 clamp(40px, 7.4vw, 92px)/1 var(--display); letter-spacing: -.04em; text-wrap: balance; }
+.pronto h1 span { display: inline-block; }
+.pr-bajada { margin: 22px auto 0; max-width: 54ch; font-size: clamp(17px, 1.6vw, 19px); line-height: 1.55; color: var(--text-200); text-wrap: pretty; }
+
+/* las cuatro plataformas: dos que ya andan y dos en camino */
+.pr-plataformas { list-style: none; margin: 34px auto 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 640px; }
+.pr-plataformas li { display: grid; gap: 8px; justify-items: center; padding: 16px 10px 14px; border-radius: 14px;
+                     background: rgba(21, 18, 31, .72); border: 1px solid var(--line-100);
+                     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.pr-plataformas b { font: 600 17px/1 var(--display); letter-spacing: -.02em; }
+.pr-plataformas span { display: inline-flex; align-items: center; gap: 7px; font: 500 12px/1 var(--mono); letter-spacing: .04em; color: var(--text-300); }
+.pr-plataformas span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pr-plataformas .ya span { color: var(--success); }
+.pr-plataformas .pronto-p { border-style: dashed; border-color: var(--accent-line); }
+.pr-plataformas .pronto-p span { color: var(--accent-text); }
+
+.pr-acciones { margin-top: 34px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 26px; }
+.pr-acciones .btn-1 { height: 54px; padding: 0 28px; font-size: 17px; }
+.pr-nota { margin: 18px 0 0; font-size: 14px; color: var(--text-300); }
+
+/* ---------- mientras tanto ---------- */
+.mientras { padding: 24px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+.mientras .tarj { max-width: 980px; margin: 0 auto; padding: clamp(28px, 4vw, 44px); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 40px; align-items: center; }
+.mientras h2 { margin: 0; font: 600 clamp(24px, 3vw, 34px)/1.1 var(--display); letter-spacing: -.03em; text-wrap: balance; }
+.mientras p { margin: 12px 0 0; max-width: 52ch; color: var(--text-200); }
+.mientras .lado { display: grid; justify-items: start; }
+.mientras .btn-1 { height: 54px; padding: 0 26px; font-size: 16px; }
+.mientras .letra-chica { margin-top: 12px; font-size: 14px; }
+
+@media (max-width: 720px) {
+  .pronto { padding-top: 104px; }
+  .pr-plataformas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mientras .tarj { grid-template-columns: minmax(0, 1fr); }
+  .pr-acciones .btn-1, .mientras .btn-1 { width: 100%; }
+}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las 8 páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/ (corren
+     dentro de OBS y gastarían el cupo de eventos). -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<main id="contenido">
+  <header class="pronto" data-pronto>
+    <canvas class="pr-anillo" aria-hidden="true"></canvas>
+    <div class="pr-centro">
+      <span class="pr-estado"><i aria-hidden="true"></i>En camino</span>
+      <h1><span>Kick y YouTube,</span> <span>pronto</span></h1>
+      <p class="pr-bajada">Hoy Skalix Tool funciona con Twitch y TikTok. Lo próximo que quiero sumar es Kick y YouTube. Todavía no tiene fecha: cuando salga, lo aviso en el Discord.</p>
+      <ul class="pr-plataformas" aria-label="Plataformas">
+        <li class="ya"><b>Twitch</b><span>Ya funciona</span></li>
+        <li class="ya"><b>TikTok</b><span>Ya funciona</span></li>
+        <li class="pronto-p"><b>Kick</b><span>En camino</span></li>
+        <li class="pronto-p"><b>YouTube</b><span>En camino</span></li>
+      </ul>
+      <div class="pr-acciones">
+        <a class="btn btn-1" href="https://discord.gg/ek8UEJ2tbP" target="_blank" rel="noopener">Entra al Discord</a>
+        <a class="enlace" href="https://www.twitch.tv/skalixfn" target="_blank" rel="noopener">O sígueme en Twitch <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="pr-nota">No hace falta dejar tu correo.</p>
+    </div>
+  </header>
+
+  <section class="mientras">
+    <div class="tarj">
+      <div>
+        <h2>Mientras, Twitch y TikTok a la vez</h2>
+        <p>Un botón saca la clave nueva de TikTok, la pone en Aitum y abre OBS. Se activa a pedido. <a class="enlace" href="/multistream-twitch-tiktok/">Cómo funciona <span aria-hidden="true">→</span></a></p>
+      </div>
+      <div class="lado">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <p class="letra-chica"><span class="ver">v1.9.167</span> · Windows 10 y 11 · gratis</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/kick-y-youtube/">Kick y YouTube (pronto)</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD del inicio. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // La versión del pie y de la tarjeta sale del último release (el texto fijo es el respaldo).
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (j && j.tag_name) document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + String(j.tag_name).replace(/^v/i, ''); }); })
+    .catch(function () { });
+
+  /* ---- Pronto (Moxen): el anillo de marcas ----
+     Marcas de reloj sobre una elipse (un círculo visto de canto). La luz es el segundero: avanza
+     una marca por segundo con un resorte y deja una estela que se apaga; al cerrar cada minuto,
+     una ola recorre el anillo. Las marcas de adelante son más largas y claras: así se lee la
+     perspectiva. El mouse lo inclina apenas. Corre solo con la portada a la vista y la pestaña
+     abierta; con «reducir movimiento» se dibuja una vez. */
+  (function () {
+    var caja = document.querySelector('[data-pronto]'), lienzo = caja && caja.querySelector('.pr-anillo');
+    if (!lienzo || !lienzo.getContext) return;
+    var g = lienzo.getContext('2d'), centro = caja.querySelector('.pr-plataformas') || caja.querySelector('.pr-centro');
+    var MARCAS = 120, PASO = 1 / 120, TAU = Math.PI * 2, TINTA = '206,170,255', BASE = '255,255,255';
+    var W = 0, H = 0, dpr = 1, cx = 0, cy = 0, rx = 0, halo = null, t = 0, ola = -1, olaFuerza = 0;
+    function resorte(x, k, c) { return { x: x, v: 0, meta: x, k: k, c: c }; }
+    function avanza(r, h) { r.v += (r.k * (r.meta - r.x) - r.c * r.v) * h; r.x += r.v * h; }
+    var incl = resorte(.21, 26, 9), giro = resorte(0, 26, 9), cabeza = resorte(0, 260, 21);
+
+    function hazHalo() {
+      var c = document.createElement('canvas'), s = 120, x;
+      c.width = c.height = Math.round(s * dpr); x = c.getContext('2d'); x.scale(dpr, dpr);
+      var r = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      r.addColorStop(0, 'rgba(' + TINTA + ',.55)'); r.addColorStop(.25, 'rgba(149,0,255,.2)'); r.addColorStop(1, 'rgba(149,0,255,0)');
+      x.fillStyle = r; x.fillRect(0, 0, s, s);
+      return c;
+    }
+    function mide() {
+      var w = lienzo.clientWidth, h = lienzo.clientHeight;
+      if (!w || !h) return;
+      dpr = Math.min(2, devicePixelRatio || 1); W = w; H = h;
+      lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr);
+      var a = lienzo.getBoundingClientRect(), b = centro.getBoundingClientRect();
+      cx = b.left - a.left + b.width / 2; cy = b.top - a.top + b.height * .5;   // el anillo rodea las plataformas
+      rx = Math.min(W * .47, Math.max(b.width * .78, 170), 680);
+      halo = hazHalo();
+      dibuja();
+    }
+    function dibuja() {
+      if (!W) return;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+      var k = incl.x + (QUIETO ? 0 : .012 * Math.sin(t * .45)), cr = Math.cos(giro.x), sr = Math.sin(giro.x);
+      var esc = rx / 600, fi = Math.PI / 2 + TAU * cabeza.x / 60;
+      g.strokeStyle = 'rgba(' + BASE + ',1)'; g.globalAlpha = .06; g.lineWidth = 1;
+      g.beginPath(); g.ellipse(cx, cy, rx, rx * k, giro.x, 0, TAU); g.stroke();
+      for (var i = 0; i < MARCAS; i++) {
+        var th = TAU * i / MARCAS, cerca = (Math.sin(th) + 1) / 2;
+        var d = (fi - th) % TAU; if (d < 0) d += TAU;
+        var luz = Math.exp(-d / .55) + .6 * Math.exp(-(TAU - d) / .04);
+        if (ola >= 0) { var e = Math.min(d, TAU - d) - ola * Math.PI; luz += olaFuerza * Math.exp(-e * e / .05) * (1 - ola * .6); }
+        var largo = (i % 2 ? 7 : 15) * esc * (.7 + .5 * cerca) * (1 + .5 * Math.min(1, luz));
+        var c = Math.cos(th), s = Math.sin(th) * k, ux = c * cr - s * sr, uy = c * sr + s * cr;
+        var x1 = cx + rx * ux, y1 = cy + rx * uy, f = (rx + largo) / rx;
+        // la luz va en violeta claro; el resto, blanco apagado
+        g.strokeStyle = luz > .08 ? 'rgba(' + TINTA + ',1)' : 'rgba(' + BASE + ',1)';
+        g.globalAlpha = Math.min(.95, .05 + .1 * cerca + .8 * luz * (.55 + .45 * cerca));
+        g.lineWidth = .8 + .7 * cerca + .6 * Math.min(1, luz);
+        g.beginPath(); g.moveTo(x1, y1); g.lineTo(cx + rx * ux * f, cy + rx * uy * f); g.stroke();
+      }
+      var hc = Math.cos(fi), hs = Math.sin(fi) * k;
+      var hx = cx + rx * (hc * cr - hs * sr), hy = cy + rx * (hc * sr + hs * cr);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = .55 + .45 * (Math.sin(fi) + 1) / 2;
+      var hr = 60 * Math.max(.45, Math.min(1, esc * 1.6));
+      g.drawImage(halo, hx - hr, hy - hr, hr * 2, hr * 2);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }
+    function paso(h) {
+      t += h; avanza(incl, h); avanza(giro, h); avanza(cabeza, h);
+      if (ola >= 0) { ola += h / 1.4; if (ola > 1) ola = -1; }
+    }
+
+    // el segundero sigue al reloj de verdad: un paso por segundo, la ola al cerrar el minuto
+    var ultimo = -1;
+    function reloj() {
+      var ahora = new Date(), s = Math.floor(ahora.getTime() / 1000);
+      if (s !== ultimo) {
+        var salta = ultimo < 0;
+        ultimo = s; cabeza.meta = s % 3600;
+        if (salta || cabeza.meta < cabeza.x - 30) { cabeza.x = cabeza.meta; cabeza.v = 0; }
+        else if (ahora.getSeconds() === 0) { ola = 0; olaFuerza = ahora.getMinutes() === 0 ? 1 : .55; }
+      }
+    }
+
+    var raf = 0, previo = 0, resto = 0, aLaVista = true;
+    function cuadro(ms) {
+      raf = 0;
+      if (document.hidden || !aLaVista) { previo = 0; return; }
+      var dt = previo ? Math.min(.1, (ms - previo) / 1000) : 0; previo = ms; resto += dt;
+      reloj();
+      var n = 0;
+      while (resto >= PASO && n < 24) { paso(PASO); resto -= PASO; n++; }
+      if (n === 24) resto = 0;
+      dibuja();
+      raf = requestAnimationFrame(cuadro);
+    }
+    function despierta() { if (QUIETO) { reloj(); return dibuja(); } if (!raf) { previo = 0; raf = requestAnimationFrame(cuadro); } }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) despierta(); });
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (f) { aLaVista = f[0].isIntersecting; if (aLaVista) despierta(); }).observe(caja);
+    addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse' || !W || QUIETO) return;
+      incl.meta = .21 + (e.clientY / innerHeight - .5) * .07; giro.meta = (e.clientX / innerWidth - .5) * .07;
+    }, { passive: true });
+    document.addEventListener('pointerleave', function () { incl.meta = .21; giro.meta = 0; });
+    if ('ResizeObserver' in window) new ResizeObserver(mide).observe(lienzo); else addEventListener('resize', mide);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(mide);
+    mide();
+    despierta();
+  })();
+</script>
+
+</body>
+</html>

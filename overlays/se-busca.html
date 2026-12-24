@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Se Busca · Skalix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&display=swap">
+<style>
+  /* Fuente de navegador de 420 x 720. Cuando alguien pasa a ser el que MAS
+     regalo en el directo (sumando todo lo que mando), cae su cartel con la
+     foto de perfil y la recompensa en monedas. Se queda 10 segundos y sube.
+       ?fijo         el cartel queda siempre a la vista (se actualiza solo)
+       ?fondo=verde  fondo verde, para usarlo sin OBS (captura de ventana)
+       ?demo         cartel de ejemplo cada 12 s, para acomodarlo */
+  :root { --papel: rgb(216, 202, 175); }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  body.verde { background: #00ff00; }
+  .cartel { position: absolute; left: 50%; top: 34px; width: 340px; margin-left: -170px; transform-origin: 50% -14px; filter: drop-shadow(0 18px 18px rgba(0,0,0,.55)); }
+  .cartel::before { content: ""; position: absolute; left: 50%; top: -12px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; z-index: 2;
+    background: radial-gradient(circle at 35% 30%, #ffd9d9, #c0263a 60%, #5e0d17); box-shadow: 0 2px 3px rgba(0,0,0,.6); }
+  .hoja { position: relative; }
+  .hoja > img { display: block; width: 100%; }
+  .marcofoto { position: absolute; left: 12.5%; top: 30.6%; width: 75%; height: 65.9%; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #b9a98a, #8a7a5d); }
+  .marcofoto img { width: 100%; height: 100%; object-fit: cover; filter: sepia(.5) contrast(1.05); }
+  .marcofoto img.sprite { width: 80%; height: 80%; object-fit: contain; filter: sepia(.45) drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
+  .pie { margin: -2px 2.6% 0; padding: 4px 18px 18px; text-align: center; color: #3b2a1a; border-radius: 0 0 4px 4px;
+    background: radial-gradient(120% 90% at 50% 0%, #ddd0b5, var(--papel) 60%, #c9b994); }
+  .nombre { font: 30px/1.1 "Rye", Georgia, serif; overflow-wrap: anywhere; }
+  .rec { margin-top: 8px; font-weight: 800; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: #6b5338; }
+  .monto { font: 28px "Rye", Georgia, serif; color: #3b2a1a; font-variant-numeric: tabular-nums; }
+  .monto small { font: 800 15px "Segoe UI", system-ui, sans-serif; letter-spacing: .06em; }
+  .rol { position: absolute; top: 8px; right: -10px; z-index: 3; transform: rotate(9deg); font-weight: 900; font-size: 13px; letter-spacing: .12em; text-transform: uppercase;
+    color: #fff; background: #c0263a; padding: 6px 10px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,.45); }
+  /* 16 dic · tarjeta 315: el sello del puesto lleva una estrella dibujada en SVG (puntas redondeadas y facetas) en vez de solo texto; mismo sello, mismos colores */
+  .rol { display: flex; align-items: center; gap: 6px; }
+  .rol svg { width: 17px; height: 17px; flex: none; overflow: visible; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+  .rol svg path { fill: url(#estSello); stroke: #fff2c0; stroke-width: 4; stroke-linejoin: round; }
+  .rol svg path.fa { fill: rgba(255,255,255,.4); stroke: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="estSello" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset=".55" stop-color="#ffcf3a"/><stop offset="1" stop-color="#ff9d00"/></linearGradient></defs></svg>
+<script src="_comun.js"></script>
+<script>
+  /* LETRA:inicio · tipografía elegida en la app (1.9.24). La escribe
+     skalix-tool/letra-overlays.js en cada overlay: no editar acá. */
+  const LETRA = (() => {
+    const PRINCIPAL = ".nombre";
+    const F = {"lilita":["Lilita One"],"luckiest":["Luckiest Guy"],"bangers":["Bangers"],"titan":["Titan One"],"bungee":["Bungee"],"russo":["Russo One"],"blackops":["Black Ops One"],"bebas":["Bebas Neue"],"anton":["Anton"],"oswald":["Oswald","wght@400..700"],"barlow":["Barlow Condensed","ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900"],"montserrat":["Montserrat","ital,wght@0,400..900;1,400..900"],"poppins":["Poppins","ital,wght@0,400;0,600;0,700;0,800;0,900;1,700;1,800;1,900"],"rubik":["Rubik","ital,wght@0,400..900;1,400..900"],"fredoka":["Fredoka","wght@400..700"],"orbitron":["Orbitron","wght@400..900"],"marker":["Permanent Marker"],"rye":["Rye"]};
+    const COLOR = {"blanco":"#ffffff","oro":"#ffc93c","naranja":"#ff8a1f","rojo":"#ff4757","rosa":"#ff6bcb","morado":"#b46bff","celeste":"#4fd1ff","verde":"#3ddc84","negro":"#111111"};
+    let antes = null;
+    function aplicar(c) {
+      c = c || {};
+      const f = F[c.fuente], col = COLOR[c.colorLetra], css = [];
+      // La fuente y las mayúsculas van en todo el texto; si la fuente tiene un solo peso,
+      // se usa ese (si no, el navegador inventa una negrita borrosa)
+      if (f) css.push('body, body * { font-family: "' + f[0] + '", "Segoe UI", "Segoe UI Emoji", sans-serif !important;' + (f[1] ? '' : ' font-weight: 400 !important; font-style: normal !important; font-synthesis: none;') + ' }');
+      if (c.mayus === 'si') css.push('body * { text-transform: uppercase !important; }');
+      if (c.mayus === 'no') css.push('body * { text-transform: none !important; }');
+      // El color y el borde, solo en el texto principal (el resto mantiene su diseño).
+      // text-fill-color tapa también los degradados dorados.
+      if (col) css.push(PRINCIPAL + ' { color: ' + col + ' !important; -webkit-text-fill-color: ' + col + ' !important; }');
+      if (c.borde === 'no') css.push(PRINCIPAL + ' { -webkit-text-stroke: 0 !important; text-shadow: none !important; }');
+      if (c.borde === 'fino') css.push(PRINCIPAL + ' { -webkit-text-stroke: .05em rgba(0,0,0,.9) !important; paint-order: stroke fill; }');
+      if (c.borde === 'grueso') css.push(PRINCIPAL + ' { -webkit-text-stroke: .1em #000 !important; paint-order: stroke fill; text-shadow: 0 .06em 0 #000, 0 0 .2em rgba(0,0,0,.8) !important; }');
+      const txt = css.join('\n');
+      if (txt === antes) return;
+      antes = txt;
+      let s = document.getElementById('letra-css');
+      if (!s) { s = document.createElement('style'); s.id = 'letra-css'; document.head.appendChild(s); }
+      s.textContent = txt;
+      if (f && !document.querySelector('link[data-letra="' + c.fuente + '"]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.letra = c.fuente;
+        l.href = 'https://fonts.googleapis.com/css2?family=' + f[0].replace(/ /g, '+') + (f[1] ? ':' + f[1] : '') + '&display=swap';
+        document.head.appendChild(l);
+      }
+    }
+    return { aplicar };
+  })();
+  /* LETRA:fin */
+  const P = new URLSearchParams(location.search);
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const CFG = { dura: 10, fijo: P.has('fijo') };
+  // ---- ajustes elegidos en la app (llegan sin cambiar el link) ----
+  function tomarConfig(c) { if (c && c['se-busca']) { Object.assign(CFG, c['se-busca']); LETRA.aplicar(CFG); } }
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarConfig(e.data.config); });
+  if (!(P.has('vista') || P.has('demo'))) {
+    const leerConfig = () => fetch('/config-overlay?o=se-busca', { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    leerConfig(); setInterval(leerConfig, 5000);
+  }
+
+  const SPRITE = 'sprites/papoi-duda.webp';   // si la persona no tiene foto (25 nov 2026: Papoi, arte propio; antes un personaje de Fortnite)
+  const fmt = (n) => Number(n).toLocaleString('es');
+  let actual = null, bajada = null;
+
+  // 16 dic · tarjeta 315: misma estrella premium que «Búsqueda» (puntas y valles redondeados + facetas), generada una vez
+  const ESTRELLA = (() => {
+    const cx = 50, cy = 54, R = 45, r = 21, pts = [], f = (v) => v.toFixed(1);
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r : R; pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]); }
+    let d = '';
+    pts.forEach((c, i) => {
+      const pr = pts[(i + 9) % 10], nx = pts[(i + 1) % 10], k = i % 2 ? .16 : .2;
+      d += (i ? 'L' : 'M') + f(c[0] + (pr[0] - c[0]) * k) + ' ' + f(c[1] + (pr[1] - c[1]) * k) + 'Q' + f(c[0]) + ' ' + f(c[1]) + ' ' + f(c[0] + (nx[0] - c[0]) * k) + ' ' + f(c[1] + (nx[1] - c[1]) * k);
+    });
+    let fa = '';
+    for (let i = 0; i < 10; i += 2) { const t = pts[i], n = pts[i + 1]; fa += 'M' + cx + ' ' + cy + 'L' + f(t[0]) + ' ' + f(t[1]) + 'L' + f(n[0]) + ' ' + f(n[1]) + 'Z'; }
+    return '<svg viewBox="0 0 100 100"><path d="' + d + 'Z"/><path class="fa" d="' + fa + '"/></svg>';
+  })();
+  function armar(dato) {
+    const c = document.createElement('div'); c.className = 'cartel';
+    c.innerHTML = '<div class="rol">' + ESTRELLA + '<span>Top del directo</span></div><div class="hoja"><img alt="" src="arte/cartel.webp"><div class="marcofoto"><img alt=""></div></div>' +
+      '<div class="pie"><div class="nombre"></div><div class="rec">Recompensa</div><div class="monto"><span></span> <small>MONEDAS</small></div></div>';
+    const foto = c.querySelector('.marcofoto img');
+    const url = dato.usuario && dato.usuario.foto;
+    if (url) { foto.src = url; foto.onerror = () => { foto.src = SPRITE; foto.className = 'sprite'; }; }
+    else { foto.src = SPRITE; foto.className = 'sprite'; }
+    c.querySelector('.nombre').textContent = (dato.usuario && (dato.usuario.nombre || dato.usuario.arroba)) || 'Alguien';
+    c.querySelector('.monto span').textContent = fmt(dato.monedas || 0);
+    return c;
+  }
+
+  function caer(dato) {
+    if (actual) actual.remove();
+    clearTimeout(bajada);
+    const c = armar(dato); actual = c; document.body.appendChild(c);
+    c.animate([
+      { transform: 'translateY(-800px) rotate(0)' }, { transform: 'translateY(0) rotate(0)', offset: .35 },
+      { transform: 'rotate(9deg)', offset: .5 }, { transform: 'rotate(-6deg)', offset: .64 },
+      { transform: 'rotate(3.5deg)', offset: .78 }, { transform: 'rotate(-1.5deg)', offset: .9 }, { transform: 'rotate(0)' },
+    ], { duration: 2000, easing: 'ease-out', fill: 'backwards' });
+    c.querySelector('.rol').animate([{ transform: 'rotate(9deg) scale(2.4)', opacity: 0 }, { transform: 'rotate(9deg) scale(1)', opacity: 1 }],
+      { duration: 450, delay: 900, easing: 'cubic-bezier(.2,1.6,.4,1)', fill: 'backwards' });
+    if (!CFG.fijo) bajada = setTimeout(() => {
+      c.animate([{ transform: 'none' }, { transform: 'translateY(30px) rotate(-3deg)', offset: .25 }, { transform: 'translateY(-820px) rotate(4deg)' }],
+        { duration: 900, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { c.remove(); if (actual === c) actual = null; };
+    }, CFG.dura * 1000);
+  }
+
+  // Mismo top que sigue sumando: si el cartel esta a la vista, solo sube el monto
+  function actualizar(dato) {
+    if (actual) actual.querySelector('.monto span').textContent = fmt(dato.monedas || 0);
+  }
+
+  if (P.has('demo')) {
+    const gente = [{ nombre: 'capitan_rex', monedas: 31240 }, { nombre: 'mili_gg', monedas: 4200 }, { nombre: 'sofi.plays', monedas: 980 }];
+    let i = 0; const tirar = () => { const g = gente[i++ % gente.length]; caer({ usuario: { nombre: g.nombre }, monedas: g.monedas }); setTimeout(tirar, 12000); };
+    setTimeout(tirar, 600);
+  } else if (!P.has('vista')) {
+    conectar({
+      alCargar: (d) => { if (CFG.fijo && d.estado && d.estado.top) caer(d.estado.top); },
+      alEvento: (ev) => {
+        if (ev.tipo === 'top-regalador') { if (ev.cambio) caer(ev.dato); else actualizar(ev.dato); }
+        if (ev.tipo === 'reinicio' && actual) { actual.remove(); actual = null; }
+      },
+    });
+  }
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.top) caer(e.data.top); });
+</script>
+</body>
+</html>

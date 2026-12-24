@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Rotador</title>
+<!-- 25 nov 2026 · «Rotador»: UN solo link que alterna otros overlays (meta, chat, encuesta, sorteo…). Chucho aprobó rotador-v1.png y pidió «las 3 como estilos» (calcadas midiendo la imagen).
+     Es un CONTENEDOR: carga cada pieza en un iframe del MISMO origen y las alterna cada `cadaSeg` segundos. No dibuja las piezas; dibuja el indicador.
+     estiloRotador: 'puntitos' (de fábrica: puntos + línea de avance debajo) | 'pestanas' (pestañas arriba) | 'marco' (marco con neón + línea de avance y «Sigue: …» abajo).
+     piel: 'skalix' (de fábrica; ES el diseño de ChatGPT) | 'ciudad' | 'battle' | 'bloques' | 'shooter' (pieles.css). ?piel= manda sobre la clave `piel`; ?estilo= manda sobre la config. El rotador le pasa su piel a cada pieza (&piel= en la URL del iframe).
+     Tamaño: el indicador se dibuja en «unidades de imagen» sobre un ancho de 1312 u (el ancho de la pieza) y se escala con el ANCHO de la ventana; la pieza ocupa lo que queda. Recomendado: el tamaño de la pieza MÁS la banda del indicador
+       puntitos  1312 × (alto de la pieza + 56)    pestanas  1312 × (alto de la pieza + 58)    marco  1312 × (alto de la pieza + 62)      (para una Meta de 1312 × 175: 1312 × 231, 1312 × 233 y 1312 × 237)
+     · Config (config-overlays.js, clave 'rotador'): { piezas:[{id, cfgId?}] (2–8), cadaSeg, transicion:'fundido'|'deslizar', estiloRotador, piel }. GET /config-overlay?o=rotador cada 5 s; online también por postMessage { config: { rotador: {...} } }.
+     · Qué piezas carga (solo MISMO origen, o sea skalix-tool/app). Local: chat, subathon, meta (cfgId = la meta, ?m=), ultimos, ultima-donacion, ultimo-sub, carrusel-sonidos, ahora-suena, juega, encuesta, sorteo.
+       Una pieza de otro origen (las del bot 4747 / TikTok 8737: top-regalo, top-racha, ranking, cofres, galería…) NO se carga: se descarta y queda anotado en data-omitidas de <html> y en la consola.
+       Online (?remoto, dentro de o.html con cual='rotador'): las rutas son las de PAGINAS de o.html (todas del mismo origen que la web).
+     · TAMAÑO: cada iframe toma el lienzo NATURAL de su pieza (tabla LIENZO por id y estilo; el estilo sale de la config de la pieza o de su estilo de fábrica, y se le pasa con &estilo=) y se escala con transform: contain, centrado, sin recortar,
+       dentro del área de contenido del rotador. Una pieza que no está en la tabla ocupa todo el área.
+     · CONEXIONES (Chromium: 6 por origen y OBS tiene otras fuentes en el mismo origen; además, con el rotador en <id>.skalix.localhost cada pieza carga en SU subdominio): como MUCHO 2 iframes vivos, la pieza actual y la siguiente. La siguiente se crea ~2 s antes de su turno (llega con datos) y la que sale se destruye
+       después de la transición. La siguiente, mientras espera, queda con opacity 0 y, si tiene _comun.js, se le avisa (obsSourceVisibleChanged) para pausar; si no, body.oculto. 1 sola pieza = 1 solo iframe.
+     · ORIGEN: si location.hostname termina en .skalix.localhost cada pieza carga en http://<id-pieza>.skalix.localhost:<mismo puerto>/…; si no, en el mismo origen (127.0.0.1 en la vista previa, /vivo/ online). Con subdominio TODO va por postMessage
+       (estados, config y el aviso de pausa {skxOculto:true|false}); las piezas tienen que aceptar ese origen (ver parche-piezas-origen.py).
+     · Online: cada postMessage que llega al rotador se reenvía a TODAS sus piezas vivas, y se guarda el último de cada tipo ({juega}, {encuesta}, {sorteo}, {config}…) para dárselo a cada iframe recién creado (ninguna arranca vacía).
+       También se reenvían los eventos de OBS (obsSourceVisibleChanged / obsSourceActiveChanged).
+     · ?vista = piezas de ejemplo (meta, encuesta, sorteo) cargadas con ?vista, quietas, CERO red propia. ?vista&demo = las alterna (cada 5 s). ?remoto = sin red y sin ejemplo. ?fondo=verde para pruebas.
+     · Rendimiento: en reposo 0 rAF y 0 filtros. La línea de avance es UNA transición CSS de transform por turno (se pausa si queda oculto); 2 setTimeout por turno (crear la siguiente y cambiar); la config se pide cada 5 s (como el resto).
+       _comun.js (opcional): SKX.liviano / SKX.oculto. prefers-reduced-motion o liviano: cambio directo (sin fundido ni deslizado) y la línea queda fija en «turno / total». 0 o 1 pieza válida: sin indicador ni cambio. -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Poppins", "Geist", "Segoe UI", system-ui, sans-serif; font-weight: 800; color: var(--p-texto); }
+  :root { --u: .8px; --trans: .45s; }            /* 1 u = 1 px de la imagen de ChatGPT; --u la fija el script con el ancho de la ventana (1312 u) */
+  #raiz { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
+  #raiz:empty { display: none; }
+  /* escena: aquí viven TODOS los iframes, apilados */
+  #cuerpo { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  #cuerpo .p { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }          /* cada pieza vive en su «slot»; el iframe adentro toma el lienzo NATURAL de la pieza y se escala (contain) */
+  #cuerpo iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; transform-origin: 50% 50%; }
+  .p { opacity: 0; pointer-events: none; }
+  .p.on { opacity: 1; }
+  .p.on, .p.sale { transition: opacity var(--trans) ease, transform var(--trans) ease; }
+  .p.espera { transition: none; }
+  .desl .p.espera { transform: translateX(6%); } .desl .p.sale { transform: translateX(-6%); } .desl .p.on { transform: none; }
+  body.liviano .p, body.liviano .p.on, body.liviano .p.sale { transition: none; }
+  .nom { white-space: nowrap; }
+
+  /* ═════ A · PUNTITOS: puntos + línea de avance (fila de 56 u debajo de la pieza) ═════ */
+  .ind.a { flex: none; height: calc(56 * var(--u)); display: flex; align-items: center; padding: 0 calc(100 * var(--u)) 0 calc(100 * var(--u)); box-sizing: border-box; }
+  .ind.a .ln { flex: 1 1 0; height: calc(2 * var(--u)); min-width: 0; background: rgba(var(--p-acento-2-rgb), .3); position: relative; overflow: hidden; }
+  .ind.a .ln.d { background: rgba(var(--p-acento-2-rgb), .3); }
+  .ind.a .pts { flex: none; display: flex; align-items: center; margin: 0 calc(40 * var(--u)); }
+  .ind.a .pt { width: calc(19 * var(--u)); height: calc(19 * var(--u)); border-radius: 50%; margin: 0 calc(11 * var(--u)); background: rgba(var(--p-texto-rgb, 255, 255, 255), .0); background: var(--p-texto-2); opacity: .55; }
+  .ind.a .pt.on { background: var(--p-acento-2); opacity: 1; box-shadow: 0 0 calc(8 * var(--u)) rgba(var(--p-acento-2-rgb), .95), 0 0 calc(18 * var(--u)) rgba(var(--p-acento-rgb), .6); }
+  /* línea de avance (oro): UNA transición de transform por turno */
+  .prog { position: absolute; left: 0; top: 0; bottom: 0; right: 0; transform-origin: 0 50%; transform: scaleX(0); background: var(--p-oro); }
+  .ind.a .ln .prog { box-shadow: 0 0 calc(5 * var(--u)) rgba(var(--p-oro-rgb), .7); }
+
+  /* ═════ B · PESTAÑAS (fila de 58 u arriba de la pieza) ═════ */
+  .ind.b { flex: none; height: calc(58 * var(--u)); display: flex; align-items: flex-end; padding-left: calc(70 * var(--u)); box-sizing: border-box; position: relative; z-index: 2; margin-bottom: calc(-2 * var(--u)); }
+  .ind.b .tb { position: relative; box-sizing: border-box; height: calc(54 * var(--u)); display: flex; align-items: center; justify-content: center; padding: 0 calc(56 * var(--u)); margin-right: calc(-2 * var(--u)); min-width: calc(180 * var(--u));
+    font-size: calc(30 * var(--u)); line-height: 1; white-space: nowrap; color: var(--p-acento-claro); border-radius: calc(22 * var(--u)) calc(22 * var(--u)) 0 0; border: calc(2 * var(--u)) solid rgba(var(--p-acento-2-rgb), .38); border-bottom: 0;
+    background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .92), rgba(var(--p-acento-rgb), .12)), var(--p-panel-2); }
+  .ind.b .tb:last-child { border-top-right-radius: calc(40 * var(--u)); }
+  .ind.b .tb.on { height: calc(58 * var(--u)); color: var(--p-texto); z-index: 2; border-color: var(--p-oro); border-bottom: 0; border-radius: calc(26 * var(--u)) calc(14 * var(--u)) 0 0;
+    background: linear-gradient(180deg, var(--p-acento-2) 0%, var(--p-acento) 55%, var(--p-acento-osc) 100%); box-shadow: 0 0 calc(10 * var(--u)) rgba(var(--p-oro-rgb), .4), inset 0 0 calc(14 * var(--u)) rgba(var(--p-acento-2-rgb), .5); }
+
+  /* ═════ C · MARCO: neón alrededor + banda de 62 u (línea de avance y «Sigue: …») ═════ */
+  .mf { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: calc(40 * var(--u)); background: rgba(var(--p-panel-rgb), .5); box-shadow: 0 0 calc(5 * var(--u)) rgba(var(--p-oro-rgb), .4), 0 0 calc(16 * var(--u)) rgba(var(--p-borde-rgb), .55), inset 0 0 calc(16 * var(--u)) rgba(var(--p-acento-rgb), .35); }
+  .mb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; border-radius: calc(40 * var(--u)); padding: calc(3 * var(--u)); z-index: 3; pointer-events: none;
+    background: linear-gradient(135deg, var(--p-oro) 0%, var(--p-acento) 18%, var(--p-acento-2) 50%, var(--p-acento) 82%, var(--p-oro) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .ind.c { flex: none; height: calc(62 * var(--u)); display: flex; align-items: center; padding: 0 calc(50 * var(--u)) 0 calc(52 * var(--u)); box-sizing: border-box; position: relative; z-index: 2; }
+  .ind.c .tr { flex: 1 1 0; height: calc(4 * var(--u)); border-radius: calc(3 * var(--u)); background: rgba(var(--p-acento-2-rgb), .28); position: relative; overflow: hidden; margin-right: calc(40 * var(--u)); }
+  .ind.c .tr .prog { border-radius: calc(3 * var(--u)); }
+  .ind.c .sg { flex: none; font-size: calc(27 * var(--u)); font-weight: 600; color: var(--p-texto-2); white-space: nowrap; }
+  .ind.c .sg b { font-weight: 800; color: var(--p-oro); }
+  body.est-c #cuerpo { margin: calc(3 * var(--u)) calc(3 * var(--u)) 0; border-radius: calc(37 * var(--u)) calc(37 * var(--u)) 0 0; }
+  body.est-c #raiz { z-index: 0; }
+  body.est-c #cuerpo { z-index: 1; }
+  body.est-c .mf { z-index: 0; }
+</style>
+</head>
+<body>
+<div id="raiz"></div>
+<script>
+(function () {
+  'use strict';
+  const ID = 'rotador';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU, REMOTO = P.has('remoto');   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista (sin turnos automáticos)
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+
+  const LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV) || sinMov.matches;
+
+  const ESTILOS = ['puntitos', 'pestanas', 'marco'];
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { piezas: [], cadaSeg: 20, transicion: 'fundido', estiloRotador: 'puntitos', piel: 'skalix' };
+  const estiloActual = () => { const q = P.get('estilo'); return ESTILOS.indexOf(q) >= 0 ? q : (ESTILOS.indexOf(CFG.estiloRotador) >= 0 ? CFG.estiloRotador : 'puntitos'); };
+  const pielActual = () => { const q = P.get('piel'); return PIELES.indexOf(q) >= 0 ? q : (PIELES.indexOf(CFG.piel) >= 0 ? CFG.piel : 'skalix'); };
+  const aplicarPiel = () => document.documentElement.setAttribute('data-piel', pielActual());
+  aplicarPiel();
+
+  // ---- qué overlays se pueden cargar ----
+  // LOCAL: los que sirve skalix-tool/app (mismo origen que este archivo). Las del bot (4747) y TikTok (8737) son de OTRO origen: no se cargan.
+  const LOCAL = {
+    'chat': 'overlay-chat.html', 'subathon': 'overlay-subathon.html', 'meta': 'overlay-meta.html', 'ultimos': 'overlay-ultimos.html',
+    'ultima-donacion': 'overlay-ultimos.html?o=ultima-donacion', 'ultimo-sub': 'overlay-ultimos.html?o=ultimo-sub',
+    'carrusel-sonidos': 'overlay-carrusel-sonidos.html', 'ahora-suena': 'ahora-suena.html',
+    'juega': 'overlay-juega.html', 'encuesta': 'overlay-encuesta.html',
+  };
+  // REMOTO: las rutas de PAGINAS de o.html (todas del mismo origen que la web)
+  const REM = {
+    'seguidor-twitch': '/overlays/seguidor.html?vista', 'seguidor-tiktok': '/overlays/seguidor.html?vista', 'alertas': '/overlays/alertas.html?vista', 'se-busca': '/overlays/se-busca.html?vista',
+    // 10 dic 2026 · cofres-fuera: el contador de cofres y Festejos ya no existen (salían en blanco). Una pieza que no está acá se omite (data-omitidas).
+    'ranking': '/overlays/ranking.html?remoto',
+    'chat': '/vivo/overlay-chat.html?remoto', 'subathon': '/vivo/overlay-subathon.html?remoto', 'meta': '/vivo/overlay-meta.html?remoto',
+    'recompensas': '/overlays/recompensas.html?vista', 'top-regalo': '/overlays/top-regalo.html?vista', 'top-racha': '/overlays/top-regalo.html?vista&modo=racha', 'torneo': '/torneo/torneo.html?vista',
+    'cofre-regalos': '/overlays/cofre-regalos.html?vista', 'marco-camara': '/overlays/marco-camara.html?vista', 'lluvia': '/overlays/lluvia.html?vista', 'busqueda': '/overlays/busqueda.html?vista',
+    'noticias': '/overlays/noticias.html?vista', 'ultimos': '/vivo/overlay-ultimos.html?remoto', 'ultima-donacion': '/vivo/overlay-ultimos.html?remoto&o=ultima-donacion',
+    'ultimo-sub': '/vivo/overlay-ultimos.html?remoto&o=ultimo-sub', 'divisor': '/overlays/divisor.html?vista',
+  };
+  const NOMBRES = { 'chat': 'Chat', 'subathon': 'Extensible', 'meta': 'Meta', 'ultimos': 'Donaciones', 'ultima-donacion': 'Última donación', 'ultimo-sub': 'Último sub', 'carrusel-sonidos': 'Regalos',
+    'ahora-suena': 'Música', 'juega': 'Juega conmigo', 'encuesta': 'Encuesta', 'ranking': 'Ranking', 'top-regalo': 'Top regalos', 'top-racha': 'Top rachas', 'cofres': 'Cofres',
+    'torneo': 'Torneo', 'recompensas': 'Sígueme', 'seguidor-twitch': 'Seguidor', 'seguidor-tiktok': 'Seguidor', 'alertas': 'Alertas', 'festejos': 'Festejos', 'cofres-tiktok': 'Cofres', 'festejos-tiktok': 'Festejos',
+    'se-busca': 'Se busca', 'cofre-regalos': 'Cofre', 'marco-camara': 'Marco', 'lluvia': 'Lluvia', 'busqueda': 'Búsqueda', 'noticias': 'Noticias', 'divisor': 'Divisor' };
+  // lienzo NATURAL de cada pieza (ancho × alto, los tamaños recomendados de cada overlay); los que traen estilo dependen de él
+  const LIENZO = {
+    'juega': { lista: [420, 890], franja: [1080, 510], tarjeta: [900, 616] },
+    'encuesta': { horizontal: [900, 760], columnas: [820, 720], vertical: [460, 640] },
+    'meta': [620, 140], 'chat': [440, 760], 'subathon': [620, 220], 'ultimos': [1280, 240], 'ultima-donacion': [700, 240], 'ultimo-sub': [700, 240], 'carrusel-sonidos': [1080, 160],
+    'cofres': [620, 220], 'cofres-tiktok': [620, 220], 'torneo': [620, 220], 'top-regalo': [600, 600], 'top-racha': [600, 600], 'ranking': [440, 560], 'seguidor-twitch': [600, 600], 'seguidor-tiktok': [600, 600],
+    'alertas': [600, 600], 'recompensas': [600, 600], 'cofre-regalos': [560, 700], 'marco-camara': [520, 300], 'busqueda': [600, 340], 'noticias': [1080, 200], 'festejos': [1920, 1080],
+  };
+  const ESTILO_DE = { 'juega': ['estiloJuega', 'lista'], 'encuesta': ['estiloEncuesta', 'horizontal'] };   // clave de config y estilo de fábrica
+  let TODO = {};                                                     // última config completa que llegó (la de cada pieza vive ahí)
+  const estiloDe = (p) => { const d = ESTILO_DE[p.id]; if (!d) return null; const t = LIENZO[p.id], v = (TODO[p.id] || {})[d[0]]; return t[v] ? v : d[1]; };
+  const lienzoDe = (p) => { const t = LIENZO[p.id]; if (!t) return null; return Array.isArray(t) ? t : t[estiloDe(p)]; };
+  const nombreDe = (p) => NOMBRES[p.id] || p.id;
+  const tabla = () => (REMOTO ? REM : LOCAL);
+  // cada fuente de OBS puede vivir en su propio subdominio (<id>.skalix.localhost:PUERTO) para no compartir el cupo de conexiones: si ESTE rotador corre en uno
+  // (rotador.skalix.localhost), cada pieza carga en el suyo; si no (127.0.0.1 en la vista previa de la app, o /vivo/ online) se queda en el mismo origen
+  const SUBDOMINIO = /\.skalix\.localhost$/.test(location.hostname);
+  const origenDe = (p) => { const u = urlDe(p); try { return new URL(u, location.href).origin; } catch (e) { return location.origin; } };
+  const urlDe = (p) => {
+    const base = tabla()[p.id]; if (!base) return null;
+    const q = [];
+    if (VISTA && !REMOTO) { q.push(p.id === 'ahora-suena' ? 'demo' : 'vista'); if (SKX_MU) q.push('muestra=1'); }   // 9 dic 2026 · tarjeta 402: las piezas también en muestra (las que lo entienden dejan de moverse solas)
+    if (p.id === 'meta' && p.cfgId) q.push('m=' + encodeURIComponent(p.cfgId));
+    const es = estiloDe(p); if (es) q.push('estilo=' + es);
+    q.push('piel=' + pielActual());
+    const ruta = base + (base.indexOf('?') >= 0 ? '&' : '?') + q.join('&');
+    return SUBDOMINIO && !REMOTO ? location.protocol + '//' + p.id + '.skalix.localhost' + (location.port ? ':' + location.port : '') + '/' + ruta : ruta;
+  };
+
+  const DEMO_PIEZAS = [{ id: 'meta' }, { id: 'encuesta' }];
+  const limpiarPiezas = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object' && typeof x.id === 'string')
+    .map((x) => { const o = { id: x.id }; if (typeof x.cfgId === 'string' && /^[a-z0-9-]{1,40}$/i.test(x.cfgId)) o.cfgId = x.cfgId; return o; }).slice(0, 8);
+
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const raiz = document.getElementById('raiz');
+  const ajustarU = () => document.documentElement.style.setProperty('--u', (innerWidth / 1312) + 'px');
+  ajustarU(); addEventListener('resize', ajustarU);
+
+  // ---- estado del rotador ----
+  let piezas = [], idx = 0, timer = 0, tIni = 0, faltan = 0, progEls = [], cuerpo = null, ind = null, claveEscena = '', claveInd = '', omitidas = [];
+  const vivos = new Map();                       // índice de pieza → { slot, f, p }: como MUCHO 2 (la actual y la siguiente)
+  const memoria = {};                            // último mensaje de cada tipo (online), para las piezas recién creadas
+  let vis = null, act = null, cfgTimer = 0;
+  const oculto = () => document.hidden || (vis === false && act !== true) || (act === false && vis !== true) || (typeof SKX !== 'undefined' && !!SKX.oculto);
+  const cadaMs = () => (DEMO && !CFG.piezas.length ? 5000 : Math.max(5, Math.min(600, Number(CFG.cadaSeg) || 20)) * 1000);   // demo de ejemplo: cada 5 s
+
+  // avisa a una pieza si está a la vista (pausa/reanuda lo suyo)
+  // OJO: con subdominio la pieza es de OTRO origen: nada de contentWindow.document; todo por postMessage ({skxOculto:true|false})
+  function avisarPieza(i, visible) {
+    const v = vivos.get(i); if (!v) return;
+    try { v.f.contentWindow.postMessage({ skxOculto: !visible }, v.origen); } catch (e) { }
+    if (v.origen !== location.origin) return;
+    try {                                    // mismo origen: además, directo (así también pausan las piezas sin el aviso por mensaje)
+      const w = v.f.contentWindow; if (!w || !w.document || !w.document.body) return;
+      if (typeof w.__skxOculto === 'function') w.dispatchEvent(new w.CustomEvent('obsSourceVisibleChanged', { detail: { visible: visible } }));
+      else w.document.body.classList.toggle('oculto', !visible);
+    } catch (e) { /* aún sin cargar */ }
+  }
+  const avisarTodas = () => vivos.forEach((v, i) => avisarPieza(i, !oculto() && i === idx));
+  // online: a la pieza recién creada se le da lo último que llegó de cada tipo
+  const reproducir = (v) => Object.keys(memoria).forEach((k) => { try { v.f.contentWindow.postMessage({ [k]: memoria[k] }, v.origen); } catch (e) { } });
+
+  // ---- escena: iframes ----
+  // el iframe toma el lienzo natural de su pieza y se escala (contain, centrado, sin recortar) al área de contenido; sin dato de lienzo, ocupa toda el área
+  function encajar(f, p) {
+    const t = lienzoDe(p), aw = cuerpo ? cuerpo.clientWidth : 0, ah = cuerpo ? cuerpo.clientHeight : 0;
+    if (!t || !aw || !ah) { f.style.width = '100%'; f.style.height = '100%'; f.style.marginLeft = f.style.marginTop = '0'; f.style.left = f.style.top = '0'; f.style.transform = 'none'; return; }
+    f.style.width = t[0] + 'px'; f.style.height = t[1] + 'px'; f.style.left = '50%'; f.style.top = '50%';
+    f.style.marginLeft = (-t[0] / 2) + 'px'; f.style.marginTop = (-t[1] / 2) + 'px'; f.style.transform = 'scale(' + Math.min(aw / t[0], ah / t[1]) + ')';
+  }
+  function crear(i) {
+    if (vivos.has(i)) return vivos.get(i);
+    const p = piezas[i], slot = el('div', 'p espera'), f = document.createElement('iframe');
+    f.setAttribute('scrolling', 'no'); f.setAttribute('allowtransparency', 'true'); f.setAttribute('title', nombreDe(p));
+    const v = { slot: slot, f: f, p: p, origen: origenDe(p) };
+    f.addEventListener('load', () => { avisarPieza(i, !oculto() && i === idx); reproducir(v); });
+    slot.appendChild(f); cuerpo.appendChild(slot); encajar(f, p); f.src = urlDe(p); vivos.set(i, v); return v;
+  }
+  function destruir(i) { const v = vivos.get(i); if (!v) return; vivos.delete(i); v.f.removeAttribute('src'); v.slot.remove(); }   // al salir el iframe se cierran su SSE y su config
+  const reencajar = () => vivos.forEach((v) => encajar(v.f, v.p));
+
+  function armarEscena() {
+    const lista = [], om = [];
+    const src = CFG.piezas.length ? CFG.piezas : ((VISTA || DEMO) && !REMOTO ? DEMO_PIEZAS : []);
+    limpiarPiezas(src).forEach((p) => { if (tabla()[p.id]) lista.push(p); else om.push(p.id); });
+    omitidas = om; document.documentElement.setAttribute('data-omitidas', om.join(','));
+    if (om.length) { try { console.warn('rotador: piezas que no se cargan (otro origen o desconocidas): ' + om.join(', ')); } catch (e) { } }
+    const k = JSON.stringify(lista) + '|' + pielActual() + '|' + REMOTO + '|' + lista.map((p) => estiloDe(p)).join(',');
+    if (k === claveEscena) return false;
+    claveEscena = k; piezas = lista; idx = 0;
+    clearTimeout(timer); timer = 0;
+    Array.from(vivos.keys()).forEach(destruir);
+    raiz.textContent = ''; cuerpo = null; ind = null; claveInd = '';
+    if (!piezas.length) return true;
+    const w = el('div', 'esc'); w.id = 'cuerpo'; cuerpo = w;
+    return true;
+  }
+  function llenarEscena() { if (cuerpo && piezas.length && !vivos.size) crear(0).slot.className = 'p espera on'; }   // al principio vive SOLO la primera pieza
+
+  // ---- indicador ----
+  function armarIndicador() {
+    const est = estiloActual(), k = est + '|' + piezas.map(nombreDe).join('|');
+    document.body.classList.toggle('est-c', est === 'marco' && piezas.length > 1);
+    if (cuerpo) cuerpo.className = 'esc' + (CFG.transicion === 'deslizar' ? ' desl' : '');
+    cuerpo && (cuerpo.id = 'cuerpo');
+    raiz.className = '';
+    if (k === claveInd && ind !== undefined && raiz.firstChild) { return; }
+    claveInd = k; progEls = [];
+    raiz.textContent = '';
+    if (!cuerpo) return;
+    if (piezas.length < 2) { raiz.appendChild(cuerpo); return; }     // una sola pieza: sin indicador
+    if (est === 'puntitos') {
+      raiz.appendChild(cuerpo);
+      const a = el('div', 'ind a'), l1 = el('div', 'ln'), l2 = el('div', 'ln d'), pts = el('div', 'pts'), pr = el('div', 'prog');
+      piezas.forEach((p, i) => pts.appendChild(el('div', 'pt' + (i === idx ? ' on' : ''))));
+      l2.appendChild(pr); progEls.push(pr); a.appendChild(l1); a.appendChild(pts); a.appendChild(l2); raiz.appendChild(a); ind = a;
+    } else if (est === 'pestanas') {
+      const b = el('div', 'ind b');
+      piezas.forEach((p, i) => b.appendChild(el('div', 'tb' + (i === idx ? ' on' : ''), nombreDe(p))));
+      raiz.appendChild(b); raiz.appendChild(cuerpo); ind = b;
+    } else {
+      raiz.appendChild(el('div', 'mf')); raiz.appendChild(cuerpo);
+      const c = el('div', 'ind c'), tr = el('div', 'tr'), pr = el('div', 'prog'), sg = el('div', 'sg');
+      tr.appendChild(pr); progEls.push(pr); c.appendChild(tr); sg.appendChild(document.createTextNode('Sigue: ')); sg.appendChild(el('b', '', nombreDe(piezas[(idx + 1) % piezas.length]))); c.appendChild(sg);
+      raiz.appendChild(c); raiz.appendChild(el('div', 'mb')); ind = c;
+    }
+  }
+  function marcarActiva() {
+    if (!ind) return;
+    ind.querySelectorAll('.pt').forEach((n, i) => n.classList.toggle('on', i === idx));
+    ind.querySelectorAll('.tb').forEach((n, i) => n.classList.toggle('on', i === idx));
+    const b = ind.querySelector('.sg b'); if (b) b.textContent = nombreDe(piezas[(idx + 1) % piezas.length]);
+  }
+
+  // ---- el turno: 1 transición CSS de transform (la línea) y 2 setTimeout (crear la siguiente 2 s antes; cambiar) ----
+  function empezarLinea(ms) {
+    progEls.forEach((pr) => {
+      pr.style.transition = 'none'; pr.style.transform = 'scaleX(0)';
+      if (VISTA && !DEMO) { pr.style.transform = 'scaleX(.3)'; return; }                                           // vista quieta: un avance de ejemplo
+      if (liviano()) { pr.style.transform = 'scaleX(' + ((idx + 1) / piezas.length) + ')'; return; }               // sin movimiento: línea fija «turno / total»
+      void pr.offsetWidth;
+      pr.style.transition = 'transform ' + (ms / 1000) + 's linear'; pr.style.transform = 'scaleX(1)';
+    });
+  }
+  const animsDe = (f) => progEls.forEach((pr) => { try { pr.getAnimations().forEach(f); } catch (e) { } });
+  const puedeRodar = () => piezas.length > 1 && !(VISTA && !DEMO) && !oculto();
+  function correr() {
+    clearTimeout(timer); timer = 0;
+    if (!puedeRodar()) return;
+    const sig = (idx + 1) % piezas.length; tIni = Date.now();
+    if (!vivos.has(sig) && faltan > 2050) { const espera = faltan - 2000; timer = setTimeout(() => { timer = 0; faltan -= espera; crear(sig); correr(); }, espera); }
+    else { crear(sig); timer = setTimeout(() => { timer = 0; siguiente(); }, Math.max(30, faltan)); }
+  }
+  function turno() {
+    clearTimeout(timer); timer = 0;
+    if (piezas.length < 2 || (VISTA && !DEMO)) return;
+    faltan = cadaMs(); empezarLinea(faltan);
+    if (oculto()) { animsDe((a) => a.pause()); return; }
+    correr();
+  }
+  function pausar() { if (!timer) return; clearTimeout(timer); timer = 0; faltan = Math.max(0, faltan - (Date.now() - tIni)); animsDe((a) => a.pause()); }
+  function reanudar() { if (timer || !puedeRodar()) return; animsDe((a) => a.play()); correr(); }
+  function mostrar(i) {
+    if (i === idx) return;
+    const sale = idx, vs = vivos.get(sale), ve = crear(i);
+    ve.slot.className = 'p on';
+    if (vs) vs.slot.className = 'p sale';
+    idx = i; marcarActiva(); avisarTodas();
+    setTimeout(() => { if (sale !== idx) destruir(sale); }, liviano() ? 0 : 560);   // la que sale se destruye después de la transición
+  }
+  function siguiente() { timer = 0; mostrar((idx + 1) % piezas.length); turno(); }
+
+  // ---- reconstruir según la config ----
+  function rehacer() {
+    const nueva = armarEscena();
+    armarIndicador();
+    if (nueva) { llenarEscena(); avisarTodas(); }
+    reencajar();
+    if (piezas.length >= 2) { if (nueva || !timer) turno(); }
+    else { clearTimeout(timer); timer = 0; }
+    document.body.classList.toggle('liviano', liviano());
+  }
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : c;
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    let cambio = false;
+    if (c[ID]) { const antes = JSON.stringify(piezas.map(estiloDe)); TODO = c; if (antes !== JSON.stringify(piezas.map(estiloDe))) cambio = true; }   // cambió el estilo de alguna pieza: cambia su lienzo
+    if (Array.isArray(m.piezas)) { const n = limpiarPiezas(m.piezas); if (JSON.stringify(n) !== JSON.stringify(CFG.piezas)) { CFG.piezas = n; cambio = true; } }
+    if (m.cadaSeg != null && isFinite(Number(m.cadaSeg)) && Number(m.cadaSeg) !== CFG.cadaSeg) { CFG.cadaSeg = Number(m.cadaSeg); cambio = true; timer && (clearTimeout(timer), timer = 0); }
+    if (m.transicion === 'fundido' || m.transicion === 'deslizar') { if (CFG.transicion !== m.transicion) { CFG.transicion = m.transicion; cambio = true; } }
+    if (typeof m.estiloRotador === 'string' && ESTILOS.indexOf(m.estiloRotador) >= 0 && CFG.estiloRotador !== m.estiloRotador) { CFG.estiloRotador = m.estiloRotador; cambio = true; }
+    if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0 && CFG.piel !== m.piel) { CFG.piel = m.piel; aplicarPiel(); cambio = true; }
+    if (cambio || !raiz.firstChild) rehacer();
+  }
+
+  // ---- mensajes: todo lo que llega se reenvía a TODAS las piezas vivas (y se recuerda el último de cada tipo) ----
+  addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    for (const v of vivos.values()) if (v.f.contentWindow === ev.source) return;     // lo que mandan las piezas no vuelve a ellas
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.skx) return;   // 9 dic 2026 · tarjeta 402: el pedido de ejemplo y el «listo» son del rotador, no se reenvían ni se recuerdan para las piezas
+    if (d.config) { cerrarRed(); tomarConfig(d.config); }
+    Object.keys(d).forEach((k) => { const x = d[k]; if (!(x && typeof x === 'object' && x.tipo === 'sorteo-ganador') && k !== 'sorteoGanador') memoria[k] = x; });   // los avisos de un solo uso (el giro) no se repiten
+    vivos.forEach((v) => { try { v.f.contentWindow.postMessage(d, v.origen); } catch (e) { } });
+  });
+  addEventListener('resize', reencajar);
+  // eventos de OBS: se reenvían como visibilidad de cada pieza (la que no está a la vista queda pausada)
+  addEventListener('obsSourceVisibleChanged', (e) => { vis = !!(e.detail && e.detail.visible); alOculto(); });
+  addEventListener('obsSourceActiveChanged', (e) => { act = !!(e.detail && e.detail.active); alOculto(); });
+  const alOculto = () => { if (oculto()) pausar(); else reanudar(); avisarTodas(); };
+  addEventListener('skx-oculto', alOculto); document.addEventListener('visibilitychange', alOculto);
+  addEventListener('skx-liviano', () => { if (raiz.firstChild) { document.body.classList.toggle('liviano', liviano()); if (piezas.length > 1) turno(); } });
+
+  function cerrarRed() { clearInterval(cfgTimer); }   // 24 nov: el rotador no abre SSE propio (antes tiraba «es is not defined»)
+  const arrancar = () => {
+    if (VISTA || DEMO || REMOTO) {
+      if (REMOTO && !DEMO) return;                      // online: la config llega por postMessage
+      rehacer();
+      if (VISTA && !DEMO) {
+        skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { if (piezas.length > 1) siguiente(); }, ms: 1200 });   // 9 dic 2026 · tarjeta 402: el evento de ejemplo pasa a la pieza siguiente
+        return;
+      }
+    }
+    if (VISTA || REMOTO) return;
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    cfg(); cfgTimer = setInterval(cfg, 5000);
+  };
+  const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Poppins"'), document.fonts.load('600 25px "Poppins"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin;
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+/* ------------------------------------------------------------------ */
+/* Moderar Twitch desde el chat unificado (1.9.38, archivo propio 1.9.40) */
+/* ------------------------------------------------------------------ */
+/* Lo usan En vivo (vivo.html, con las variables de tema.css/estilo.css) y el
+   panel de chat de OBS de siempre (overlay-chat.html?panel, online o local),
+   que define esas mismas variables. El marcado lo pone vivo-moderar.js. */
+.sk-m.chat.twitch { position: relative; }
+.vm-barra { position: absolute; top: 4px; right: 6px; display: flex; gap: 2px; padding: 3px; border-radius: 9px;
+            background: var(--s-elevado, #15121c); border: 1px solid var(--linea-media); box-shadow: 0 6px 18px rgba(0,0,0,.5);
+            opacity: 0; transform: translateY(-2px); pointer-events: none; transition: opacity .12s, transform .12s; z-index: 2; }
+.sk-m:hover > .vm-barra, .sk-m:focus-within > .vm-barra { opacity: 1; transform: none; pointer-events: auto; }
+.vm-barra button { flex: none !important; width: auto !important; min-height: 26px; padding: 4px 7px; display: inline-flex; align-items: center; gap: 5px;
+                   background: transparent; border: 0; border-radius: 6px; color: var(--txt-2); font-size: 11.5px; cursor: pointer; }
+.vm-barra button:hover { background: rgba(255,255,255,.07); color: var(--txt); }
+.vm-barra button[data-a="banear"]:hover, .vm-barra button.confirma { background: rgba(255,90,79,.16); color: #ff8a80; }
+.vm-barra svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vm-menu { position: relative; display: inline-flex; }
+.vm-opc { position: absolute; top: 100%; right: 0; display: none; flex-direction: column; padding: 4px; margin-top: 4px; border-radius: 9px;
+          background: var(--s-elevado, #15121c); border: 1px solid var(--linea-media); box-shadow: 0 10px 24px rgba(0,0,0,.6); }
+.vm-menu:hover .vm-opc, .vm-menu:focus-within .vm-opc { display: flex; }
+.vm-opc button { justify-content: flex-start; white-space: nowrap; }
+.sk-m.borrado .sk-txt { opacity: .45; text-decoration: line-through; }
+.sk-borr { font: 700 9.5px var(--f-mono); font-style: normal; text-transform: uppercase; letter-spacing: .06em; padding: 1px 5px; border-radius: 4px;
+           margin-left: 4px; vertical-align: 1px; background: rgba(255,90,79,.16); color: #ff8a80; }
+.vm-banda { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+            font-size: 12px; color: var(--txt-2); background: rgba(145,70,255,.1); border: 1px solid rgba(145,70,255,.3); }
+.vm-banda[hidden] { display: none; }
+.vm-ir { flex: none; font-weight: 600; font-size: 12px; color: #fff; background: #9146FF; padding: 6px 12px; border-radius: 8px; text-decoration: none; }
+.vm-deshacer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 7px 10px; border-radius: 9px;
+               font-size: 12px; color: var(--txt-2); background: var(--s-elevado, #15121c); border: 1px solid var(--linea-media); }
+.vm-deshacer[hidden] { display: none; }
+.vm-deshacer button { flex: none !important; width: auto !important; padding: 4px 10px; font-size: 12px; min-height: 26px; }
+.vm-caja { margin-top: 10px; display: grid; gap: 7px; }
+.vm-caja[hidden] { display: none; }
+.vm-escribir { display: flex; gap: 6px; position: relative; }
+/* 1.9.40: la lista de comandos con / */
+.vm-sug { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); max-height: 300px; overflow-y: auto; z-index: 5; padding: 5px;
+          background: var(--s-elevado, #15121c); border: 1px solid var(--linea-media); border-radius: 12px; box-shadow: 0 -12px 30px rgba(0,0,0,.55); }
+.vm-sug[hidden] { display: none; }
+.vm-sug button { display: grid; grid-template-columns: minmax(0, auto) 1fr; gap: 2px 12px; width: 100% !important; flex: none !important; text-align: left;
+                 padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--txt-2); cursor: pointer; font: inherit; }
+.vm-sug button[aria-selected="true"], .vm-sug button:hover { background: rgba(145,70,255,.18); color: var(--txt); }
+.vm-sug b { font: 600 12.5px var(--f-mono); color: var(--txt); white-space: nowrap; }
+.vm-sug b i { font-style: normal; font-weight: 400; color: var(--txt-4); }
+.vm-sug span { font-size: 12px; color: var(--txt-3); align-self: center; }
+.vm-sug .vm-uso { display: block; padding: 7px 9px; font-size: 12px; color: var(--txt-3); }
+.vm-sug .vm-uso b { margin-right: 6px; }
+.vm-escribir input { flex: 1; min-width: 0; background: var(--relleno); border: 1px solid var(--linea-media); border-radius: 10px; color: var(--txt);
+                     font: inherit; font-size: 13px; padding: 9px 11px; outline: 0; }
+.vm-escribir input:focus { border-color: #9146FF; }
+.vm-escribir select, .vm-par select { background: var(--relleno); border: 1px solid var(--linea-media); border-radius: 9px; color: var(--txt-2);
+                     font: inherit; font-size: 12px; padding: 0 8px; width: auto; }
+.vm-escribir select[hidden] { display: none; }
+.vm-escribir .principal { flex: none !important; width: auto !important; padding: 8px 16px; font-size: 13px; background: #9146FF; border-color: #9146FF; color: #fff; }
+.vm-fila { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.vm-et { font: 600 10.5px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--txt-4); margin-right: 2px; }
+.vm-par { display: inline-flex; gap: 3px; align-items: stretch; }
+.vm-par select { min-height: 26px; padding: 0 4px; font-size: 11px; }
+.vm-chip { flex: none !important; width: auto !important; min-height: 26px; padding: 4px 10px; font-size: 11.5px; border-radius: 999px;
+           background: transparent; border: 1px solid var(--linea-media); color: var(--txt-3); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.vm-chip:hover { color: var(--txt); border-color: var(--txt-4); }
+.vm-chip[aria-pressed="true"] { background: rgba(145,70,255,.2); border-color: #9146FF; color: #fff; }
+.vm-chip.peligro:hover, .vm-chip.peligro.confirma { background: rgba(255,90,79,.14); border-color: rgba(255,90,79,.5); color: #ff8a80; }
+
+/* 1.9.67 · Enviar a: Twitch · TikTok · Los dos */
+.vm-destino { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.vm-destino .vm-et { margin-right: 4px; }
+.vm-destino button { border: 1px solid var(--linea-media); background: transparent; color: var(--txt-3); border-radius: 99px; padding: 4px 10px; font: 600 11.5px var(--f-ui, system-ui); cursor: pointer; }
+.vm-destino button:hover { color: var(--txt); }
+.vm-destino button[aria-pressed="true"][data-destino="twitch"] { background: rgba(145,70,255,.18); border-color: #9146FF; color: #fff; }
+.vm-destino button[aria-pressed="true"][data-destino="tiktok"] { background: rgba(254,44,85,.16); border-color: #FE2C55; color: #fff; }
+.vm-destino button[aria-pressed="true"][data-destino="dos"] { background: linear-gradient(90deg, rgba(145,70,255,.2), rgba(254,44,85,.2)); border-color: var(--acento-ink, #c08cff); color: #fff; }

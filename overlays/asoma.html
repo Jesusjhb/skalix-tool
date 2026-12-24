@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 16 dic 2026 · mismo envoltorio de fetch que el resto de los overlays (tarjeta 527): en la web /config-overlay no existe; si responde 404 o no es JSON, se calla 5 min.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Papoi que se asoma · Skalix</title>
+<style>
+  /* 16 dic 2026 · tarjeta 640 · PAPOI QUE SE ASOMA. Fuente de navegador de toda la escena (transparente). Papoi (la mascota) se asoma por un borde de la pantalla
+     (abajo, arriba, izquierda o derecha), saluda y se vuelve a esconder. Sin WebGL: imágenes + CSS + animaciones WAAPI.
+     Lienzo: se diseña a 1920 × 1080 y se escala (transform: scale) pero se estira hasta los bordes reales de la fuente, así el corte recto del dibujo siempre queda pegado al borde.
+     Dibujos (arte/): asoma-abajo.png (492×346), asoma-abajo-saluda.png (496×451), asoma-arriba.png (433×414), asoma-costado.png (267×516, corte a la DERECHA; la izquierda lo espeja).
+     Parámetros: ?demo (se muestra enseguida y se repite) · ?vista (vista previa de la app: todo llega por postMessage) · ?borde=abajo|arriba|izquierda|derecha · ?seg=N (segundos que se queda)
+       · ?tam=chico|normal|grande · ?saluda=0|2|3 (solo abajo) · ?texto=… (globito; vacío = sin globito) · ?liviano=1 · ?fondo=verde.
+     Ajustes (config-overlays.js, id 'asoma'): bordeAsoma, minutosAsoma, conSeguidorAsoma, conRegaloAsoma, segAsoma, tamAsoma, saludaAsoma, vecesAsoma, textoAsoma, color (texto del globito), fondo (fondo del globito), letra.
+     Con «Menos movimiento» (prefers-reduced-motion): sin deslizar, rebote ni balanceo: aparece y se va con un fundido, sin saludo. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00ff00; }
+  @font-face { font-family: Poppins; src: url(fuentes/poppins-800.woff2) format('woff2'); font-weight: 800; font-display: swap; }
+  @font-face { font-family: SkxG; src: url(fuentes/Geist-latin.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: SkxU; src: url(fuentes/Unbounded-latin.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url(fuentes/lilita-one-latin.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  :root { --as-txt: #1b1230; --as-fondo: #ffffff; }
+  /* el lienzo mide (ventana / escala) y se escala desde la esquina: equivale a 1920 × 1080 en 16:9 y llega al borde real en cualquier otra proporción */
+  #lienzo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  .asoma { position: absolute; pointer-events: none; will-change: transform, opacity; }
+  .asoma .bal { position: absolute; inset: 0; will-change: transform; }
+  .asoma img { position: absolute; display: block; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .35)); }
+  .asoma img.sal { opacity: 0; transition: opacity .14s ease; }
+  .asoma.saludando img.sal { opacity: 1; }
+  .asoma.saludando img.pap { opacity: 0; }
+  .asoma img.pap { transition: opacity .14s ease; }
+  .globo { position: absolute; z-index: 2; padding: .32em .78em .38em; border-radius: .95em; background: var(--as-fondo); color: var(--as-txt); white-space: nowrap; max-width: 9em; overflow: visible;
+    font: 800 1em/1.15 Poppins, "Segoe UI", sans-serif; box-shadow: 0 .14em .5em rgba(0, 0, 0, .32), 0 0 0 .05em rgba(0, 0, 0, .08); opacity: 0; transform: scale(.4); will-change: transform, opacity; }
+  .globo span { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .globo::after { content: ''; position: absolute; width: .56em; height: .56em; background: var(--as-fondo); border-radius: .08em; }
+  /* dónde queda el globito y hacia dónde apunta su colita, según el borde */
+  .b-abajo .globo { left: 61%; bottom: 82%; transform-origin: 8% 100%; } .b-abajo .globo::after { left: .75em; bottom: -.2em; transform: rotate(45deg); }
+  .b-arriba .globo { left: 68%; top: 80%; transform-origin: 8% 0; } .b-arriba .globo::after { left: .75em; top: -.2em; transform: rotate(45deg); }
+  .b-derecha .globo { right: 84%; top: 4%; transform-origin: 100% 100%; } .b-derecha .globo::after { right: .75em; bottom: -.2em; transform: rotate(45deg); }
+  .b-izquierda .globo { left: 84%; top: 4%; transform-origin: 0 100%; } .b-izquierda .globo::after { left: .75em; bottom: -.2em; transform: rotate(45deg); }
+  body.l-gst .globo { font-family: SkxG, "Segoe UI", sans-serif; font-weight: 800; }
+  body.l-unb .globo { font-family: SkxU, SkxG, "Segoe UI Black", sans-serif; font-weight: 800; }
+  body.l-car .globo { font-family: "Lilita One", SkxG, "Segoe UI", sans-serif; font-weight: 400; }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script src="_comun.js"></script>
+<script>
+(() => {
+  const P = new URLSearchParams(location.search);
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const DEMO = P.has('demo'), VISTA = P.has('vista');
+  const ID = P.get('o') || 'asoma';
+  const REDUCIDO = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const BORDES = ['abajo', 'arriba', 'izquierda', 'derecha'], TAMS = ['chico', 'normal', 'grande'];
+  const TAM = { chico: .7, normal: 1, grande: 1.3 };
+  const limpiarTexto = (t) => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const hexOk = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const num = (v, a, b, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
+  // ajustes de fábrica = config-overlays.js (si la config no llega, se ve igual)
+  const CFG = { borde: 'abajo', minutos: 5, conSeguidor: true, conRegalo: false, seg: 6, tam: 'normal', saluda: true, veces: 2, texto: '¡Hola!' };
+  // la URL manda en la vista previa y en las capturas (?demo)
+  if (BORDES.includes(P.get('borde'))) CFG.borde = P.get('borde');
+  if (P.has('seg')) CFG.seg = num(P.get('seg'), 2, 30, 6);
+  if (TAMS.includes(P.get('tam'))) CFG.tam = P.get('tam');
+  if (P.has('saluda')) { const n = num(P.get('saluda'), 0, 3, 2); CFG.saluda = n > 0; CFG.veces = n === 3 ? 3 : 2; }
+  if (P.has('texto')) CFG.texto = limpiarTexto(P.get('texto'));
+  const DE_URL = P.has('borde') || P.has('seg') || P.has('tam') || P.has('saluda') || P.has('texto');   // con parámetros en la URL no se pisa con la config guardada
+  const $l = document.getElementById('lienzo');
+  let K = 1;
+  function medir() {
+    K = Math.max(.1, Math.min(innerWidth / 1920, innerHeight / 1080));
+    $l.style.width = (innerWidth / K).toFixed(1) + 'px'; $l.style.height = (innerHeight / K).toFixed(1) + 'px'; $l.style.transform = 'scale(' + K.toFixed(5) + ')';
+  }
+  medir(); addEventListener('resize', medir);
+  const liviano = () => typeof SKX !== 'undefined' && SKX.liviano;
+
+  // ---------- ajustes del editor (en vivo, sin recargar) ----------
+  let puesto = '', minPuesto = -1;
+  function tomarConfig(c) {
+    const m = c && c[ID]; if (!m || typeof m !== 'object') return;
+    if (!DE_URL) {
+      CFG.borde = BORDES.includes(m.bordeAsoma) ? m.bordeAsoma : 'abajo';
+      CFG.seg = num(m.segAsoma, 2, 30, 6);
+      CFG.tam = TAMS.includes(m.tamAsoma) ? m.tamAsoma : 'normal';
+      CFG.saluda = m.saludaAsoma !== false && m.saludaAsoma !== 'false';
+      CFG.veces = Number(m.vecesAsoma) === 3 ? 3 : 2;
+      CFG.texto = m.textoAsoma == null ? '¡Hola!' : limpiarTexto(m.textoAsoma);
+    }
+    CFG.conSeguidor = m.conSeguidorAsoma !== false && m.conSeguidorAsoma !== 'false';
+    CFG.conRegalo = m.conRegaloAsoma === true || m.conRegaloAsoma === 'true';
+    const min = num(m.minutosAsoma, 0, 600, 5);
+    if (min !== minPuesto) { minPuesto = min; CFG.minutos = min; proximo = Date.now() + min * 60000; }   // al cambiar los minutos se vuelve a contar desde ahora
+    if (typeof SKX !== 'undefined') SKX.aplicarConfig(c, ID);
+    const txt = hexOk(m.color) || '#1b1230', fon = hexOk(m.fondo) || '#ffffff', letra = m.letra === 'Gst' || m.letra === 'Unb' || m.letra === 'Car' ? m.letra : 'Pop';
+    const k = [txt, fon, letra].join('|'); if (k === puesto) return; puesto = k;
+    const r = document.documentElement.style; r.setProperty('--as-txt', txt); r.setProperty('--as-fondo', fon);
+    document.body.classList.remove('l-gst', 'l-unb', 'l-car'); if (letra !== 'Pop') document.body.classList.add('l-' + letra.toLowerCase());
+    if (letra !== 'Pop' && document.fonts && document.fonts.load) document.fonts.load(letra === 'Car' ? '400 40px "Lilita One"' : letra === 'Unb' ? '800 40px SkxU' : '800 40px SkxG').catch(() => { });
+  }
+
+  // ---------- un resorte de verdad: se muestrea en cuadros clave (el rebote nunca pasa del borde, ver REPOSO) ----------
+  const muelle = (t, z, w) => { const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); };
+  const DUR_ENTRA = 1150, DUR_SALE = 560;
+  // REPOSO: en reposo Papoi queda un 9 % «metido» detrás del borde, así el rebote del resorte (máx. ~6,5 %) nunca despega el corte recto del borde de la pantalla
+  const REPOSO = .09;
+  const DIR = { abajo: [0, 1], arriba: [0, -1], izquierda: [-1, 0], derecha: [1, 0] };   // hacia dónde queda «afuera»
+  const ORIGEN = { abajo: '50% 100%', arriba: '50% 0%', izquierda: '0% 50%', derecha: '100% 50%' };   // el balanceo gira desde el borde
+  const desplaza = (b, dim, p) => { const d = DIR[b], f = dim * (1 - p * (1 - REPOSO)); return 'translate(' + (d[0] * f).toFixed(2) + 'px, ' + (d[1] * f).toFixed(2) + 'px)'; };
+  function cuadrosEntrada(b, dim) {
+    const n = liviano() ? 22 : 40, out = [];
+    for (let i = 0; i <= n; i++) { const t = i / n; out.push({ transform: desplaza(b, dim, muelle(t * DUR_ENTRA / 1000, .66, 11)), offset: t }); }
+    return out;
+  }
+  const cuadrosSalida = (b, dim) => [   // un pequeño impulso hacia adentro y se esconde rápido
+    { transform: desplaza(b, dim, 1), offset: 0, easing: 'cubic-bezier(.3,.6,.4,1)' },
+    { transform: desplaza(b, dim, 1.05), offset: .22, easing: 'cubic-bezier(.55,0,.85,.4)' },
+    { transform: desplaza(b, dim, -.02), offset: 1 }];
+
+  // ---------- una aparición ----------
+  const IMG = { abajo: ['arte/asoma-abajo.png', 492, 346], saluda: ['arte/asoma-abajo-saluda.png', 496, 451], arriba: ['arte/asoma-arriba.png', 433, 414], costado: ['arte/asoma-costado.png', 267, 516] };
+  const COLS_X = [.5, .24, .76, .38, .62];   // dónde cae (fracción del ancho o del alto): se reparte en orden, no al azar
+  let turno = 0, enCurso = false;
+  const COLA = [], MAX_COLA = 3;
+  const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+  function armar(b, conSaludo) {
+    const T = TAM[CFG.tam] || 1, A = IMG[b === 'arriba' ? 'arriba' : b === 'abajo' ? 'abajo' : 'costado'], S = IMG.saluda;
+    let w = A[1] * T, h = A[2] * T;
+    if (b === 'abajo' && conSaludo) { w = Math.max(w, S[1] * T); h = Math.max(h, S[2] * T); }
+    const el = document.createElement('div'); el.className = 'asoma b-' + b; el.style.width = w.toFixed(1) + 'px'; el.style.height = h.toFixed(1) + 'px'; el.style.fontSize = (46 * T).toFixed(1) + 'px';
+    const bal = document.createElement('div'); bal.className = 'bal'; bal.style.transformOrigin = ORIGEN[b]; el.appendChild(bal);
+    const poner = (info, cls) => {
+      const im = new Image(); im.alt = ''; im.className = cls; im.draggable = false; im.src = info[0];
+      im.style.width = (info[1] * T).toFixed(1) + 'px'; im.style.height = (info[2] * T).toFixed(1) + 'px';
+      if (b === 'abajo') { im.style.bottom = '0'; im.style.left = ((w - info[1] * T) / 2).toFixed(1) + 'px'; }
+      else if (b === 'arriba') { im.style.top = '0'; im.style.left = ((w - info[1] * T) / 2).toFixed(1) + 'px'; }
+      else { im.style.top = '0'; if (b === 'derecha') im.style.right = '0'; else { im.style.left = '0'; im.style.transform = 'scaleX(-1)'; } }   // izquierda = el costado espejado
+      bal.appendChild(im); return im;
+    };
+    poner(A, 'pap');
+    if (b === 'abajo' && conSaludo) poner(S, 'sal');
+    let globo = null;
+    if (CFG.texto) { globo = document.createElement('div'); globo.className = 'globo'; const s = document.createElement('span'); s.textContent = CFG.texto; globo.appendChild(s); bal.appendChild(globo); }
+    // posición: pegado al borde elegido; a lo largo del borde, una de las columnas de COLS_X
+    const frac = COLS_X[turno++ % COLS_X.length], ancho = $l.offsetWidth || 1920, alto = $l.offsetHeight || 1080;
+    if (b === 'abajo' || b === 'arriba') { el.style[b === 'abajo' ? 'bottom' : 'top'] = '0'; el.style.left = Math.max(40, Math.min(ancho - w - 40, frac * ancho - w / 2)).toFixed(1) + 'px'; }
+    else { el.style[b === 'derecha' ? 'right' : 'left'] = '0'; el.style.top = Math.max(40, Math.min(alto - h - 40, frac * alto - h / 2)).toFixed(1) + 'px'; }
+    return { el, bal, globo, dim: (b === 'abajo' || b === 'arriba') ? h : w };
+  }
+  async function asomar() {
+    const b = CFG.borde, conSaludo = b === 'abajo' && CFG.saluda && !REDUCIDO, veces = CFG.veces;
+    const { el, bal, globo, dim } = armar(b, conSaludo);
+    // dónde está lo que se ve: las imágenes tienen que estar listas antes de deslizar (si no, entraría vacío)
+    const imgs = Array.from(el.querySelectorAll('img')); $l.appendChild(el);
+    await Promise.race([Promise.all(imgs.map((i) => i.decode ? i.decode().catch(() => { }) : Promise.resolve())), dormir(1500)]);
+    // cuánto se queda: lo pedido, o lo que haga falta para que entren los saludos completos
+    const SAL_ON = 820, SAL_OFF = 480, saludo0 = 420;
+    const quieto = Math.max(CFG.seg * 1000, conSaludo ? saludo0 + veces * (SAL_ON + SAL_OFF) + 500 : 0);
+    let balanceo = null;
+    if (REDUCIDO) {
+      el.style.transform = desplaza(b, dim, 1);
+      await el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, fill: 'forwards' }).finished.catch(() => { });
+    } else {
+      el.style.transform = desplaza(b, dim, 0);
+      const ent = el.animate(cuadrosEntrada(b, dim), { duration: DUR_ENTRA, easing: 'linear', fill: 'forwards' });
+      // un pequeño balanceo mientras está afuera: gira un par de grados desde el borde (el 9 % de reposo tapa cualquier hueco)
+      if (!liviano()) setTimeout(() => { try { balanceo = bal.animate([{ transform: 'rotate(-1.6deg) translate(0,0)' }, { transform: 'rotate(1.6deg) translate(' + (b === 'izquierda' || b === 'derecha' ? '0,-5px' : '-5px,0') + ')' }], { duration: 2600, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' }); } catch (e) { } }, 700);
+      await ent.finished.catch(() => { });
+      el.style.transform = desplaza(b, dim, 1); ent.cancel();
+    }
+    // globito: aparece con un resorte corto
+    if (globo) setTimeout(() => { try { globo.animate(REDUCIDO ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.1)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }], { duration: REDUCIDO ? 250 : 420, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }); } catch (e) { } }, 250);
+    // saludo (solo abajo): alterna asoma-abajo y asoma-abajo-saluda 2 o 3 veces
+    if (conSaludo) for (let i = 0; i < veces; i++) { setTimeout(() => el.classList.add('saludando'), saludo0 + i * (SAL_ON + SAL_OFF)); setTimeout(() => el.classList.remove('saludando'), saludo0 + i * (SAL_ON + SAL_OFF) + SAL_ON); }
+    await dormir(quieto);
+    // sale: el globito se esconde antes y Papoi vuelve por donde vino
+    if (globo) { try { globo.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 220, fill: 'forwards' }); } catch (e) { } }
+    el.classList.remove('saludando');
+    if (REDUCIDO) await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).finished.catch(() => { });
+    else { await dormir(150); await el.animate(cuadrosSalida(b, dim), { duration: DUR_SALE, fill: 'forwards' }).finished.catch(() => { }); }
+    if (balanceo) try { balanceo.cancel(); } catch (e) { }
+    el.remove();
+  }
+  // ---------- cola: una a la vez, hasta 3 esperando ----------
+  async function siguiente() {
+    if (enCurso || !COLA.length) return;
+    enCurso = true; COLA.shift();
+    try { await asomar(); } catch (err) { console.error(err); }
+    enCurso = false;
+    if (COLA.length) setTimeout(siguiente, 900);
+    else if (DEMO && !VISTA) setTimeout(() => { encolar(); }, 1800);   // la demo se repite sola
+  }
+  function encolar() {
+    if (document.hidden) return;
+    if (COLA.length >= MAX_COLA) return;   // si ya hay 3 esperando, la nueva se pierde (no se acumulan sin fin)
+    COLA.push(1); siguiente();
+  }
+
+  // ---------- cuándo aparece ----------
+  let proximo = Date.now() + 5 * 60000;
+  const esPrueba = (ev) => !!(ev.prueba || (ev.usuario && (ev.usuario.id === 'prueba' || ev.usuario.nombre === 'Prueba de Skalix')));
+  function alEvento(ev) {
+    if (!ev || typeof ev !== 'object') return;
+    if (ev.tipo === 'seguidor' && (CFG.conSeguidor || esPrueba(ev))) encolar();
+    else if (ev.tipo === 'regalo' && (CFG.conRegalo || esPrueba(ev))) encolar();   // «Probar en OBS» manda un regalo de prueba: siempre se ve
+  }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.tipo === 'demo' && !enCurso && !COLA.length) encolar();   // la vista previa repite el ejemplo: si ya hay uno, no se apila
+    if (e.data.seguidor) alEvento(P.has('o') ? { tipo: 'seguidor', usuario: e.data.seguidor } : { tipo: 'seguidor', prueba: true });   // online es un seguidor real (respeta conSeguidorAsoma); en el editor es la prueba
+    if (e.data.regalo) alEvento(Object.assign({}, e.data.regalo, { tipo: 'regalo' }));   // 16 dic · online (o.html) manda {regalo: ev}; alEvento respeta conRegaloAsoma
+  });
+  const tic = () => { if (CFG.minutos > 0 && Date.now() >= proximo) { proximo = Date.now() + CFG.minutos * 60000; encolar(); } };
+  if (DEMO) setTimeout(encolar, 600);
+  else if (!VISTA) {
+    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+    conectar({ alEvento });
+    setInterval(tic, 1000);
+  }
+  // 16 dic · online (dentro de o.html: ?vista con &o=<id> en la URL) también corre «cada X minutos»; la vista previa del editor (sin &o=) no
+  if (VISTA && !DEMO && P.has('o')) setInterval(tic, 1000);
+})();
+</script>
+</body>
+</html>

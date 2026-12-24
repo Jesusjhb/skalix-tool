@@ -1,0 +1,1965 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- SEO (7 nov 2026). El titulo lleva las palabras que la gente busca de verdad
+     ("multistream", Twitch, TikTok, OBS): "transmitir en twitch y tiktok al mismo
+     tiempo" casi no se busca (~10/mes por pais). La marca va PRIMERO: quien
+     escucha "Skalix" en un directo y lo googlea tiene que encontrar esto, y
+     Google hoy corrige "skalix" a Scalix/Calix porque no conoce el nombre.
+     12 nov 2026 (auditoría, OK de Chucho): la palabra "multistream" pasó a
+     /multistream-twitch-tiktok/. Con las dos páginas pidiéndola, Google alternaba y
+     ninguna subía. El inicio habla de la app; no volver a ponerla en el título. -->
+<title>Skalix Tool · App gratis para streamers de Twitch y TikTok</title>
+<meta name="description" content="App gratis para Windows para streamers de Twitch y TikTok: overlays, alertas y chat unido. Doble directo con un botón, a pedido.">
+<!-- Search Console (13 nov 2026, cuenta imjexstudio): ⛔ no borrar, Google la vuelve a mirar para
+     mantener la verificación. -->
+<meta name="google-site-verification" content="zqacICqUVpJJqAzpJiKDVyDRR2Ue1xgzxb2ugdyNlF4">
+<!-- 13 nov 2026 (decisión de Chucho): la dirección pública es tool.skalix.com.ar; skalix.com.ar
+     es su link de la bio (proyecto skalix-bio). Canonical, og, JSON-LD y sitemap van a tool.
+     Antes de eso fue skalix.com.ar unas horas (canonical, og, JSON-LD,
+     sitemap). ⛔ skalix-tool.vercel.app sigue sirviendo lo mismo SIN redirección: la usan los
+     overlays que la gente tiene en OBS, el panel de chat y los POST a /api. -->
+<link rel="canonical" href="https://skalix.com.ar/">
+<link rel="alternate" type="text/markdown" href="https://skalix.com.ar/index.md" title="Skalix Tool en Markdown">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/">
+<meta property="og:title" content="Skalix Tool · Overlays, chat y alertas para Twitch y TikTok">
+<meta property="og:description" content="App gratis para Windows: overlays, chat y alertas de Twitch y TikTok. El botón que saca la clave de TikTok y deja OBS listo se activa a pedido. No pide cuenta ni correo.">
+<!-- ⛔ Si se cambia la imagen, subir ?v=N: WhatsApp y Discord guardan la vieja. -->
+<meta property="og:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Skalix Tool: tus alertas, chat y overlays en una sola app. Al lado, el tablero de la app.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Skalix Tool · Overlays, chat y alertas para Twitch y TikTok">
+<meta name="twitter:description" content="App gratis para Windows: overlays, chat y alertas de Twitch y TikTok. El botón que saca la clave de TikTok y deja OBS listo se activa a pedido.">
+<meta name="twitter:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta name="twitter:image:alt" content="Skalix Tool: tus alertas, chat y overlays en una sola app. Al lado, el tablero de la app.">
+<meta name="theme-color" content="#08060f">
+<!-- Datos estructurados. ⛔ Sin aggregateRating ni reseñas: no hay, y no se
+     inventan. Sin softwareVersion: sale una version por dia y quedaria vieja. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://skalix.com.ar/#web",
+      "url": "https://skalix.com.ar/",
+      "name": "Skalix Tool",
+      "alternateName": ["Skalix", "SkalixTool"],
+      "inLanguage": "es",
+      "publisher": { "@id": "https://skalix.com.ar/#skalix" }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://skalix.com.ar/#skalix",
+      "name": "Skalix",
+      "alternateName": ["SkalixFN", "imskalix"],
+      "url": "https://skalix.com.ar/",
+      "sameAs": [
+        "https://www.twitch.tv/skalixfn",
+        "https://www.youtube.com/@imskalix",
+        "https://www.tiktok.com/@imskalix",
+        "https://github.com/Jesusjhb/skalix-tool",
+        "https://skalix.com.ar/"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://skalix.com.ar/#app",
+      "name": "Skalix Tool",
+      "url": "https://skalix.com.ar/",
+      "description": "App gratis para Windows para streamers de Twitch y TikTok: overlays, alertas y chat unido. El botón que saca la clave de TikTok y deja OBS listo con las dos salidas se activa a pedido.",
+      "applicationCategory": "MultimediaApplication",
+      "applicationSubCategory": "Streaming",
+      "operatingSystem": "Windows 10, Windows 11",
+      "inLanguage": "es",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "downloadUrl": "https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe",
+      "releaseNotes": "https://github.com/Jesusjhb/skalix-tool/releases",
+      "screenshot": "https://skalix.com.ar/img/tablero.jpg",
+      "image": "https://skalix.com.ar/img/og/inicio.jpg?v=3",
+      "featureList": [
+        "Doble directo en Twitch y TikTok con OBS y Aitum Vertical, con un botón que se activa a pedido",
+        "Saca la clave de emisión de TikTok con un botón que se activa a pedido",
+        "Diagnóstico de la PC y la red con la configuración recomendada para OBS",
+        "Revisión de la configuración real de OBS",
+        "Chat de Twitch y TikTok en un solo lugar, con moderación de Twitch",
+        "Overlays para OBS: alertas, top regalo, subathon y metas",
+        "Bot que lee el chat en voz alta",
+        "Historial de directos"
+      ],
+      "author": { "@id": "https://skalix.com.ar/#skalix" }
+    }
+  ]
+}
+</script>
+<!-- Preguntas frecuentes: el MISMO texto que la sección #preguntas. Si cambia una, cambian las dos. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "¿Es gratis de verdad?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Sí. Se descarga y se usa sin pagar, sin cuenta y sin correo. Gratis tienes hasta 10 alertas encendidas a la vez, y para la mayoría de los directos alcanza. La hice para transmitir yo. La base es gratis y Pro ayuda a que siga creciendo." } },
+    { "@type": "Question", "name": "¿Qué necesito instalar?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Si sales solo en TikTok, TikTok LIVE Studio: no hace falta OBS. Para Twitch y TikTok a la vez: OBS Studio y el complemento Aitum Vertical (arma el vertical de TikTok). Se pueden usar gratis, y la app los busca en tu PC y te ayuda a bajarlos si falta alguno. Tu cuenta de TikTok tiene que tener el LIVE habilitado. Para transmitir desde OBS, TikTok también tiene que darle ese permiso, y no depende de Skalix." } },
+    { "@type": "Question", "name": "¿Por qué Windows dice que me protegió?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Porque el instalador no está firmado con un certificado de pago, y sin esa firma Windows avisa con cualquier programa, sea bueno o malo. Toca “Más información” y después “Ejecutar de todas formas”. Si quieres, súbelo antes a VirusTotal." } },
+    { "@type": "Question", "name": "¿Se lleva mis claves de Twitch o TikTok?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Las claves de emisión y los tokens quedan en tu PC. A Skalix le llega solo lo necesario: tus usuarios, la versión de la app y lo que elegiste en «¿Qué quieres hacer?» (y tu contacto, si lo dejas)." } },
+    { "@type": "Question", "name": "¿Funciona en Mac?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Es para Windows 10 y 11." } }
+  ]
+}
+</script>
+<link rel="preload" as="image" href="/img/portada/tablero-880.webp" imagesrcset="/img/portada/tablero-880.webp 880w, /img/portada/tablero.webp 1760w" imagesizes="(max-width:700px) 100vw, 880px" fetchpriority="high">
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): Unbounded (títulos y números),
+     Geist (interfaz) y Geist Mono. Servidas desde /fuentes, las mismas de la app. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Montserrat-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/charla.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script src="/charla.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* =====================================================================
+   Skalix Tool · web nueva (en armado, 11 nov 2026)
+   Sistema de diseño Skalix aprobado: Unbounded (títulos y números), Geist
+   (interfaz) y Geist Mono; negro con UNA gota de violeta.
+   Hero = opción B de ChatGPT (tarjeta dividida, haz de luz, "COFRES HOY")
+   con el menú en píldora de la opción A. Calcado midiendo sobre la imagen.
+   ===================================================================== */
+@font-face { font-family: "Unbounded"; src: url("/fuentes/Unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("/fuentes/Geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/fuentes/GeistMono-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  /* fondos */
+  --bg-000: #08060f; --bg-100: #0e0b16; --bg-200: #15121f; --bg-300: #1e1a2a; --bg-400: #28233a;
+  /* bordes */
+  --line-100: rgba(255, 255, 255, .08); --line-200: rgba(255, 255, 255, .14);
+  /* texto */
+  --text-100: #f6f4fa; --text-200: #c2bccd; --text-300: #948ea2;
+  /* acento: una gota */
+  --accent: #9500ff; --accent-hover: #a01aff; --accent-pressed: #7a00d4; --accent-text: #c08cff;
+  --accent-soft: rgba(149, 0, 255, .16); --accent-line: rgba(177, 68, 255, .55);
+  --focus: #c08cff;
+  /* estados (y premio) */
+  --success: #2fcf94; --warning: #ffc53d;
+  /* tipos */
+  --display: "Unbounded", "Geist", system-ui, sans-serif;
+  --sans: "Geist", "Segoe UI", system-ui, sans-serif;
+  --mono: "Geist Mono", Consolas, monospace;
+  /* movimiento: una sola curva */
+  --curva: cubic-bezier(.2, 0, 0, 1);
+  /* sombras */
+  --shadow-raised: 0 12px 32px -8px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
+  --glow-accent: 0 8px 28px -6px rgba(149, 0, 255, .65);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 96px; scroll-behavior: smooth;
+       /* 12 nov (Chucho): sin barra de scroll a la vista; la rueda va suave con /suave.js */
+       scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg-000); color: var(--text-100); font: 400 16px/1.6 var(--sans);
+       -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.saltar { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 14px; border-radius: 10px;
+          background: var(--bg-300); color: var(--text-100); font: 600 14px/1 var(--sans); }
+.saltar:focus { top: 16px; }
+
+/* ---------- botones ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px;
+       font: 600 15px/1 var(--sans); white-space: nowrap; cursor: pointer;
+       transition: background-color 120ms var(--curva), box-shadow 120ms var(--curva), transform 120ms var(--curva); }
+.btn-1 { background: var(--accent); color: #fff; box-shadow: var(--glow-accent); }
+.btn-1:hover { background: var(--accent-hover); }
+.btn-1:active { background: var(--accent-pressed); transform: translateY(1px); }
+
+/* ---------- menú en píldora (opción A) ---------- */
+.menu { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 60;
+        width: min(960px, calc(100% - 32px)); height: 56px; padding: 0 9px 0 28px;
+        display: flex; align-items: center; gap: 24px; border-radius: 999px;
+        background: rgba(14, 11, 22, .72); border: 1px solid var(--line-100);
+        -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+        box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .8); }
+.marca { font: 600 20px/1 var(--display); letter-spacing: -.02em; color: var(--text-100); }
+/* 14 nov 2026: el logo mide 20 px de alto; la zona de clic suma 6 px arriba y abajo, sin cambiar cómo se ve */
+a.marca { position: relative; }
+a.marca::after { content: ""; position: absolute; inset: -6px -4px; }
+.marca img { display: block; height: 30px; width: auto; }   /* 9 dic: el logo aprobado (2 dic) en lugar de la palabra */
+.menu-links { display: flex; gap: 8px; margin-inline: auto; }
+.menu-links a { padding: 8px 14px; border-radius: 10px; font: 500 15px/1 var(--sans); color: var(--text-200);
+                transition: color 120ms var(--curva), background-color 120ms var(--curva); }
+.menu-links a:hover { color: var(--text-100); background: rgba(255, 255, 255, .05); }
+.menu .btn-1 { height: 38px; padding: 0 18px; box-shadow: none; }
+
+/* ---------- hero (opción B) ---------- */
+.hero { position: relative; padding: 88px 24px 0; overflow-x: clip; }
+/* resplandor de la página, debajo de la tarjeta (el de la imagen B) */
+.hero::after { content: ""; position: absolute; left: 50%; bottom: -120px; width: 1100px; height: 320px; transform: translateX(-38%);
+               background: radial-gradient(closest-side, rgba(149, 0, 255, .22), transparent); pointer-events: none; z-index: -1; }
+.tarjeta { position: relative; max-width: 1344px; margin-inline: auto; border-radius: 20px;
+           background: #0b0814; border: 1px solid rgba(190, 150, 255, .16);
+           display: grid; grid-template-columns: minmax(0, 430fr) minmax(0, 837fr); align-items: center;
+           padding: 56px 22px 96px 52px; container-type: inline-size; }
+
+.texto { position: relative; z-index: 1; min-width: 0; padding-right: 24px; container-type: inline-size; }
+/* Obertura (Moxen): el fondo de líneas de la tarjeta (lo dibuja /obertura.js) */
+.ob-fondo { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+/* Obertura: el título se ve entero desde el primer cuadro y encima le pasa una ola, letra a letra
+   (las parte el script pegado al <h1>). 12 nov 2026, revisión UX: antes cada letra subía desde una
+   máscara y la portada salía vacía casi un segundo. ⛔ Ningún cuadro de la ola esconde letras: el
+   0 % y el 100 % son la letra en su lugar, y con «both» la espera también. */
+.hero h1 .ob-palabra { display: inline-block; vertical-align: top; }
+.hero h1 .ob-letra { display: inline-block; }
+.anim .hero h1 .ob-letra { animation: ob-ola 620ms cubic-bezier(.33, 1, .68, 1) both; animation-delay: calc(60ms + var(--i) * 26ms); }
+@keyframes ob-ola { 0% { transform: none; } 36% { transform: translateY(-.1em); } 100% { transform: none; } }
+/* el imán: lo mueve /obertura.js cuadro a cuadro (sin la transición de transform del .btn) */
+.hero .btn-1[data-iman] { transition: background-color 120ms var(--curva), box-shadow 120ms var(--curva); }
+.hero .btn-1[data-iman] .bj-txt { display: inline-grid; }
+.insignia { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 22px; border-radius: 999px;
+            border: 1px solid var(--accent-line); background: rgba(149, 0, 255, .06);
+            font: 500 16px/1 var(--sans); color: var(--text-100); white-space: nowrap; }
+.insignia i { width: 3px; height: 3px; border-radius: 50%; background: var(--text-300); }
+/* Tres renglones fijos, como en la imagen: "Twitch y / TikTok a / la vez".
+   "Twitch y" mide 4,99 em en Unbounded 600 con este interletrado: 19,6cqi entra justo. */
+.hero h1 { margin: 28px 0 0; font: 600 clamp(30px, 10.4cqi, 66px)/1.02 var(--display); letter-spacing: -.035em; color: var(--text-100); }
+.hero h1 span { display: block; }
+.bajada { margin: 28px 0 0; font: 400 22px/1.4 var(--sans); color: var(--text-200); }
+.bajada strong { font-weight: 600; color: var(--text-100); }
+.hero .btn-1 { margin-top: 40px; height: 58px; padding: 0 30px; font-size: 20px; }
+.letra-chica { margin: 14px 0 0 3px; font: 400 16px/1.4 var(--sans); color: var(--text-300); }
+
+/* la app y su luz */
+.vitrina { position: relative; min-width: 0; }
+.ventana { position: relative; z-index: 2; border-radius: 14px; overflow: hidden; background: var(--bg-000);
+           border: 1px solid rgba(170, 120, 255, .30);
+           box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .4); }
+.ventana img { width: 100%; aspect-ratio: 1600 / 1000; object-fit: cover; }
+/* haz de luz: baja desde arriba de la página hasta el borde de la ventana */
+.haz { position: absolute; left: 50%; bottom: 100%; width: 2px; height: 520px; transform: translateX(-50%); z-index: 1;
+       background: linear-gradient(to bottom, rgba(196, 140, 255, .55), #d9b6ff 70%, #fff);
+       box-shadow: 0 0 10px 2px rgba(149, 0, 255, .7), 0 0 34px 8px rgba(149, 0, 255, .35); pointer-events: none; }
+.haz::after { content: ""; position: absolute; left: 50%; bottom: -14px; width: 420px; height: 46px; transform: translateX(-50%);
+              background: radial-gradient(closest-side, rgba(190, 120, 255, .75), rgba(149, 0, 255, .25) 55%, transparent); }
+.vitrina::after { content: ""; position: absolute; left: 4%; right: 4%; bottom: -40px; height: 90px; z-index: 0;
+                  background: radial-gradient(closest-side, rgba(149, 0, 255, .55), transparent); filter: blur(6px); pointer-events: none; }
+
+/* tarjeta flotante de cofres */
+.cofres-hoy { position: absolute; z-index: 3; left: -39px; bottom: -63px; width: 151px; padding: 18px 0 16px 22px;
+              border-radius: 16px; background: rgba(20, 16, 28, .94); border: 1px solid rgba(170, 120, 255, .38);
+              box-shadow: var(--shadow-raised);
+              -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.cofres-hoy span { display: block; font: 600 13px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--text-200); }
+.cofres-hoy b { display: block; margin-top: 12px; font: 600 50px/1 var(--display); letter-spacing: -.03em; color: var(--warning);
+                font-variant-numeric: tabular-nums; text-shadow: 0 0 22px rgba(255, 197, 61, .25); }
+.anim .cofres-hoy b.sube { animation: sube 520ms var(--curva); }
+@keyframes sube { 0% { transform: translateY(10px); opacity: 0; } 60% { transform: translateY(-3px); opacity: 1; } 100% { transform: none; } }
+
+/* ⛔ La portada no tiene entrada (12 nov 2026, revisión UX): la insignia, la bajada, «Descargar» y la
+   captura se pintan en el primer cuadro. Antes arrancaban transparentes y «Descargar» se veía recién
+   a ~0,8 s. Lo único que se mueve al abrir es la ola del título. */
+@media (prefers-reduced-motion: reduce) {
+  .anim .cofres-hoy b.sube { animation: none; opacity: 1; transform: none; }
+  .anim .legajo .lj, .anim .legajo.sellado .lj-sello { transition: none; }
+  .anim .hero h1 .ob-letra { animation: none; transform: none; }
+}
+
+/* =====================================================================
+   SECCIONES · cada una calcada de su imagen de ChatGPT (11 nov 2026)
+   ===================================================================== */
+.seccion { position: relative; padding: clamp(96px, 11vw, 144px) 24px 0; }
+.ancho { max-width: 1200px; margin-inline: auto; }
+.ceja { display: block; font: 600 13px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--text-300); }
+.seccion h2 { margin: 14px 0 0; font: 600 clamp(30px, 4.3vw, 56px)/1.05 var(--display); letter-spacing: -.03em; color: var(--text-100); text-wrap: balance; }
+.seccion .intro { margin: 18px 0 0; max-width: 62ch; font-size: 18px; line-height: 1.55; color: var(--text-200); text-wrap: pretty; }
+.centro { text-align: center; }
+.centro .intro { margin-inline: auto; }
+.panel { position: relative; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .14); }
+.tarj { border-radius: 16px; background: var(--bg-200); border: 1px solid var(--line-100); box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 18px 40px -24px rgba(0, 0, 0, .8); }
+.enlace { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font: 600 15px/1 var(--sans); color: var(--accent-text); }
+.enlace:hover { color: var(--text-100); }
+.ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* revelado al bajar: solo si el JS confirma que anda (ver el script) */
+.anim .rev { opacity: 0; transform: translateY(18px); transition: opacity 600ms var(--curva), transform 600ms var(--curva); }
+.anim .rev.visto { opacity: 1; transform: none; }
+
+/* ---------- 03 · Retablo (Moxen, 12 nov): las tres funciones a la vista ----------
+   De moxen-retablo se portó el movimiento, no la piel: una luz común enciende el borde de las
+   celdas donde está el mouse (cruza de una a otra sin cortes) y cada celda se arma UNA vez al
+   aparecer. Los números son los de la app en la PC de Chucho (capturas del 5 nov), nunca
+   inventados. Nada en bucle; con «reducir movimiento» todo queda quieto en su lugar final. */
+.retablo { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.rt-celda { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 22px; min-width: 0;
+            padding: 30px 30px 28px; border-radius: 20px; background: linear-gradient(180deg, #120e1c, #0c0913);
+            box-shadow: inset 0 0 0 1px rgba(190, 150, 255, .12), 0 18px 40px -24px rgba(0, 0, 0, .8); }
+.rt-celda::before, .rt-celda::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+/* el borde se enciende donde está el mouse, aunque esté en la celda de al lado */
+.rt-celda::before { z-index: 3; padding: 1px; background: radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(214, 186, 255, .85), transparent 70%);
+                    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+                    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.rt-celda::after { z-index: -1; background: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(149, 0, 255, .1), transparent 70%); }
+@media (hover: none) { .rt-celda::before, .rt-celda::after { display: none; } }
+.etiqueta { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 999px; background: var(--accent-soft);
+            border: 1px solid var(--accent-line); font: 500 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
+.rt-celda .etiqueta { align-self: flex-start; }
+.rt-celda h3 { margin: 0; font: 600 clamp(22px, 2.3vw, 30px)/1.1 var(--display); letter-spacing: -.025em; text-wrap: balance; }
+.rt-txt p { margin: 10px 0 0; font-size: 16px; line-height: 1.55; color: var(--text-200); text-wrap: pretty; }
+.rt-b .rt-txt, .rt-c .rt-txt { margin-top: auto; }
+
+/* A · Diagnóstico: ocupa el ancho; las tres alternativas y la captura real */
+.rt-a { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 36px; align-items: center; padding: 34px; }
+.rt-izq { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.rt-opciones { position: relative; }
+.rt-opciones ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rt-opciones li { position: relative; z-index: 1; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
+                  padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line-100); transition: border-color .3s var(--curva), background-color .3s var(--curva); }
+.rt-opciones b { font: 600 16px/1.25 var(--sans); color: var(--text-100); }
+.rt-opciones code { grid-column: 2 / -1; font: 500 13.5px/1.3 var(--mono); color: var(--text-300); }
+.rt-opciones em { font: 600 10.5px/1 var(--mono); font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text);
+                  padding: 5px 8px; border-radius: 6px; background: var(--accent-soft); transition: transform .45s cubic-bezier(.34, 1.56, .64, 1), opacity .25s; }
+.rt-radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .3); display: grid; place-items: center; transition: border-color .3s var(--curva); }
+.rt-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-text); transform: scale(0); transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+.rt-opciones li.sel { border-color: var(--accent-line); background: rgba(149, 0, 255, .12); }
+.rt-opciones li.sel .rt-radio { border-color: var(--accent-text); }
+.rt-opciones li.sel .rt-radio::after { transform: scale(1); }
+/* con JS, la elegida la marca una pastilla que viaja con rebote */
+.rt-pastilla { position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: 0; border-radius: 14px; pointer-events: none; opacity: 0;
+               background: rgba(149, 0, 255, .13); border: 1px solid var(--accent-line); box-shadow: 0 0 32px -10px rgba(149, 0, 255, .7);
+               transition: transform .62s cubic-bezier(.34, 1.4, .64, 1), height .3s var(--curva); }
+.rt-opciones.viva .rt-pastilla { opacity: 1; }
+.rt-opciones.viva li.sel { border-color: transparent; background: none; }
+.rt-opciones.viva li:not(.sel) em { transform: scale(.6); opacity: 0; }
+.rt-opciones.quieta .rt-pastilla, .rt-opciones.quieta li, .rt-opciones.quieta .rt-radio::after { transition: none; }
+.rt-captura { margin: 0; border-radius: 12px; overflow: hidden; background: var(--bg-000); border: 1px solid rgba(170, 120, 255, .28);
+              box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .9); }
+.rt-captura img { width: 100%; height: auto; }
+
+/* B · Revisión: el medidor de subida y las cuatro luces */
+.rt-vista { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: center; }
+.rt-medidor { position: relative; width: 190px; max-width: 100%; }
+.rt-medidor svg { display: block; width: 100%; overflow: visible; fill: none; stroke-linecap: round; }
+.rt-pista { stroke: rgba(255, 255, 255, .08); stroke-width: 10; }
+.rt-valor { stroke: var(--success); stroke-width: 10; stroke-dasharray: 100 100; stroke-dashoffset: 4;
+            filter: drop-shadow(0 0 8px rgba(47, 207, 148, .4)); transition: stroke-dashoffset 1.3s var(--curva); }
+.rt-medidor div { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
+.rt-medidor b { display: block; font: 600 38px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); font-variant-numeric: tabular-nums; }
+.rt-medidor span { display: block; margin-top: 4px; font-size: 13px; color: var(--text-300); }
+.rt-luces { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rt-luces li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-100); background: rgba(255, 255, 255, .02);
+               font: 500 11.5px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-300); }
+.rt-luces b { margin-left: auto; font: 600 14px/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: var(--text-100); white-space: nowrap; }
+.rt-luces i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 10px rgba(47, 207, 148, .7);
+              transition: transform .5s cubic-bezier(.34, 1.8, .5, 1); }
+.rt-luces li:nth-child(2) i { transition-delay: .5s; } .rt-luces li:nth-child(3) i { transition-delay: .64s; } .rt-luces li:nth-child(4) i { transition-delay: .78s; }
+.rt-luces li:nth-child(1) i { transition-delay: .36s; }
+.rt-veredicto { display: flex; align-items: center; gap: 10px; margin: 0; font: 500 15px/1.4 var(--sans); color: var(--text-100); }
+.rt-veredicto i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 10px rgba(255, 197, 61, .6);
+                  transition: transform .5s cubic-bezier(.34, 1.8, .5, 1) 1s; }
+
+/* C · Historial: los últimos 30 días, una barra por día */
+.rt-kpis { display: flex; flex-wrap: wrap; gap: 8px 30px; }
+.rt-kpis p { margin: 0; display: grid; gap: 6px; }
+.rt-kpis b { font: 600 34px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); font-variant-numeric: tabular-nums; }
+.rt-kpis p > span { font-size: 13.5px; color: var(--text-300); }
+.rt-grafico { position: relative; }
+.rt-barras { height: 104px; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 4px; align-items: end; }
+.rt-barras i { height: max(4px, calc(var(--h) * 100%)); border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, #b44dff, #8a00f0); transform-origin: 50% 100%;
+               transition: transform .7s cubic-bezier(.34, 1.3, .64, 1) calc(var(--n, 0) * 22ms), filter .15s; }
+.rt-barras i.off { background: rgba(255, 255, 255, .12); }
+.rt-barras i.sobre { filter: brightness(1.4); }
+.rt-barras i.off.sobre { background: rgba(255, 255, 255, .24); }
+.rt-dia { position: absolute; bottom: calc(100% + 10px); left: 0; transform: translateX(-50%); padding: 6px 10px; border-radius: 8px; pointer-events: none;
+          background: var(--text-100); color: var(--bg-000); font: 600 12.5px/1 var(--sans); white-space: nowrap; opacity: 0; transition: opacity .15s; }
+.rt-grafico.mira .rt-dia { opacity: 1; }
+.rt-eje { display: flex; justify-content: space-between; margin-top: 10px; font: 500 12px/1 var(--mono); color: var(--text-300); }
+
+/* antes de armarse (lo pone el JS solo si hay movimiento): todo en cero, sin transición */
+.rt-celda.prep .rt-valor { stroke-dashoffset: 100; transition: none; }
+.rt-celda.prep .rt-luces i, .rt-celda.prep .rt-veredicto i { transform: scale(0); transition: none; }
+.rt-celda.prep .rt-barras i { transform: scaleY(0); transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rt-valor, .rt-luces i, .rt-veredicto i, .rt-barras i, .rt-pastilla, .rt-opciones li, .rt-radio::after, .rt-opciones em { transition: none; }
+}
+/* ⛔ La página es color-scheme: dark y los overlays no declaran ninguno: sin esto el
+   navegador les pinta un fondo blanco opaco. Con "light" coinciden y quedan transparentes. */
+.cofres-vivo iframe, .escenario iframe { color-scheme: light; }
+
+/* ---------- 04 · un botón, dos directos (idea de la opción C) ---------- */
+.boton-sec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+.escena { position: relative; aspect-ratio: 1 / .86; display: grid; place-items: center; }
+.escena::before { content: ""; position: absolute; left: 50%; top: 58%; width: 80%; height: 42%; transform: translate(-50%, 0);
+                  background: radial-gradient(closest-side, rgba(149, 0, 255, .38), transparent); pointer-events: none; }
+.encendido { position: relative; z-index: 2; width: clamp(180px, 22vw, 250px); aspect-ratio: 1; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+             background: radial-gradient(circle at 50% 32%, #c99bff 0%, #9a2bff 30%, #6a0fd0 58%, #2a0752 100%);
+             box-shadow: inset 0 8px 22px rgba(255, 255, 255, .38), inset 0 -22px 44px rgba(18, 0, 40, .85),
+                         0 0 0 12px rgba(149, 0, 255, .10), 0 0 0 13px rgba(200, 150, 255, .35),
+                         0 30px 80px -12px rgba(149, 0, 255, .65), 0 0 140px rgba(149, 0, 255, .30);
+             transition: transform 200ms var(--curva), filter 200ms var(--curva); -webkit-tap-highlight-color: transparent; }
+.encendido:hover { filter: brightness(1.08); }
+.encendido:active { transform: scale(.97); }
+.encendido svg { position: absolute; inset: 0; margin: auto; width: 40%; height: 40%; fill: none; stroke: #f6ecff; stroke-width: 2.4; stroke-linecap: round;
+                 filter: drop-shadow(0 0 10px rgba(230, 200, 255, .9)); }
+/* aro que se llena al mantener apretado */
+.encendido .aro { position: absolute; inset: -22px; width: auto; height: auto; transform: rotate(-90deg); filter: none; opacity: 0; transition: opacity 150ms var(--curva); }
+.encendido.llenando .aro { opacity: 1; }
+.encendido .aro circle { fill: none; stroke: #e2c6ff; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.encendido.llenando .aro circle { transition: stroke-dashoffset 900ms linear; stroke-dashoffset: 0; }
+.estado { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 18px; border-radius: 999px;
+          background: rgba(21, 18, 31, .9); border: 1px solid var(--line-200); font: 600 16px/1 var(--sans); color: var(--text-300); white-space: nowrap;
+          box-shadow: var(--shadow-raised); transition: color 300ms var(--curva), border-color 300ms var(--curva); }
+.estado i { width: 10px; height: 10px; border-radius: 50%; background: var(--bg-400); transition: background-color 300ms var(--curva), box-shadow 300ms var(--curva); }
+.estado b { font-weight: 600; margin-right: -5px; }
+.estado.on { color: var(--text-100); }
+.estado.on.ok i { background: var(--success); box-shadow: 0 0 10px rgba(47, 207, 148, .7); }
+.estado.on.vivo i { background: #ff4d6a; box-shadow: 0 0 10px rgba(255, 77, 106, .8); }
+.estado .apagado { display: inline; } .estado .prendido { display: none; }
+.estado.on .apagado { display: none; } .estado.on .prendido { display: inline; }
+.e1 { left: 2%; top: 16%; } .e2 { right: 0; top: 16%; } .e3 { left: -2%; top: 44%; } .e4 { right: -2%; top: 44%; }
+.pista { position: absolute; z-index: 3; left: 50%; bottom: 6%; transform: translateX(-50%); font: 500 14px/1 var(--sans); color: var(--text-300); white-space: nowrap; }
+.consola { margin-top: 28px; border-radius: 14px; background: #07050c; border: 1px solid var(--line-100); overflow: hidden; }
+.consola-cab { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-bottom: 1px solid var(--line-100); background: var(--bg-100); }
+.consola-cab i { width: 10px; height: 10px; border-radius: 50%; background: var(--bg-400); }
+.consola-cab span { margin-left: 8px; font: 500 12.5px/1 var(--mono); color: var(--text-300); }
+.consola-cuerpo { padding: 16px 18px; display: grid; gap: 9px; font: 400 13.5px/1.5 var(--mono); color: var(--text-200); }
+.consola-cuerpo .t { color: var(--text-300); } .consola-cuerpo .v { color: var(--success); } .consola-cuerpo .a { color: var(--accent-text); }
+.anim .consola-cuerpo > div { opacity: 0; transform: translateY(4px); transition: opacity 260ms var(--curva), transform 260ms var(--curva); }
+.anim .consola-cuerpo > div.on { opacity: 1; transform: none; }
+.nota { margin: 14px 0 0; font-size: 14.5px; color: var(--text-300); }
+/* ---------- Legajo (Moxen): lo que hace el botón, en 4 carpetas ----------
+   Al prender el botón (o la primera vez que se ve) llegan una por una desde abajo y se apilan:
+   de las de atrás solo asoma la cabecera y se oscurecen; la pestaña de cada una cae en escalera.
+   La última, violeta, se abre y le cae el sello EN VIVO. Sin JS: una lista de 4 tarjetas. */
+.legajo { list-style: none; margin: 28px 0 0; padding: 22px 0 0; display: grid; gap: 32px; }
+.lj { position: relative; border-radius: 4px 14px 14px 14px; padding: 14px 18px 16px; background: var(--bg-300); border: 1px solid var(--line-200);
+      box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, .9); }
+.lj::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #06040b; opacity: 0; pointer-events: none; transition: opacity 400ms var(--curva); }
+.lj-pest { position: absolute; bottom: 100%; left: calc(var(--k) * 23%); height: 22px; padding: 0 12px; margin-bottom: -1px; display: flex; align-items: center;
+           border-radius: 8px 8px 0 0; background: inherit; border: 1px solid var(--line-200); border-bottom: 0;
+           font: 600 11.5px/1 var(--mono); letter-spacing: .06em; color: var(--text-300); }
+.lj-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lj h3 { margin: 0; font: 600 16.5px/1.3 var(--sans); color: var(--text-100); }
+.lj p { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--text-200); }
+.lj code { display: block; margin-top: 10px; font: 400 12.5px/1.4 var(--mono); color: var(--text-300); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lj code b { font-weight: 400; color: var(--success); }
+.lj:last-child { background: #2a0a4d; border-color: rgba(177, 68, 255, .6); }
+.lj:last-child .lj-pest { color: #e6d2ff; }
+.lj-sello { position: absolute; right: 16px; top: 12px; padding: 5px 10px 4px; border: 2px solid #ff4d6a; border-radius: 8px; transform: rotate(-8deg);
+            font: 700 14px/1 var(--display); letter-spacing: .06em; color: #ff4d6a; opacity: 0; pointer-events: none; }
+/* con JS: la pila (las carpetas se superponen y dejan ver la cabecera de las de atrás) */
+.anim .legajo { display: block; position: relative; height: calc(var(--alto, 152px) + 3 * 50px + 24px); padding-top: 24px; overflow-x: clip; overflow-y: visible; }
+.anim .legajo .lj { position: absolute; left: 0; right: 0; top: calc(24px + var(--k) * 50px); height: var(--alto, 152px);
+                    opacity: 0; transform: translateY(60px) scale(.98); transform-origin: 50% 0;
+                    transition: opacity 260ms var(--curva), transform 620ms cubic-bezier(.3, 1.45, .5, 1), translate 380ms cubic-bezier(.3, 1.6, .5, 1); }
+.anim .legajo .lj.on { opacity: 1; transform: none; }
+.anim .legajo .lj.cubierta { transform: scale(.985); }
+.anim .legajo .lj.cubierta::before { opacity: .38; }
+.anim .legajo .lj p, .anim .legajo .lj code { transition: opacity 300ms var(--curva); }
+.anim .legajo .lj.cubierta p, .anim .legajo .lj.cubierta code { opacity: 0; }
+/* una de atrás se asoma al pasar el mouse */
+@media (hover: hover) { .anim .legajo .lj.cubierta:hover { translate: 0 -10px; } .anim .legajo .lj.cubierta:hover::before { opacity: .12; } }
+/* la última se abre (el frente se inclina hacia ti) y cae el sello */
+.anim .legajo.sellado .lj:last-child { transform: perspective(900px) rotateX(-4deg); box-shadow: 0 24px 60px -24px rgba(149, 0, 255, .8); }
+.anim .legajo .lj-sello { transform: rotate(-8deg) scale(1.7); transition: opacity 120ms, transform 420ms cubic-bezier(.3, 1.6, .5, 1); }
+.anim .legajo.sellado .lj-sello { opacity: 1; transform: rotate(-8deg) scale(1); }
+.legajo:not(.sellado) .lj-sello { opacity: 0; }
+.anim .legajo.sellado .lj-sello::after { content: ""; position: absolute; inset: -6px; border-radius: 12px; border: 2px solid rgba(255, 77, 106, .5);
+                                          animation: lj-onda 700ms 120ms ease-out both; }
+@keyframes lj-onda { from { opacity: 1; transform: scale(.9); } to { opacity: 0; transform: scale(1.5); } }
+
+
+
+/* ---------- Capítulos (Moxen): un directo en 4 capítulos (#todo) ----------
+   Con JS (.cp-vivo) el escenario se queda fijo mientras bajas: el numeral rueda de 01 a 04 como un
+   tambor, la captura de cada capítulo se aclara mientras la anterior se desenfoca, el título se
+   desarma y se rearma palabra a palabra y una guía de puntos marca dónde vas. El scroll es el de la
+   página (no se toma la rueda). Sin JS o con «reducir movimiento»: los 4 capítulos uno debajo del otro. */
+.cp { margin-top: 40px; }
+.cp-escenario { position: relative; display: grid; gap: 28px; }
+.cp-cap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 40px; align-items: center; }
+.cp-esc { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid rgba(170, 120, 255, .28); background: #050409;
+          box-shadow: 0 40px 90px -40px rgba(149, 0, 255, .55); }
+.cp-esc img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
+.cp-esc img.contener { object-fit: contain; object-position: center; }
+.cp-kicker { margin: 0; font: 500 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
+.cp-cap h3 { margin: 14px 0 0; font: 600 clamp(28px, 3.4vw, 46px)/1.06 var(--display); letter-spacing: -.03em; color: var(--text-100); text-wrap: balance; }
+.cp-cap p.cp-parrafo { margin: 16px 0 0; max-width: 46ch; font-size: 17px; line-height: 1.55; color: var(--text-200); }
+.cp-links { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.cp-numeral, .cp-guia, .cp-fondo { display: none; }
+/* el escenario fijo */
+.cp.cp-vivo { position: relative; height: calc(100svh + (var(--n) - 1) * 90svh); }
+.cp-vivo .cp-escenario { position: sticky; top: 0; height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+                         gap: 48px; align-items: center; padding: 96px 0 40px; }
+.cp-vivo .cp-fondo { display: block; position: relative; grid-column: 2; grid-row: 1; aspect-ratio: 16 / 10; }
+.cp-vivo .cp-fondo .cp-esc { position: absolute; inset: 0; will-change: opacity, filter, transform; }
+.cp-vivo .cp-fondo .cp-esc img { height: 100%; }
+.cp-vivo .cp-textos { grid-column: 1; grid-row: 1; position: relative; align-self: center; min-height: 340px; }
+.cp-vivo .cp-cap { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: block; }
+.cp-vivo .cp-cap .cp-esc { display: none; }
+.cp-vivo .cp-cap h3 .cp-pal { display: inline-block; will-change: opacity, filter, transform; }
+.cp-vivo .cp-numeral { display: flex; align-items: baseline; position: absolute; left: 0; top: 96px; font: 600 clamp(64px, 8vw, 120px)/1 var(--display);
+                       letter-spacing: -.04em; color: transparent; -webkit-text-stroke: 1.5px rgba(192, 140, 255, .55); pointer-events: none; }
+.cp-vivo .cp-tambor { display: inline-block; height: 1em; overflow: hidden; }
+.cp-vivo .cp-tira { display: flex; flex-direction: column; will-change: transform; }
+.cp-vivo .cp-tira i { font-style: normal; height: 1em; }
+.cp-vivo .cp-total { margin-left: 12px; font: 500 15px/1 var(--mono); letter-spacing: .06em; color: var(--text-300); -webkit-text-stroke: 0; }
+.cp-vivo .cp-guia { display: flex; flex-direction: column; align-items: center; gap: 18px; position: absolute; right: -36px; top: 50%; transform: translateY(-50%); }
+.cp-guia::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 50%; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, .1); }
+.cp-guia::after { content: ""; position: absolute; top: 6px; left: 50%; width: 2px; margin-left: -1px; height: calc((100% - 12px) * var(--hilo, 0));
+                  background: var(--accent-text); }
+.cp-guia button { position: relative; z-index: 1; width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .3);
+                  background: var(--bg-000); cursor: pointer; transition: transform 300ms cubic-bezier(.3, 1.8, .5, 1), border-color 200ms, background-color 200ms; }
+.cp-guia button[aria-current="true"] { border-color: var(--accent-text); background: var(--accent-text); transform: scale(1.3); }
+/* 14 nov 2026: zona de clic de 26×26 alrededor del punto, sin cambiar cómo se ve */
+.cp-guia button::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+/* la guía de puntos va por fuera del contenido: solo donde sobra margen */
+@media (max-width: 1299px) { .cp-vivo .cp-guia { display: none; } }
+@media (max-width: 980px) {
+  .cp-cap { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .cp-vivo .cp-escenario { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 18px; padding: 84px 0 24px; align-items: start; }
+  .cp-vivo .cp-fondo { grid-column: 1; grid-row: 1; }
+  .cp-vivo .cp-textos { grid-column: 1; grid-row: 2; min-height: 0; height: 100%; }
+  .cp-vivo .cp-cap { top: 0; transform: none; }
+  .cp-vivo .cp-numeral { position: static; grid-row: 2; grid-column: 1; align-self: end; justify-self: end; font-size: 56px; opacity: .8; }
+  .cp-vivo .cp-guia { display: none; }
+  .cp-cap h3 { font-size: clamp(24px, 6.4vw, 30px); }
+  .cp-cap p.cp-parrafo { font-size: 15.5px; }
+}
+
+/* ---------- 05 · mosaico ---------- */
+.mosaico { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 506fr) minmax(0, 718fr); gap: 20px; }
+.mosaico-der { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; gap: 20px; }
+.mini { grid-column: span 2; padding: 26px 24px; display: flex; flex-direction: column; gap: 6px; transition: border-color 200ms var(--curva), background-color 200ms var(--curva); }
+.mini.ancha { grid-column: span 3; }
+a.mini:hover { border-color: var(--line-200); background: var(--bg-300); }
+/* 12 nov (Chucho): íconos más grandes y con movimiento. Se mueven al pasar el mouse y una vez al aparecer;
+   nunca en bucle. La idea del movimiento es la de lucide-animated, hecha a mano (aquello es React). */
+.mini .ico { width: 52px; height: 52px; padding: 12px; margin-bottom: auto; box-sizing: content-box; overflow: visible;
+             border-radius: 16px; background: rgba(149, 0, 255, .10); border: 1px solid rgba(177, 68, 255, .32);
+             fill: none; stroke: var(--text-100); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ico * { transform-box: fill-box; transform-origin: center; }
+@keyframes capa-arriba { 0%, 100% { transform: none; } 40% { transform: translateY(-3px); } }
+@keyframes capa-abajo { 0%, 100% { transform: none; } 40% { transform: translateY(3px); } }
+@keyframes globo { 0%, 100% { transform: none; } 25% { transform: rotate(-8deg) scale(1.04); } 55% { transform: rotate(6deg); } 80% { transform: rotate(-2deg); } }
+@keyframes dibujar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes salto { 0%, 100% { transform: none; } 35% { transform: translateY(-3px); } 60% { transform: translateY(1px); } }
+@keyframes giro-atras { 0% { transform: none; } 70% { transform: rotate(-380deg); } 100% { transform: rotate(-360deg); } }
+@keyframes aguja { 0% { transform: none; } 100% { transform: rotate(-360deg); } }
+.ico .dib { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.mini:hover .ico .c1, .mini.anima .ico .c1 { animation: capa-arriba 700ms var(--curva); }
+.mini:hover .ico .c3, .mini.anima .ico .c3 { animation: capa-abajo 700ms var(--curva); }
+.mini:hover .ico.globo-i, .mini.anima .ico.globo-i { animation: globo 800ms var(--curva); }
+.mini:hover .ico .dib, .mini.anima .ico .dib { animation: dibujar 900ms var(--curva) both; }
+.mini:hover .ico .mic, .mini.anima .ico .mic { animation: salto 700ms var(--curva); }
+.mini:hover .ico .vuelta, .mini.anima .ico .vuelta { animation: giro-atras 1s var(--curva); }
+.mini:hover .ico .agujas, .mini.anima .ico .agujas { animation: aguja 1s var(--curva); }
+.mini:hover .ico { border-color: var(--accent-line); background: rgba(149, 0, 255, .16); }
+.mini .ico { transition: background-color 200ms var(--curva), border-color 200ms var(--curva); }
+@media (prefers-reduced-motion: reduce) { .ico, .ico * { animation: none !important; } }
+.mini h3 { margin: 18px 0 0; font: 600 22px/1.15 var(--display); letter-spacing: -.02em; }
+.mini p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-200); }
+.grande { padding: 34px 32px 30px; display: flex; flex-direction: column; overflow: hidden; }
+.grande h3 { margin: 0; font: 600 clamp(28px, 3vw, 40px)/1.05 var(--display); letter-spacing: -.03em; }
+.grande p { margin: 14px 0 0; font-size: 16px; line-height: 1.55; color: var(--text-200); }
+.cofres-vivo { position: relative; margin: 28px -8px 18px; aspect-ratio: 620 / 220; --k: 1; }
+.cofres-vivo::before { content: ""; position: absolute; inset: -20% -10%; background: radial-gradient(closest-side, rgba(255, 190, 60, .20), transparent); pointer-events: none; }
+.cofres-vivo iframe { position: absolute; left: 0; top: 0; width: 620px; height: 220px; border: 0; transform-origin: 0 0; transform: scale(var(--k)); background: transparent; }
+.grande .enlace { margin-top: auto; padding-top: 14px; }
+
+/* ---------- 06 · overlays en vivo ---------- */
+.pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 32px; }
+.pills button { appearance: none; cursor: pointer; height: 44px; padding: 0 22px; border-radius: 12px; border: 1px solid var(--line-200); background: transparent;
+                font: 600 16px/1 var(--sans); color: var(--text-200); transition: background-color 200ms var(--curva), color 200ms var(--curva), border-color 200ms var(--curva); }
+.pills button:hover { color: var(--text-100); border-color: rgba(255, 255, 255, .24); }
+.pills button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.escenario { position: relative; margin-top: 32px; height: clamp(320px, 38vw, 480px); overflow: hidden;
+             background: radial-gradient(60% 70% at 50% -10%, rgba(149, 0, 255, .30), transparent 70%), #000; }
+.escenario::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: 0; height: 30%; pointer-events: none;
+                    background: radial-gradient(closest-side at 50% 100%, rgba(149, 0, 255, .25), transparent); }
+.escenario .marco-ov { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; }
+.escenario iframe { display: block; border: 0; background: transparent; }
+.pie-escenario { margin: 14px 0 0; text-align: center; font-size: 14px; color: var(--text-300); }
+
+/* ---------- 07 · por qué confiar ---------- */
+.confianza { margin-top: 48px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; text-align: left; }
+.confianza .tarj { padding: 40px 44px; }
+.confianza h3 { margin: 0; font: 600 clamp(24px, 2.5vw, 32px)/1.12 var(--display); letter-spacing: -.025em; text-wrap: balance; }
+.windows { border-top: 3px solid var(--accent); }
+.pasos { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 14px; }
+.pasos li { display: flex; align-items: center; gap: 16px; font-size: 17px; color: var(--text-100); }
+.pasos b { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--accent-line); font: 600 18px/1 var(--display); color: var(--accent-text); }
+.pasos strong { font-weight: 600; }
+.letra-gris { margin: 22px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--text-300); }
+.no-hace { list-style: none; margin: 18px 0 0; padding: 0; }
+.no-hace li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; padding: 15px 0; border-bottom: 1px solid var(--line-100); }
+.no-hace li:last-child { border-bottom: 0; padding-bottom: 0; }
+.no-hace svg { width: 28px; height: 28px; margin-top: -2px; fill: none; stroke: #ff4d6a; stroke-width: 1.8; stroke-linecap: round;
+               filter: drop-shadow(0 0 6px rgba(255, 77, 106, .45)); }
+.no-hace b { display: block; font-size: 17px; font-weight: 600; color: var(--text-100); }
+.no-hace span { display: block; margin-top: 4px; font-size: 14.5px; line-height: 1.5; color: var(--text-300); }
+.previo { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px 40px; align-items: center; padding: 26px 44px !important; }
+.previo h3 { font-size: 20px; }
+.previo ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.previo li { display: flex; align-items: center; gap: 8px; font-size: 15.5px; color: var(--text-200); }
+.previo li b { color: var(--text-100); font-weight: 600; }
+.previo li svg { width: 18px; height: 18px; fill: none; stroke: var(--success); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.previo p { grid-column: 2; margin: 0; font-size: 14.5px; color: var(--text-300); }
+
+/* ---------- 08 y 09 · cambios y preguntas (dos columnas) ---------- */
+.dos-col { display: grid; grid-template-columns: minmax(0, 420fr) minmax(0, 700fr); gap: 56px; align-items: start; }
+.dos-col h2 { font-size: clamp(28px, 3.3vw, 44px); }
+.linea-tiempo { position: relative; list-style: none; margin: 0; padding: 0 0 0 38px; display: grid; gap: 18px; }
+.linea-tiempo::before { content: ""; position: absolute; left: 7px; top: 30px; bottom: 30px; width: 1px; background: var(--line-200); }
+.version { position: relative; padding: 20px 26px; }
+.version::before { content: ""; position: absolute; left: -37px; top: 28px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg-000); border: 1.5px solid var(--text-300); }
+.version.nueva::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px rgba(149, 0, 255, .9); }
+.version-cab { display: flex; align-items: center; gap: 14px; }
+.version-cab b { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 8px; background: var(--bg-300); border: 1px solid var(--line-200);
+                 font: 500 15px/1 var(--mono); color: var(--text-100); }
+.version-cab span { font-size: 14px; color: var(--text-300); }
+.version p { margin: 10px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.version p + p { margin-top: 6px; font-size: 14.5px; color: var(--text-300); }
+.separador { max-width: 1200px; margin: clamp(80px, 9vw, 112px) auto 0; height: 1px; background: var(--line-100); }
+.preguntas { display: grid; gap: 12px; }
+.preguntas details { border-radius: 14px; background: var(--bg-200); border: 1px solid var(--line-100); transition: border-color 200ms var(--curva); }
+.preguntas details[open] { border-color: var(--line-200); }
+.preguntas summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 24px;
+                     font: 600 17px/1.35 var(--sans); color: var(--text-100); }
+.preguntas summary::-webkit-details-marker { display: none; }
+.preguntas summary svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--text-200); stroke-width: 2; stroke-linecap: round; transition: transform 200ms var(--curva); }
+.preguntas details[open] summary svg { transform: rotate(45deg); }
+.preguntas details p { margin: 0; padding: 0 24px 22px; font-size: 16px; line-height: 1.6; color: var(--text-200); }
+
+/* ---------- 10 · cierre ---------- */
+.cierre { max-width: 1160px; margin-inline: auto; padding: 64px 32px 60px; text-align: center; overflow: hidden; }
+.cierre::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 70%; height: 2px; transform: translateX(-50%);
+                 background: linear-gradient(90deg, transparent, rgba(190, 120, 255, .9), transparent); box-shadow: 0 0 30px 6px rgba(149, 0, 255, .5); }
+.cierre::before { content: ""; position: absolute; left: 50%; bottom: -120px; width: 90%; height: 260px; transform: translateX(-50%);
+                  background: radial-gradient(closest-side, rgba(149, 0, 255, .32), transparent); pointer-events: none; }
+.cierre img { width: clamp(120px, 13vw, 168px); height: auto; margin: 0 auto -6px; position: relative; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .6)); }
+.cierre h2 { margin: 0 !important; position: relative; font-size: clamp(36px, 5.4vw, 72px) !important; }
+.cierre .gratis { display: block; position: relative; font: 600 clamp(56px, 9vw, 120px)/.95 var(--display); letter-spacing: -.04em; color: var(--text-100); }
+.cierre p { position: relative; margin: 18px auto 0; max-width: 60ch; font-size: 18px; color: var(--text-200); }
+.cierre .btn-1 { position: relative; margin-top: 30px; height: 58px; padding: 0 32px; font-size: 19px; }
+.cierre .letra-chica { position: relative; margin: 14px auto 0; font-size: 15px; }
+
+/* ---------- 11 · pie ---------- */
+.pie { padding: 96px 24px 32px; }
+.pie-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); gap: 32px; }
+.pie-cols h2, .pie-cols h4 { margin: 0 0 14px; font: 600 15px/1 var(--sans); color: var(--text-100); }
+.pie-cols a { display: block; padding: 5px 0; font-size: 15px; color: var(--text-300); transition: color 120ms var(--curva); }
+.pie-cols a:hover { color: var(--text-100); }
+.pie-cols p { margin: 0; max-width: 34ch; font-size: 15px; line-height: 1.55; color: var(--text-300); }
+.pie-cols a.marca { display: inline-block; padding: 0; margin-bottom: 14px; font-size: 22px; color: var(--text-100); }
+.pie-cols a.marca img { height: 40px; }
+/* 9 dic · Quién la hizo: Papoi y el texto de «Quiénes somos» (OK de Chucho), antes de «Por qué confiar» */
+.quien { max-width: 1000px; margin-inline: auto; padding: 36px 44px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 36px; align-items: center; }
+.quien img { width: clamp(104px, 11vw, 136px); height: auto; filter: drop-shadow(0 14px 24px rgba(0, 0, 0, .55)); }
+.quien h2 { margin: 0; font: 600 13px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--text-300); }
+.quien p { margin: 14px 0 0; max-width: 60ch; font: 400 clamp(18px, 1.7vw, 21px)/1.6 var(--sans); color: var(--text-100); text-wrap: pretty; }
+@media (max-width: 680px) { .quien { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 28px 22px; gap: 18px; } }
+.firma { margin-top: 56px; container-type: inline-size; }
+.firma b { display: block; font: 600 11.2cqi/1 var(--display); letter-spacing: -.02em; white-space: nowrap; text-align: center;
+           /* ⛔ Con contorno (text-stroke) Unbounded muestra los cruces internos de K, A y X: va con relleno degradado. */
+           color: transparent; background: linear-gradient(180deg, rgba(190, 140, 255, .26), rgba(190, 140, 255, .03) 92%);
+           -webkit-background-clip: text; background-clip: text; user-select: none; }
+.pie-abajo { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13.5px; color: var(--text-300); }
+.pie-abajo .mono { margin-left: auto; font-family: var(--mono); }
+.aviso-epic { margin: 14px 0 0; font-size: 12px; line-height: 1.55; color: var(--text-300); opacity: .8; max-width: 80ch; }
+
+@media (max-width: 980px) {
+  .retablo { grid-template-columns: minmax(0, 1fr); }
+  .rt-a { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 30px 26px; }
+  .boton-sec { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .escena { max-width: 560px; margin-inline: auto; width: 100%; }
+  .mosaico { grid-template-columns: minmax(0, 1fr); }
+  .confianza { grid-template-columns: minmax(0, 1fr); }
+  .previo { grid-template-columns: minmax(0, 1fr); }
+  .previo p { grid-column: auto; }
+  .dos-col { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .pie-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pie-cols > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .seccion { padding-inline: 16px; }
+  .rt-celda, .rt-a { padding: 24px 18px 22px; }
+  .rt-vista { grid-template-columns: minmax(0, 1fr); }
+  .rt-medidor { margin-inline: auto; }
+  .rt-barras { gap: 3px; height: 92px; }
+  .estado { height: 38px; padding: 0 13px; font-size: 13.5px; gap: 8px; }
+  .e1 { left: 0; top: 8%; } .e2 { right: 0; top: 8%; } .e3 { left: 0; top: auto; bottom: 18%; } .e4 { right: 0; top: auto; bottom: 18%; }
+  .mosaico-der { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .mini, .mini.ancha { grid-column: span 1; padding: 20px 18px; }
+  .mini:last-child { grid-column: 1 / -1; }
+  .mini h3 { font-size: 18px; }
+  .grande { padding: 26px 20px 24px; }
+  .pills button { height: 40px; padding: 0 16px; font-size: 14.5px; }
+  .confianza .tarj, .previo { padding: 28px 22px !important; }
+  .cierre { padding: 44px 18px 48px; }
+  .pie { padding-top: 72px; }
+}
+
+/* ---------- celular y tableta ---------- */
+@media (max-width: 980px) {
+  .menu-links { display: none; }
+  .menu { justify-content: space-between; }
+  .tarjeta { grid-template-columns: minmax(0, 1fr); padding: 44px 24px 88px; gap: 48px; }
+  .texto { padding-right: 0; }
+  .hero h1 { font-size: clamp(30px, 10.4cqi, 60px); }
+  .haz { height: 46px; }   /* solo el hueco entre el texto y la app: nunca encima del botón */
+  .haz::after { width: 300px; }
+  .cofres-hoy { left: 12px; bottom: -56px; }
+}
+@media (max-width: 560px) {
+  .hero { padding: 84px 12px 0; }
+  .tarjeta { padding: 32px 18px 76px; border-radius: 18px; gap: 40px; }
+  .haz { height: 38px; }
+  .haz::after { width: 220px; }
+  .insignia { height: 34px; padding: 0 14px; font-size: 13.5px; gap: 8px; }
+  .hero h1 { margin-top: 22px; }
+  .bajada { font-size: 19px; margin-top: 20px; }
+  .hero .btn-1 { width: 100%; height: 54px; font-size: 18px; margin-top: 28px; }
+  .menu { padding-left: 20px; }
+  .cofres-hoy { width: 128px; padding: 14px 0 13px 16px; left: 10px; bottom: -48px; }
+  .cofres-hoy span { font-size: 11px; }
+  .cofres-hoy b { font-size: 40px; margin-top: 9px; }
+}
+/* ============ Portada C2 (tarjeta 85, 9 dic 2026) ============ */
+.c2-lienzo *{box-sizing:border-box;margin:0;padding:0}
+.c2-lienzo img{display:block}
+
+/* Portada C2 «Familia de Papois» con movimiento (9 dic 2026) · calco de la imagen aprobada (9 dic 2026).
+   Todo se mide sobre una hoja de 1024 px de ancho y se escala con --u,
+   para que a 1024 sea idéntica y a 1280/1440 quede centrada (tope 1080). */
+@font-face{font-family:"Montserrat";src:url("/fuentes/Montserrat-latin.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+
+.c2-lienzo{
+  --u:calc(min(100vw, 1080px) / 1024);
+  --violeta:#9500ff;
+  --fondo:#08060f;
+  --texto:#fff;
+  --suave:#cfc6de;
+}
+
+.c2-lienzo{position:relative;overflow:hidden;padding-bottom:calc(37*var(--u));
+  background:
+    radial-gradient(ellipse calc(900*var(--u)) calc(520*var(--u)) at 50% calc(480*var(--u)), rgba(80,0,150,.4), transparent 70%),
+    radial-gradient(ellipse calc(500*var(--u)) calc(700*var(--u)) at 0% calc(520*var(--u)), rgba(120,0,200,.22), transparent 70%),
+    radial-gradient(ellipse calc(500*var(--u)) calc(700*var(--u)) at 100% calc(520*var(--u)), rgba(120,0,200,.22), transparent 70%),
+    radial-gradient(ellipse calc(1100*var(--u)) calc(380*var(--u)) at 50% 100%, rgba(60,0,120,.45), transparent 70%),
+    var(--fondo)}
+
+/* Arco grande de luz del hero: borde de un círculo enorme que se pierde arriba */
+.c2-arco-hero{position:absolute;left:50%;top:calc(60*var(--u));width:calc(1130*var(--u));height:calc(1130*var(--u));margin-left:calc(-565*var(--u));border-radius:50%;
+  border:calc(4*var(--u)) solid #b25cff;
+  box-shadow:0 0 calc(22*var(--u)) calc(4*var(--u)) rgba(160,30,255,.9), 0 0 calc(80*var(--u)) calc(10*var(--u)) rgba(130,0,255,.6), inset 0 0 calc(40*var(--u)) rgba(190,90,255,.7), inset 0 0 calc(130*var(--u)) rgba(130,0,255,.5);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent calc(110*var(--u)),#000 calc(250*var(--u)),#000 calc(560*var(--u)),transparent calc(640*var(--u)));
+          mask-image:linear-gradient(180deg,transparent 0,transparent calc(110*var(--u)),#000 calc(250*var(--u)),#000 calc(560*var(--u)),transparent calc(640*var(--u)));
+  pointer-events:none}
+/* «Piso» de los planes: arco que se abre hacia las esquinas de abajo */
+.c2-arco-pie{position:absolute;left:0;right:0;bottom:0;height:calc(260*var(--u));overflow:hidden;pointer-events:none;
+  background:radial-gradient(ellipse calc(330*var(--u)) calc(120*var(--u)) at 0% 100%,rgba(170,40,255,.75),transparent 72%),radial-gradient(ellipse calc(330*var(--u)) calc(120*var(--u)) at 100% 100%,rgba(170,40,255,.75),transparent 72%)}
+.c2-arco-pie i{position:absolute;left:50%;top:calc(-2745*var(--u));width:calc(3000*var(--u));height:calc(3000*var(--u));margin-left:calc(-1500*var(--u));border-radius:50%;
+  border:calc(5*var(--u)) solid #e3a6ff;
+  box-shadow:0 0 calc(18*var(--u)) calc(4*var(--u)) rgba(190,70,255,1), 0 0 calc(60*var(--u)) calc(14*var(--u)) rgba(150,20,255,.85), 0 0 calc(130*var(--u)) rgba(130,0,255,.7), inset 0 calc(-20*var(--u)) calc(90*var(--u)) rgba(130,0,255,.5);
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(940*var(--u)),rgba(0,0,0,.4) calc(1130*var(--u)),transparent calc(1300*var(--u)),transparent calc(1700*var(--u)),rgba(0,0,0,.4) calc(1870*var(--u)),#000 calc(2060*var(--u)),#000 100%);
+          mask-image:linear-gradient(90deg,#000 0,#000 calc(940*var(--u)),rgba(0,0,0,.4) calc(1130*var(--u)),transparent calc(1300*var(--u)),transparent calc(1700*var(--u)),rgba(0,0,0,.4) calc(1870*var(--u)),#000 calc(2060*var(--u)),#000 100%)}
+/* Franja del escenario donde están parados los Papois */
+.c2-piso{position:absolute;left:0;right:0;top:calc(560*var(--u));height:calc(75*var(--u));pointer-events:none;
+  background:
+    linear-gradient(180deg,transparent 0,rgba(200,100,255,.75) calc(14*var(--u)),rgba(130,20,230,.55) calc(26*var(--u)),rgba(70,0,150,.3) calc(55*var(--u)),transparent 100%)}
+.c2-piso::before{content:"";position:absolute;left:0;right:0;top:calc(14*var(--u));height:calc(2*var(--u));
+  background:linear-gradient(90deg,transparent,rgba(210,150,255,.9) 20%,rgba(230,180,255,1) 50%,rgba(210,150,255,.9) 80%,transparent);filter:blur(calc(1.2*var(--u)))}
+
+.c2-pagina{position:relative;z-index:1;width:calc(1024*var(--u));margin:0 auto}
+
+
+/* Hero */
+.c2-hero{text-align:center}
+.c2-pastilla{display:flex;align-items:center;justify-content:center;gap:calc(10*var(--u));width:calc(317*var(--u));height:calc(37*var(--u));margin:calc(27*var(--u)) auto 0;
+  border:calc(1.5*var(--u)) solid var(--violeta);border-radius:999px;background:rgba(40,10,70,.35);font-size:calc(18*var(--u));font-weight:600;white-space:nowrap}
+.c2-pastilla b{font-weight:600}
+.c2-pastilla i{font-style:normal;color:#b98cf0}
+.c2-lienzo h1{margin-top:calc(15*var(--u));font-family:"Montserrat",sans-serif;font-weight:800;font-size:calc(62*var(--u));line-height:calc(56*var(--u));letter-spacing:-0.02em;text-shadow:0 calc(2*var(--u)) calc(12*var(--u)) rgba(0,0,0,.35)}
+.c2-bajada{margin-top:calc(10*var(--u));font-size:calc(20.6*var(--u));line-height:calc(30*var(--u));color:var(--suave);font-weight:400}
+.c2-btn-descargar{display:flex;align-items:center;justify-content:center;gap:calc(14*var(--u));width:calc(380*var(--u));height:calc(56*var(--u));margin:calc(14*var(--u)) auto 0;margin-left:calc(323*var(--u));
+  border-radius:calc(10*var(--u));background:linear-gradient(180deg,#a52bff 0,#9500ff 45%,#8400e6 100%);font-size:calc(22*var(--u));font-weight:700;
+  box-shadow:0 0 calc(34*var(--u)) rgba(149,0,255,.55), inset 0 1px 0 rgba(255,255,255,.28)}
+.c2-btn-descargar svg{width:calc(22*var(--u));height:calc(22*var(--u));flex:none}
+.c2-nota{margin-top:calc(7*var(--u));font-size:calc(15*var(--u));line-height:calc(20*var(--u));color:#b9b0c9}
+
+/* Hero sin mascotas: el tablero entra en 3D y se endereza con el scroll (JS pone el transform; aquí solo el estado inicial) */
+.c2-piso{display:none}
+.c2-tablero-3d{perspective:1200px;perspective-origin:50% 0;width:calc(880*var(--u));margin:calc(36*var(--u)) 0 0 calc(72*var(--u))}
+.c2-tablero-3d .c2-tablero{margin:0;transform-origin:50% 100%;will-change:transform}
+.c2-tablero-3d{position:relative}
+/* Luz violeta suave debajo del marco (fija, no se mueve con la inclinación) */
+.c2-tablero-3d::after{content:"";position:absolute;left:8%;right:8%;bottom:calc(-34*var(--u));height:calc(70*var(--u));background:radial-gradient(ellipse at center,rgba(149,0,255,.5),transparent 70%);pointer-events:none;z-index:-1}
+.anim .c2-tablero-3d .c2-tablero{transform:rotateX(16deg) scale(.94) translateY(30px)}
+/* Figuras de la familia (misma escala entre sí). --s = px de pantalla por px de la imagen original */
+.c2-resp{display:block;position:relative;width:fit-content;transform-origin:50% 100%;animation:respira var(--d,3.6s) ease-in-out var(--dl,0s) infinite}
+.c2-resp img{display:block;height:calc(var(--a)*var(--s)*var(--u));width:auto;max-width:none;user-select:none;-webkit-user-drag:none}
+/* Respiración: sube 4 px y gira ±1,5°; nunca baja de los pies */
+@keyframes respira{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-4px) rotate(1.5deg)}}
+.c2-tarjetas:not(.c2-vivo) .c2-resp,.c2-tarjetas:not(.c2-vivo) .c2-pal{animation-play-state:paused}
+/* Pantalla del azul: palabras que rotan dentro del rectángulo interior (medido en azul.png: x 76–524, y 42–212 de 598×821) */
+.c2-pantalla{position:absolute;left:12.7%;top:5.1%;width:74.9%;height:20.7%;overflow:hidden;container-type:size;display:grid;place-items:center;pointer-events:none}
+.c2-pal{grid-area:1/1;opacity:0;font:800 11cqw/1 "Montserrat",sans-serif;color:#fff;white-space:nowrap;letter-spacing:-.01em;
+  text-shadow:0 0 .5em rgba(255,255,255,.65),0 0 1.1em rgba(230,160,255,.8);
+  animation:palabra 8s linear infinite;animation-delay:calc(var(--k)*2s)}
+@keyframes palabra{0%{opacity:0;transform:translateY(70%)}2.5%{opacity:1;transform:none}22.5%{opacity:1;transform:none}25%{opacity:0;transform:translateY(-70%)}100%{opacity:0;transform:translateY(-70%)}}
+
+/* Tablero */
+.c2-tablero{position:relative;width:calc(880*var(--u));aspect-ratio:16/10;height:auto;margin:0;border-radius:calc(16*var(--u));overflow:hidden;
+  border:calc(3*var(--u)) solid #8f3fee;background:#0a0a0f;
+  box-shadow:0 0 calc(22*var(--u)) rgba(149,0,255,.55), 0 0 calc(70*var(--u)) rgba(120,0,230,.35)}
+.c2-tablero img{width:100%;height:100%;object-fit:contain}
+
+/* Secciones */
+.c2-lienzo h2{text-wrap:balance;font-family:"Montserrat",sans-serif;font-weight:800;font-size:calc(45*var(--u));line-height:calc(56*var(--u));text-align:center;text-shadow:0 calc(2*var(--u)) calc(14*var(--u)) rgba(0,0,0,.4)}
+.c2-todo h2{margin-top:calc(96*var(--u))}
+/* Tarjetas: una por personaje, 4 × 2, en el mismo ancho de siempre (x 70–955 a 1024) */
+.c2-tarjetas{--s:.24;display:grid;grid-template-columns:repeat(4,calc(207.75*var(--u)));gap:calc(104*var(--u)) calc(18*var(--u));margin:calc(108*var(--u)) 0 0 calc(69*var(--u))}
+.c2-tarjeta{position:relative;height:calc(150*var(--u));perspective:900px}
+/* .c2-inc = la tarjeta visible; es la que se inclina con el puntero (rotateX/Y ±8°) */
+.c2-inc{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:0 calc(6*var(--u)) calc(17*var(--u));text-align:center;border-radius:calc(12*var(--u));
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);transform-style:preserve-3d;
+  transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .45s cubic-bezier(.2,.8,.2,1),background .2s,border-color .3s,box-shadow .3s}
+.c2-tarjeta.c2-mueve .c2-inc{transition:transform .12s linear,background .2s,border-color .3s,box-shadow .3s}
+.c2-inc h3{font-family:"Montserrat",sans-serif;font-weight:700;font-size:calc(21*var(--u));line-height:calc(26*var(--u));white-space:nowrap;transform:translateZ(18px)}
+/* El personaje sale por arriba del borde y vive en otra capa: se adelanta (translateZ) y se corre un poco más que la tarjeta */
+.c2-rec{position:absolute;left:50%;bottom:calc(100% - var(--in)*var(--u));transform:translate3d(calc(-50% + var(--mx,0)*1px),calc(var(--my,0)*1px),52px);transition:transform .45s cubic-bezier(.2,.8,.2,1);
+  height:calc(var(--a)*var(--s)*var(--corte)*var(--u));clip-path:inset(calc(-400*var(--u)) calc(-200*var(--u)) 0 calc(-200*var(--u)));pointer-events:none}
+.c2-tarjeta.c2-mueve .c2-rec{transition:transform .12s linear}
+.c2-rec .c2-resp{transform-origin:50% calc(var(--corte)*100%)}
+.c2-tarjeta[style*="--corte:.72"] .c2-rec{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 22*var(--u)),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 22*var(--u)),transparent);clip-path:none}
+.c2-rec .c2-ent{display:block;transform-origin:50% 100%}
+.c2-rec .c2-pulso,.c2-rec .c2-salto{display:block}
+.c2-rec .c2-salto{transform-origin:50% 100%;transition:transform .28s cubic-bezier(.34,1.56,.64,1)}
+.c2-rec .c2-resp img{filter:drop-shadow(0 calc(4*var(--u)) calc(8*var(--u)) rgba(10,0,25,.45))}
+@media (hover:hover) and (pointer:fine){
+  .c2-tarjeta:hover .c2-inc{background:rgba(255,255,255,.07);border-color:rgba(190,110,255,.55)}
+  .c2-tarjeta:hover .c2-salto{transform:translateY(-6px) rotate(-3deg)}
+}
+.c2-tarjeta.c2-foco .c2-inc{border-color:rgba(190,110,255,.8);box-shadow:0 0 calc(26*var(--u)) rgba(149,0,255,.4),inset 0 0 calc(24*var(--u)) rgba(149,0,255,.14)}
+.c2-tarjeta.c2-foco .c2-pulso{animation:brinco .7s ease-out}
+@keyframes brinco{0%{transform:none}35%{transform:translateY(-12px)}70%{transform:none}85%{transform:translateY(-3px)}100%{transform:none}}
+/* Entrada al llegar: cada tarjeta sube de a una (60 ms); cada Papoi viene desde el fondo (scale .6, 40 px abajo) con rebote */
+.anim .c2-tarjeta{opacity:0;transform:translateY(calc(26*var(--u)))}
+.anim .c2-tarjeta .c2-ent{opacity:0;transform:translateY(40px) scale(.6)}
+.anim .c2-tarjetas.c2-visto .c2-tarjeta{opacity:1;transform:none;transition:opacity .5s ease,transform .6s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i)*60ms)}
+.anim .c2-tarjetas.c2-visto .c2-tarjeta .c2-ent{opacity:1;transform:none;transition:transform .9s cubic-bezier(.34,1.56,.64,1),opacity .35s ease;transition-delay:calc(var(--i)*60ms + 250ms)}
+
+.c2-planes h2{margin-top:calc(37*var(--u))}
+.c2-planes-fila{display:flex;align-items:center;gap:calc(22*var(--u));margin:calc(20*var(--u)) 0 0 calc(120*var(--u))}
+.c2-plan{border-radius:calc(16*var(--u));padding:calc(16*var(--u)) calc(40*var(--u)) 0;height:calc(202*var(--u))}
+.c2-plan h3{font-family:"Montserrat",sans-serif;font-weight:800;font-size:calc(38*var(--u));line-height:calc(46*var(--u))}
+.c2-plan ul{list-style:none}
+.c2-plan li{display:flex;align-items:center;gap:calc(17*var(--u));height:calc(31*var(--u));font-size:calc(17*var(--u));color:#e6def4;white-space:nowrap}
+.c2-plan li svg{width:calc(22*var(--u));height:calc(17*var(--u));flex:none}
+.c2-gratis{width:calc(380*var(--u));background:linear-gradient(180deg,#231939,#1b1230);border:1px solid rgba(200,180,240,.4)}
+.c2-gratis ul{margin-top:calc(23*var(--u))}
+.c2-pro{width:calc(383*var(--u));height:calc(208*var(--u));padding-top:calc(14*var(--u));background:linear-gradient(180deg,#2a0b4b,#190631);border:calc(2*var(--u)) solid #b13dff;
+  box-shadow:0 0 calc(26*var(--u)) rgba(170,40,255,.7), inset 0 0 calc(40*var(--u)) rgba(150,20,255,.28)}
+.c2-precio{display:flex;align-items:baseline;gap:calc(8*var(--u));height:calc(30*var(--u));line-height:calc(30*var(--u));margin-top:0}
+.c2-precio b{font-family:"Montserrat",sans-serif;font-weight:800;font-size:calc(26*var(--u))}
+.c2-precio span{font-size:calc(22*var(--u));font-weight:400;color:#d8cfe8}
+.c2-pro ul{margin-top:calc(4*var(--u))}
+/* 16 dic · precio anual (Pro y cobro: US$ 8 al mes o US$ 80 al año, 2 meses gratis) */
+.c2-precio .c2-anual{font-size:max(13px,calc(16*var(--u)));color:#cbbfe2;margin-left:calc(6*var(--u))}
+.c2-planes-nota{margin:calc(16*var(--u)) 0 0 calc(120*var(--u));font-size:max(13px,calc(15*var(--u)));color:#bfb3d6}
+
+/* Celular */
+@media (max-width:700px){
+  .c2-lienzo{--u:calc(100vw / 430)}
+  .c2-arco-hero{top:calc(120*var(--u))}
+  .c2-pagina{width:100%;padding:0 calc(20*var(--u))}
+  .c2-pastilla{width:auto;max-width:100%;padding:0 calc(16*var(--u));height:calc(36*var(--u));margin-top:calc(26*var(--u));font-size:calc(14*var(--u));gap:calc(8*var(--u))}
+  .c2-lienzo h1{font-size:calc(40*var(--u));line-height:calc(44*var(--u));margin-top:calc(22*var(--u))}
+  .c2-bajada{font-size:calc(17*var(--u));line-height:calc(25*var(--u));margin-top:calc(14*var(--u))}
+  .c2-btn-descargar{width:100%;max-width:calc(380*var(--u));margin:calc(22*var(--u)) auto 0;height:calc(54*var(--u));font-size:calc(19*var(--u))}
+  .c2-nota{margin-top:calc(10*var(--u))}
+  .c2-tablero-3d{width:100%;margin:calc(30*var(--u)) 0 0}
+
+  .c2-tablero{width:100%;margin:0}
+  .c2-lienzo h2{font-size:calc(30*var(--u));line-height:calc(38*var(--u))}
+  .c2-todo h2,.c2-planes h2{margin-top:calc(44*var(--u))}
+  .c2-tarjetas{grid-template-columns:repeat(2,1fr);gap:calc(104*var(--u)) calc(12*var(--u));margin:calc(108*var(--u)) 0 0}
+  .c2-tarjeta h3{font-size:calc(18*var(--u));line-height:calc(23*var(--u))}
+
+  .c2-planes-fila{flex-direction:column;align-items:stretch;gap:calc(22*var(--u));margin:calc(24*var(--u)) 0 0}
+  .c2-plan,.c2-gratis,.c2-pro{width:100%;height:auto;padding:calc(20*var(--u)) calc(24*var(--u)) calc(22*var(--u))}
+  .c2-plan h3{font-size:calc(32*var(--u))}
+  .c2-plan li{font-size:calc(16*var(--u));height:calc(34*var(--u));white-space:normal}
+  .c2-plan li svg{width:calc(22*var(--u));height:calc(17*var(--u))}
+  .c2-precio{flex-wrap:wrap;height:auto}
+  .c2-planes-nota{margin:calc(16*var(--u)) 0 0}
+  .c2-lienzo{padding-bottom:calc(60*var(--u))}
+}
+@media (prefers-reduced-motion:reduce){
+  
+  .c2-resp,.c2-pal{animation:none!important}
+  .c2-pal:first-child{opacity:1}
+  .anim .c2-tablero-3d .c2-tablero{transform:none!important}
+  .anim .c2-tarjeta,.anim .c2-tarjeta .c2-ent{transform:none!important}
+  .anim .c2-tarjeta .c2-ent{opacity:0}
+  .anim .c2-tarjetas.c2-visto .c2-tarjeta .c2-ent{opacity:1;transition:opacity .35s;transition-delay:0s}
+  .anim .c2-tarjetas.c2-visto .c2-tarjeta{transition:opacity .35s;transition-delay:0s}
+  .c2-rec .c2-salto,.c2-inc,.c2-rec{transition:none!important}
+  .c2-tarjeta.c2-foco .c2-pulso{animation:none}
+}
+
+/* En el sitio: el menú en píldora es fijo (16 + 56 px): la portada arranca debajo */
+.c2-lienzo{padding-top:max(88px,calc(62*var(--u)))}
+.c2-pastilla{margin-top:0!important}
+@media (max-width:700px){.c2-lienzo{padding-top:102px}}
+/* En el diseño la página terminaba aquí; en el sitio siguen secciones: el brillo de abajo se funde con el fondo (debajo del contenido) */
+.c2-lienzo::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(150*var(--u));background:linear-gradient(180deg,rgba(8,6,15,0),var(--fondo) 92%);pointer-events:none}
+.c2-btn-descargar:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las 8 páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/ (corren
+     dentro de OBS y gastarían el cupo de eventos). -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+/* lote 2 (21 dic 2026): franja del botón de arrepentimiento (Res. 424/2020) y enlaces del pie con 44 px en celular (M13) */
+@media (max-width: 640px) { .pie-cols a:not(.marca) { display: flex; align-items: center; min-height: 44px; } }
+</style>
+<style>
+/* arrepentimiento (21 dic 2026): franja del botón de arrepentimiento (Res. 424/2020), 44 px */
+.arrep { max-width: 1200px; margin: 56px auto 0; padding: 0 24px; display: flex; justify-content: center; }
+.arrep-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 10px; border: 1px solid rgba(177, 68, 255, .55);
+             background: rgba(149, 0, 255, .12); color: #f6f4fa; font: 600 15px/1 "Geist", "Segoe UI", system-ui, sans-serif; text-decoration: none; }
+.arrep-btn:hover { background: rgba(149, 0, 255, .22); }
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<!-- Portada C2 (tarjeta 85): Skalix directo, el tablero que se endereza en 3D al bajar, la familia de Papois y Gratis/Pro.
+     Calco de la imagen aprobada (9 dic 2026); el menú es el del sitio. -->
+<div class="c2-lienzo">
+  <div class="c2-arco-hero"></div>
+  <div class="c2-piso"></div>
+  <div class="c2-arco-pie"><i></i></div>
+
+  <div class="c2-pagina">
+
+    <header class="c2-hero">
+      <p class="c2-pastilla"><b>Windows</b><i>·</i><b>Gratis</b><i>·</i><b>Sin cuenta</b></p>
+      <h1>Tus alertas, chat y<br>overlays en una sola app</h1>
+      <p class="c2-bajada">Overlays, alertas y el chat de Twitch y TikTok juntos, en tu PC. Y si quieres salir en las dos a la vez, un botón deja OBS listo: se activa a pedido.</p>
+      <a class="c2-btn-descargar" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">
+        <svg class="bj-ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Descargar para Windows
+      </a>
+      <p class="c2-nota">sin cuenta ni correo</p>
+    </header>
+
+    <div class="c2-tablero-3d" id="c2-tablero3d">
+      <div class="c2-tablero">
+      <img src="/img/portada/tablero-880.webp" fetchpriority="high" srcset="/img/portada/tablero-880.webp 880w, /img/portada/tablero.webp 1760w" sizes="(max-width:700px) 100vw, 880px" width="1760" height="1100" alt="Tablero de Skalix: Listo para empezar y Preparación">
+      </div>
+    </div>
+
+    <section class="c2-todo" id="todo">
+      <h2>Todo tu directo, en un lugar</h2>
+      <div class="c2-tarjetas" id="c2-tarjetas">
+        <article class="c2-tarjeta" id="c2-t-violeta" style="--i:0;--a:523;--in:62;--corte:1">
+          <div class="c2-inc">
+            <div class="c2-rec"><div class="c2-ent"><div class="c2-pulso"><div class="c2-salto"><span class="c2-resp" style="--d:3.4s;--dl:0s"><img src="/img/portada/violeta-327.webp" srcset="/img/portada/violeta-163.webp 163w, /img/portada/violeta-327.webp 327w" sizes="(min-width:1080px) 98px, (max-width:700px) 21.7vw, 9.1vw" width="389" height="523" alt="" draggable="false"></span></div></div></div></div>
+            <h3>Un botón,<br>dos directos</h3>
+          </div>
+        </article>
+        <article class="c2-tarjeta" id="c2-t-turquesa" style="--i:1;--a:585;--in:62;--corte:1">
+          <div class="c2-inc">
+            <div class="c2-rec"><div class="c2-ent"><div class="c2-pulso"><div class="c2-salto"><span class="c2-resp" style="--d:4.1s;--dl:-1.2s"><img src="/img/portada/turquesa-287.webp" srcset="/img/portada/turquesa-144.webp 144w, /img/portada/turquesa-287.webp 287w" sizes="(min-width:1080px) 87px, (max-width:700px) 19.1vw, 8.0vw" width="342" height="585" alt="" draggable="false"></span></div></div></div></div>
+            <h3>Revisa tu PC<br>y tu OBS</h3>
+          </div>
+        </article>
+        <article class="c2-tarjeta" id="c2-t-azul" style="--i:2;--a:821;--in:62;--corte:0.72">
+          <div class="c2-inc">
+            <div class="c2-rec"><div class="c2-ent"><div class="c2-pulso"><div class="c2-salto"><span class="c2-resp" style="--d:4.5s;--dl:-2.5s"><img src="/img/portada/azul-502.webp" srcset="/img/portada/azul-251.webp 251w, /img/portada/azul-502.webp 502w" sizes="(min-width:1080px) 151px, (max-width:700px) 33.4vw, 14.0vw" width="598" height="821" alt="" draggable="false"><span class="c2-pantalla" aria-hidden="true"><span class="c2-pal" style="--k:0">Alertas</span><span class="c2-pal" style="--k:1">Seguidor</span><span class="c2-pal" style="--k:2">Ranking</span><span class="c2-pal" style="--k:3">Recompensas</span></span></span></div></div></div></div>
+            <h3>18 overlays<br>para OBS</h3>
+          </div>
+        </article>
+        <article class="c2-tarjeta" id="c2-t-bebe" style="--i:3;--a:406;--in:44;--corte:1">
+          <div class="c2-inc">
+            <div class="c2-rec"><div class="c2-ent"><div class="c2-pulso"><div class="c2-salto"><span class="c2-resp" style="--d:3.1s;--dl:-0.7s"><img src="/img/portada/bebe-225.webp" srcset="/img/portada/bebe-113.webp 113w, /img/portada/bebe-225.webp 225w" sizes="(min-width:1080px) 68px, (max-width:700px) 15.0vw, 6.3vw" width="268" height="406" alt="" draggable="false"></span></div></div></div></div>
+            <h3>Alertas<br>de regalos</h3>
+          </div>
+        </article>
+        <article class="c2-tarjeta" id="c2-t-rosa" style="--i:4;--a:535;--in:62;--corte:1">
+          <div class="c2-inc">
+            <div class="c2-rec"><div class="c2-ent"><div class="c2-pulso"><div class="c2-salto"><span class="c2-resp" style="--d:3.8s;--dl:-2s"><img src="/img/portada/rosa-224.webp" srcset="/img/portada/rosa-112.webp 112w, /img/portada/rosa-224.webp 224w" sizes="(min-width:1080px) 68px, (max-width:700px) 14.9vw, 6.3vw" width="267" height="535" alt="" draggable="false"></span></div></div></div></div>
+            <h3>Lee tu chat<br>en voz alta</h3>
+          </div>
+        </article>
+        <article class="c2-tarjeta" id="c2-t-lima" style="--i:5;--a:642;--in:62;--corte:1">
+          <div class="c2-inc">
+            <div class="c2-rec"><div class="c2-ent"><div class="c2-pulso"><div class="c2-salto"><span class="c2-resp" style="--d:4.3s;--dl:-3s"><img src="/img/portada/lima-269.webp" srcset="/img/portada/lima-134.webp 134w, /img/portada/lima-269.webp 269w" sizes="(min-width:1080px) 81px, (max-width:700px) 17.9vw, 7.5vw" width="320" height="642" alt="" draggable="false"></span></div></div></div></div>
+            <h3>Tu chat<br>pide canciones</h3>
+          </div>
+        </article>
+        <article class="c2-tarjeta" id="c2-t-amarillo" style="--i:6;--a:509;--in:62;--corte:1">
+          <div class="c2-inc">
+            <div class="c2-rec"><div class="c2-ent"><div class="c2-pulso"><div class="c2-salto"><span class="c2-resp" style="--d:3.6s;--dl:-1.6s"><img src="/img/portada/amarillo-280.webp" srcset="/img/portada/amarillo-140.webp 140w, /img/portada/amarillo-280.webp 280w" sizes="(min-width:1080px) 84px, (max-width:700px) 18.6vw, 7.8vw" width="333" height="509" alt="" draggable="false"></span></div></div></div></div>
+            <h3>Twitch y TikTok<br>en un chat</h3>
+          </div>
+        </article>
+        <article class="c2-tarjeta" id="c2-t-naranja" style="--i:7;--a:448;--in:52;--corte:1">
+          <div class="c2-inc">
+            <div class="c2-rec"><div class="c2-ent"><div class="c2-pulso"><div class="c2-salto"><span class="c2-resp" style="--d:3.3s;--dl:-0.4s"><img src="/img/portada/naranja-255.webp" srcset="/img/portada/naranja-128.webp 128w, /img/portada/naranja-255.webp 255w" sizes="(min-width:1080px) 77px, (max-width:700px) 17.0vw, 7.1vw" width="304" height="448" alt="" draggable="false"></span></div></div></div></div>
+            <h3>Cada directo<br>queda anotado</h3>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="c2-planes">
+      <h2>Qué overlays son gratis</h2>
+      <div class="c2-planes-fila">
+        <article class="c2-plan c2-gratis">
+          <h3>Gratis</h3>
+          <ul>
+            <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Mejor regalo, con Clásico y Básico</li>
+            <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Nuevo seguidor, con el estilo Clásico</li>
+            <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Hasta 10 alertas encendidas a la vez</li>
+          </ul>
+        </article>
+        <article class="c2-plan c2-pro">
+          <h3>Skalix Pro</h3>
+          <p class="c2-precio"><b>US$&nbsp;8</b><span>/mes</span><span class="c2-anual">o US$&nbsp;80 al año</span></p>
+          <ul>
+            <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Todos los overlays</li>
+            <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Voz por persona</li>
+            <li><svg viewBox="0 0 41 31" aria-hidden="true"><path d="M3.5 15.5 L14.5 26.5 L37.5 3.5" fill="none" stroke="#a446fb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>Tus propias imágenes</li>
+          </ul>
+        </article>
+      </div>
+      <p class="c2-planes-nota">El plan anual trae 2 meses gratis. Al tocar «Pasarme a Pro» en la app, ves el precio en la moneda de tu país.</p>
+    </section>
+  </div>
+</div>
+
+<main id="contenido">
+
+  <!-- ============ 03 · LO QUE HACE (Retablo de Moxen, 12 nov) ============ -->
+  <!-- Datos reales de la app en la PC de Chucho (capturas del 5 nov): nunca inventados ni maquetas.
+       Las barras del Historial son las de c-historial.jpg, medidas a ojo (16 días con directo). -->
+  <section class="seccion" id="funciones">
+    <div class="ancho">
+      <span class="ceja rev">Lo que hace</span>
+      <h2 class="rev">Mide, revisa y anota por ti</h2>
+      <p class="intro rev">Las capturas son de la app funcionando en mi PC. Lo que puedes tocar en esta página, como el botón y los overlays, es una demostración con datos de ejemplo.</p>
+
+      <div class="retablo" data-retablo>
+        <article class="rt-celda rt-a rev" id="f-diag" aria-labelledby="f-diag-t">
+          <div class="rt-izq">
+            <span class="etiqueta">Diagnóstico</span>
+            <div class="rt-txt">
+              <h3 id="f-diag-t">Te dice qué poner en OBS</h3>
+              <p>Mide tu tarjeta, tu pantalla y tu subida, y calcula tres alternativas para las dos salidas a la vez, con el porqué de cada una. Tocas una y te muestra qué poner en OBS, campo por campo.</p>
+            </div>
+            <div class="rt-opciones">
+              <span class="rt-pastilla" aria-hidden="true"></span>
+              <ul aria-label="Las tres alternativas que calculó en mi PC">
+                <li><span class="rt-radio" aria-hidden="true"></span><b>Mejor calidad</b><code>Twitch 6000 · TikTok 5000 · P6</code></li>
+                <li class="sel"><span class="rt-radio" aria-hidden="true"></span><b>Equilibrado</b><em>Recomendada</em><code>Twitch 6000 · TikTok 5000 · P5</code></li>
+                <li><span class="rt-radio" aria-hidden="true"></span><b>Mejor rendimiento</b><code>Twitch 6000 · TikTok 3000 · P4</code></li>
+              </ul>
+            </div>
+          </div>
+          <figure class="rt-captura"><img src="/img/c-opciones.webp" srcset="/img/c-opciones-800.webp 800w, /img/c-opciones.webp 1600w" sizes="(max-width: 900px) 92vw, 600px" width="1600" height="930" loading="lazy" decoding="async"
+            alt="Las tres alternativas: mejor calidad, equilibrado (recomendada) y mejor rendimiento, con el porqué de cada una, y debajo qué poner en OBS para Twitch y para el vertical de TikTok."></figure>
+        </article>
+
+        <article class="rt-celda rt-b rev" id="f-rev" aria-labelledby="f-rev-t" style="transition-delay: 90ms">
+          <span class="etiqueta">Revisión de OBS</span>
+          <div class="rt-vista">
+            <div class="rt-medidor">
+              <svg viewBox="0 0 120 66" aria-hidden="true"><path class="rt-pista" d="M10 60a50 50 0 0 1 100 0"/><path class="rt-valor" pathLength="100" d="M10 60a50 50 0 0 1 100 0"/></svg>
+              <div><b data-hasta="679">679</b><span>Mbps de subida</span></div>
+            </div>
+            <ul class="rt-luces" aria-label="Lo que midió">
+              <li><i aria-hidden="true"></i>PC <b>da abasto</b></li>
+              <li><i aria-hidden="true"></i>Red <b>rápida</b></li>
+              <li><i aria-hidden="true"></i>Twitch <b>bien</b></li>
+              <li><i aria-hidden="true"></i>TikTok <b>estable</b></li>
+            </ul>
+          </div>
+          <p class="rt-veredicto"><i aria-hidden="true"></i>Todo listo. Hay 1 detalle para revisar en OBS</p>
+          <div class="rt-txt">
+            <h3 id="f-rev-t">Después abre tu OBS de verdad</h3>
+            <p>Compara tu configuración real contra lo recomendado y te marca lo que no coincide, con la ruta exacta del menú donde se arregla. Y mira tu último directo: si tu tarjeta no se saltó cuadros, no te pide cambiar lo que ya funciona.</p>
+          </div>
+        </article>
+
+        <article class="rt-celda rt-c rev" id="f-hist" aria-labelledby="f-hist-t" style="transition-delay: 180ms">
+          <span class="etiqueta">Historial</span>
+          <div class="rt-kpis">
+            <p><b data-hasta="16">16</b><span>de 30 días al aire</span></p>
+            <p><b><span data-hasta="118">118</span> h 35</b><span>en total</span></p>
+          </div>
+          <div class="rt-grafico">
+            <div class="rt-barras" aria-hidden="true"><i class="off"></i><i style="--h:0.31"></i><i style="--h:0.03"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i style="--h:0.17"></i><i style="--h:0.43"></i><i class="off"></i><i style="--h:0.6"></i><i style="--h:0.84"></i><i style="--h:0.59"></i><i style="--h:0.39"></i><i class="off"></i><i style="--h:0.72"></i><i style="--h:0.3"></i><i style="--h:0.35"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i style="--h:0.35"></i><i style="--h:1"></i><i style="--h:0.03"></i><i style="--h:0.21"></i><i class="off"></i><i style="--h:0.49"></i><i class="off"></i><i class="off"></i></div>
+            <span class="rt-dia" aria-hidden="true"></span>
+            <div class="rt-eje" aria-hidden="true"><span>7 oct</span><span>22 oct</span><span>5 nov</span></div>
+          </div>
+          <div class="rt-txt">
+            <h3 id="f-hist-t">Qué pasó en cada directo</h3>
+            <p>Cuánto duró, qué días transmitiste y en qué horario te va mejor. Cada directo se anota solo, aunque no lo arranques desde la app.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 04 · UN BOTÓN, DOS DIRECTOS (idea de la opción C) ============ -->
+  <section class="seccion" id="boton">
+    <div class="ancho boton-sec">
+      <div class="escena rev">
+        <span class="estado e1 ok"><i></i><b>OBS</b> <span class="prendido">listo</span></span>
+        <span class="estado e2 vivo"><i></i><b>Twitch</b> <span class="apagado">apagado</span><span class="prendido">listo</span></span>
+        <span class="estado e3 vivo"><i></i><b>TikTok</b> <span class="apagado">apagado</span><span class="prendido">listo</span></span>
+        <span class="estado e4 ok"><i></i><b>Bot</b> <span class="apagado">apagado</span><span class="prendido">encendido</span></span>
+        <button class="encendido" type="button" aria-label="Probar el botón: mantenlo apretado">
+          <svg class="aro" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg>
+        </button>
+        <span class="pista">Mantén apretado para probarlo</span>
+      </div>
+      <div>
+        <span class="ceja rev">El botón · a pedido</span>
+        <h2 class="rev">Un botón. Dos directos.</h2>
+        <p class="intro rev">Saca la clave de TikTok, abre el LIVE, lanza OBS con las dos salidas y te muestra cada paso mientras pasa. Si conectaste Twitch, también arranca el bot. Después empiezas tú en OBS: «Iniciar transmisión» arranca Twitch y el botón del dock Vertical arranca TikTok. Si marcas la casilla de Aitum, arrancan juntas. Empezar y cortar piden mantener apretado: nada se dispara sin querer.</p>
+        <p class="nota rev">Se activa a pedido: en el Tablero de la app tocas “Pedir que me lo activen” y te escribimos por Mensajes de Skalix. Sin activarlo, puedes salir en las dos a mano con OBS y Aitum. TikTok también tiene que permitirle a tu cuenta transmitir desde OBS, y eso no depende de Skalix.</p>
+        <!-- Legajo (Moxen): lo que hace el botón, en carpetas. La línea de abajo de cada una es la del
+             registro real de un arranque (preparar-stream). -->
+        <ol class="legajo rev" aria-label="Lo que hace el botón, paso a paso">
+          <li class="lj" style="--k: 0"><span class="lj-pest">01</span>
+            <div class="lj-cab"><h3>Saca la clave de TikTok</h3></div>
+            <p>La de tu directo anterior ya no sirve: vence en cada directo.</p>
+            <code><b>✓</b> Clave nueva conseguida</code></li>
+          <li class="lj" style="--k: 1"><span class="lj-pest">02</span>
+            <div class="lj-cab"><h3>Abre el LIVE</h3></div>
+            <p>Con el título que pusiste en la app.</p>
+            <code><b>✓</b> LIVE de TikTok abierto · título: “Clip Farming 🚀”</code></li>
+          <li class="lj" style="--k: 2"><span class="lj-pest">03</span>
+            <div class="lj-cab"><h3>Prepara OBS con las dos salidas</h3></div>
+            <p>Escribe la clave en Aitum: el horizontal va a Twitch y el vertical a TikTok.</p>
+            <code><b>✓</b> Clave escrita en el destino “TikTok” de Aitum</code></li>
+          <li class="lj" style="--k: 3"><span class="lj-pest">04</span>
+            <div class="lj-cab"><h3>Arranca OBS y el bot</h3></div>
+            <p>OBS se abre y, si conectaste Twitch, el bot empieza a leer el chat en voz alta.</p>
+            <code><b>✓</b> OBS abierto · bot de voz en marcha</code>
+            <span class="lj-sello" aria-hidden="true">LISTO</span></li>
+        </ol>
+        <p class="nota rev">Si algo falla, se detiene ahí y te dice cuál fue. La clave de TikTok vence en cada directo: es el paso que más se olvida.</p>
+        <p class="rev" style="margin-top: 14px"><a class="enlace" href="/multistream-twitch-tiktok/">Cómo se hace a mano con OBS y Aitum <span aria-hidden="true">→</span></a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 05 · MOSAICO: una tarjeta manda, los cofres ============ -->
+  <!-- ⛔ Nunca "la única app": un superlativo que no se puede probar es publicidad engañosa. -->
+  <section class="seccion" id="capitulos" aria-label="Un directo en cuatro capítulos">
+    <div class="ancho">
+      <!-- Capítulos (Moxen, 12 nov): un directo en 4 capítulos. Las capturas son de la app (img/). El JS arma el
+           escenario fijo, el numeral, la guía y el fondo; sin JS quedan 4 bloques con su captura. -->
+      <div class="cp" data-capitulos style="--n: 4">
+        <div class="cp-escenario">
+          <div class="cp-textos">
+          <article class="cp-cap" data-cap>
+            <figure class="cp-esc"><img src="/img/c-revision.webp" alt="La Revisión de OBS de Skalix Tool: lo que coincide con lo recomendado y lo que no" width="1600" height="1000" loading="lazy" decoding="async"></figure>
+            <div>
+              <p class="cp-kicker">Capítulo 01 · Antes · Preparación</p>
+              <h3>Antes de salir, revisa tu PC y tu OBS</h3>
+              <p class="cp-parrafo">Mide tu tarjeta y tu subida, te dice qué poner en OBS y la lista del Tablero marca lo que falta para salir. Con los perfiles de stream guardas overlays, acciones, voces y metas, y cambias de uno a otro con un botón, sin tocar tus links de OBS.</p>
+              <p class="cp-links"><a class="enlace" href="#funciones">Ver el diagnóstico <span aria-hidden="true">→</span></a></p>
+            </div>
+          </article>
+          <article class="cp-cap" data-cap>
+            <figure class="cp-esc"><img src="/img/c-boton.webp" srcset="/img/c-boton-800.webp 800w, /img/c-boton.webp 1600w" sizes="(max-width: 900px) 95vw, 660px" alt="El botón de encendido de Skalix Tool con el título del LIVE" width="1600" height="1000" loading="lazy" class="contener" decoding="async"></figure>
+            <div>
+              <p class="cp-kicker">Capítulo 02 · Al aire · El botón</p>
+              <h3>Un botón deja todo listo para las dos</h3>
+              <p class="cp-parrafo">Saca la clave nueva de TikTok, abre el LIVE, lanza OBS con las dos salidas y, si conectaste Twitch, arranca el bot. Se activa a pedido.</p>
+              <p class="cp-links"><a class="enlace" href="#boton">Qué hace el botón <span aria-hidden="true">→</span></a></p>
+            </div>
+          </article>
+          <article class="cp-cap" data-cap>
+            <figure class="cp-esc"><img src="/img/ms/gameplay-twitch.jpg" alt="Una partida de Fortnite en el directo de Twitch" width="1600" height="1000" loading="lazy" decoding="async"></figure>
+            <div>
+              <p class="cp-kicker">Capítulo 03 · Durante · Chat, alertas y overlays</p>
+              <h3>Tu directo, con todo a la vista</h3>
+              <p class="cp-parrafo">El chat de Twitch y TikTok en un solo lugar, un bot que lo lee en voz alta, alertas y overlays en OBS. Tu chat también pide canciones con !play, y entran en tu Spotify.</p>
+              <p class="cp-links"><a class="enlace" href="#overlays">Ver los overlays <span aria-hidden="true">→</span></a></p>
+            </div>
+          </article>
+          <article class="cp-cap" data-cap>
+            <figure class="cp-esc"><img src="/img/c-historial.webp" alt="El historial de directos de Skalix Tool: 16 días al aire en 30 días" width="1600" height="1000" loading="lazy" decoding="async"></figure>
+            <div>
+              <p class="cp-kicker">Capítulo 04 · Después · Estadísticas</p>
+              <h3>Cada directo queda anotado</h3>
+              <p class="cp-parrafo">Cuánto duró cada uno, qué días transmitiste y en qué horario te va mejor. Se anota solo, aunque no lo arranques desde la app.</p>
+              <p class="cp-links"><a class="enlace" href="#f-hist">Ver el historial <span aria-hidden="true">→</span></a></p>
+            </div>
+          </article>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 06 · OVERLAYS EN VIVO ============ -->
+  <!-- Los overlays de verdad en modo ?demo (nombres inventados). Se carga solo el de la pestaña elegida. -->
+  <section class="seccion" id="overlays">
+    <div class="ancho centro">
+      <span class="ceja rev">Overlays para OBS</span>
+      <h2 class="rev">Tu directo, con vida</h2>
+      <div class="pills rev" role="tablist" aria-label="Overlays">
+        <button role="tab" aria-selected="true" data-ov="alertas.html?demo" data-w="600" data-h="600" data-movil="1.15">Alertas</button>
+        <button role="tab" aria-selected="false" tabindex="-1" data-ov="seguidor.html?demo" data-w="600" data-h="600">Seguidor</button>
+        <button role="tab" aria-selected="false" tabindex="-1" data-ov="ranking.html?demo" data-w="440" data-h="560" data-movil="1.15">Ranking</button>
+        <button role="tab" aria-selected="false" tabindex="-1" data-ov="recompensas.html?demo" data-w="600" data-h="600">Recompensas</button>
+      </div>
+      <div class="panel escenario rev" id="escenario" role="tabpanel" aria-label="Vista del overlay"></div>
+      <p class="pie-escenario">El overlay de verdad, el mismo link que pegas en OBS · nombres de ejemplo</p>
+      <p class="rev" style="margin-top: 22px"><a class="enlace" href="/overlays-para-obs/">Ver los 18 overlays <span aria-hidden="true">→</span></a></p>
+    </div>
+  </section>
+
+  <!-- ============ 07 · POR QUÉ CONFIAR ============ -->
+  <!-- ============ QUIÉN LA HIZO · 9 dic (OK de Chucho al lugar). Texto: «Quiénes somos», versión mejorada del 2 dic, tal cual ============ -->
+  <section class="seccion" id="quien">
+    <div class="panel quien rev">
+      <img src="/img/papoi.webp" width="224" height="224" loading="lazy" alt="La mascota de Skalix">
+      <div>
+        <h2>Quién la hizo</h2>
+        <p>Soy Skalix, creador de contenido, y transmito en Twitch y TikTok. Hice esta app para mí: no encontraba un lugar donde juntar mis redes, no podía analizar mis lives y no había animaciones que me gustaran. Así que la creé yo mismo, y hoy la comparto con otros streamers a los que les pasó lo mismo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="confianza">
+    <div class="ancho centro">
+      <span class="ceja rev">Por qué confiar</span>
+      <h2 class="rev">No tengo logos de empresas.<br>Tengo mis errores a la vista.</h2>
+      <p class="intro rev">Es una herramienta que hice para transmitir yo y después compartí. En lugar de testimonios te ofrezco la lista completa de lo que se me rompió, con fecha y con el arreglo al lado.</p>
+      <div class="confianza">
+        <div class="tarj windows rev">
+          <h3>Windows va a decir que te protegió</h3>
+          <ol class="pasos">
+            <li><b>1</b><span>Aparece “Windows protegió tu PC”.</span></li>
+            <li><b>2</b><span>Toca <strong>Más información</strong>, abajo del texto.</span></li>
+            <li><b>3</b><span>Toca <strong>Ejecutar de todas formas</strong>.</span></li>
+          </ol>
+          <p class="letra-gris">El aviso sale porque el instalador no está firmado con un certificado de pago, no porque Windows haya encontrado algo: le pasa a cualquier programa chico. Si quieres, súbelo a VirusTotal antes de abrirlo.</p>
+          <p style="margin:16px 0 0"><a class="enlace" href="/descargar/">Qué pasa después de descargar <span aria-hidden="true">→</span></a></p>
+        </div>
+        <div class="tarj rev">
+          <h3>Lo que no hace</h3>
+          <ul class="no-hace">
+            <li><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><path d="m10 10 8 8M18 10l-8 8"/></svg>
+              <div><b>No pide cuenta ni correo</b><span>Se instala y se usa.</span></div></li>
+            <li><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><path d="m10 10 8 8M18 10l-8 8"/></svg>
+              <div><b>No se lleva tus claves</b><span>Las claves de emisión y los tokens de Twitch y TikTok quedan en tu PC. A Skalix le llega solo lo necesario: tus usuarios, la versión de la app y lo que elegiste en «¿Qué quieres hacer?» (y tu contacto, si lo dejas). Si activas los links online de los overlays, los eventos del directo pasan por el servidor de Skalix para llegar a OBS.</span></div></li>
+            <li><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><path d="m10 10 8 8M18 10l-8 8"/></svg>
+              <div><b>No instala nada por atrás</b><span>Te baja lo que falta de los releases oficiales de cada proyecto, pero el instalador lo abres tú.</span></div></li>
+            <li><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><path d="m10 10 8 8M18 10l-8 8"/></svg>
+              <div><b>No se queda corriendo sin que lo sepas</b><span>Al cerrar la ventana queda en la bandeja, a la vista, con el directo en marcha. Si prefieres que la X la cierre de verdad, es un interruptor en Ajustes.</span></div></li>
+          </ul>
+        </div>
+        <div class="tarj previo rev">
+          <h3>Qué necesitas antes</h3>
+          <p><b>Solo TikTok:</b> TikTok LIVE Studio. No hace falta OBS.</p>
+          <p><b>Twitch y TikTok a la vez:</b> OBS Studio y Aitum Vertical. Se pueden usar gratis. La app los busca en tu PC y te ayuda a bajarlos si falta alguno. Tu cuenta de TikTok tiene que tener el LIVE habilitado. Para transmitir desde OBS, TikTok también tiene que darle ese permiso, y no depende de Skalix.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 08 · CAMBIOS (de GitHub) ============ -->
+  <section class="seccion" id="cambios">
+    <div class="ancho dos-col">
+      <div>
+        <span class="ceja rev">Cambios</span>
+        <h2 class="rev">Cada versión dice qué estaba roto</h2>
+        <p class="intro rev">Cuando algo no funcionaba, lo dice con todas las letras. Es la forma más rápida de saber si vale la pena confiar en algo que no conoces.</p>
+        <p class="rev" style="margin:22px 0 0"><a class="enlace" href="/cambios/">Ver todos los cambios <span aria-hidden="true">→</span></a></p>
+      </div>
+      <!-- Las tres últimas versiones. Las escribe «node armar-cambios.js» (así se ven
+           aunque GitHub no conteste, y Google las lee); al abrir, el script de abajo
+           las cambia por las de GitHub si hay más nuevas. -->
+      <ol class="linea-tiempo rev" id="versiones">
+<!-- CAMBIOS:INICIO -->
+        <li class="tarj version nueva"><div class="version-cab"><b>1.9.167</b><span>la última · 16 dic 2026</span></div><p>Navidad en tus overlays: Arbolito de regalos, Bola de nieve y focos del color de tu tema.</p><p>Metas con tu propia imagen y Meta Líquido.</p></li>
+        <li class="tarj version"><div class="version-cab"><b>1.9.164</b><span>9 dic 2026</span></div><p>Galería de overlays en vivo: pasas el mouse y ves el overlay de verdad, con filtros por plataforma.</p><p>Metas con su lugar propio: hasta 6, cada una con su link para OBS.</p></li>
+        <li class="tarj version"><div class="version-cab"><b>1.9.163</b><span>7 dic 2026</span></div><p>Pedidos de canciones: el aviso de «Poner los pedidos en mi Spotify» ahora explica bien cómo funciona.</p><p>Con Spotify Premium, la canción entra sin sacarte del juego.</p></li>
+<!-- /CAMBIOS:INICIO -->
+      </ol>
+    </div>
+    <div class="separador" aria-hidden="true"></div>
+  </section>
+
+  <!-- ============ 09 · PREGUNTAS (lo mismo que el FAQPage del head) ============ -->
+  <section class="seccion" id="preguntas" style="padding-top: clamp(80px, 9vw, 112px)">
+    <div class="ancho dos-col">
+      <div>
+        <span class="ceja rev">Preguntas</span>
+        <h2 class="rev">Lo que más me preguntan</h2>
+      </div>
+      <div class="preguntas rev" data-charla>
+        <details><summary>¿Es gratis de verdad?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Sí. Se descarga y se usa sin pagar, sin cuenta y sin correo. Gratis tienes hasta 10 alertas encendidas a la vez, y para la mayoría de los directos alcanza. La hice para transmitir yo. La base es gratis y Pro ayuda a que siga creciendo.</p></details>
+        <details><summary>¿Qué necesito instalar?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Si sales solo en TikTok, TikTok LIVE Studio: no hace falta OBS. Para Twitch y TikTok a la vez: OBS Studio y el complemento Aitum Vertical (arma el vertical de TikTok). Se pueden usar gratis, y la app los busca en tu PC y te ayuda a bajarlos si falta alguno. Tu cuenta de TikTok tiene que tener el LIVE habilitado. Para transmitir desde OBS, TikTok también tiene que darle ese permiso, y no depende de Skalix.</p></details>
+        <details><summary>¿Por qué Windows dice que me protegió?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>Porque el instalador no está firmado con un certificado de pago, y sin esa firma Windows avisa con cualquier programa, sea bueno o malo. Toca “Más información” y después “Ejecutar de todas formas”. Si quieres, súbelo antes a VirusTotal.</p></details>
+        <details><summary>¿Se lleva mis claves de Twitch o TikTok?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>No. Las claves de emisión y los tokens quedan en tu PC. A Skalix le llega solo lo necesario: tus usuarios, la versión de la app y lo que elegiste en «¿Qué quieres hacer?» (y tu contacto, si lo dejas).</p></details>
+        <details><summary>¿Funciona en Mac?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+          <p>No. Es para Windows 10 y 11.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10 · CIERRE ============ -->
+  <section class="seccion" id="descargar">
+    <div class="panel cierre rev">
+      <img src="img/papoi-saludando.webp" width="160" height="160" loading="lazy" alt="Papoi, la mascota de Skalix, saludando">
+      <h2>¿Lo pruebas?</h2>
+      <span class="gratis">Gratis</span>
+      <p>La hice para transmitir yo. La base es gratis y Pro ayuda a que siga creciendo.</p>
+      <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+      <p class="letra-chica"><span class="ver">v1.9.167</span> · <span class="peso">269 MB</span> · Windows 10 y 11 · sin cuenta ni correo</p>
+      <p class="letra-chica" style="margin-top:6px">Si algo no funciona, la app tiene un botón de Comentar que manda el reporte con los datos técnicos ya puestos.</p>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/aitum-vertical-obs/">Aitum Vertical en OBS</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/kick-y-youtube/">Kick y YouTube (pronto)</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD. Si cambia un usuario, cambian los dos. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+        <a href="/setup/">Mi setup y links</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script src="/cambios.js"></script>
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Versiones: salen de GitHub, así la página no queda mintiendo ----------
+  // Una sola consulta: la primera versión estable da el número y el peso del
+  // instalador (en MiB, como lo muestra Windows); las tres primeras llenan "Cambios"
+  // con el primer punto de cada nota. Si falla, quedan las que escribió armar-cambios.js.
+  (function () {
+    function primeraOracion(t) {
+      t = String(t || '').replace(/\r/g, '').split(/\n\s*\n/)[0]
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/^#+\s*/gm, '').replace(/[*_`>]/g, '').replace(/\s+/g, ' ').trim();
+      var m = /^(.{20,}?[.!?])(\s|$)/.exec(t);
+      t = m ? m[1] : t;
+      return t.length > 200 ? t.slice(0, 197).replace(/\s+\S*$/, '') + '…' : t;
+    }
+    function fecha(iso) {
+      try { return new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', ''); } catch (e) { return ''; }
+    }
+    // 12 nov: el texto pasa por /cambios.js (el mismo de /cambios/): saca cómo se consigue el Pro y lo interno.
+    // Opción A (12 nov): hasta 2 puntos por versión y, si arregló algo, ese primero.
+    function lineas(x) {
+      var C = window.SkalixCambios;
+      if (C) return C.destacados(x.tag_name, x.body);
+      var t = primeraOracion(x.body);
+      return t ? [t] : [];
+    }
+    fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases?per_page=8')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (lista) {
+        if (!Array.isArray(lista) || !lista.length) return;
+        var estables = lista.filter(function (x) { return x && !x.draft && !x.prerelease; });
+        var j = estables[0];
+        if (!j) return;
+        var v = String(j.tag_name).replace(/^v/i, '');
+        document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+        var exe = (j.assets || []).filter(function (a) { return a && a.name === 'SkalixTool-Instalador.exe'; })[0];
+        if (exe && exe.size > 0) {
+          var mb = Math.round(exe.size / 1048576);
+          document.querySelectorAll('.peso').forEach(function (e) { e.textContent = mb + ' MB'; });
+        }
+        var ol = document.getElementById('versiones');
+        if (!ol) return;
+        ol.textContent = '';
+        estables.filter(function (x) { return lineas(x).length; }).slice(0, 3).forEach(function (x, i) {
+          var li = document.createElement('li');
+          li.className = 'tarj version' + (i === 0 ? ' nueva' : '');
+          var cab = document.createElement('div'); cab.className = 'version-cab';
+          var b = document.createElement('b'); b.textContent = String(x.tag_name).replace(/^v/i, '');
+          var s = document.createElement('span'); s.textContent = (i === 0 ? 'la última · ' : '') + fecha(x.published_at);
+          cab.appendChild(b); cab.appendChild(s);
+          li.appendChild(cab);
+          lineas(x).forEach(function (t) { var p = document.createElement('p'); p.textContent = t; li.appendChild(p); });
+          ol.appendChild(li);
+        });
+      })
+      .catch(function () { });
+  })();
+
+  // ---------- 03 · Retablo (Moxen): la luz sigue al mouse y cada celda se arma una vez ----------
+  (function () {
+    var r = document.querySelector('[data-retablo]');
+    if (!r) return;
+    var celdas = [].slice.call(r.querySelectorAll('.rt-celda'));
+
+    // La luz: cada celda recibe la posición del mouse en sus propias coordenadas,
+    // así cruza de una celda a otra sin cortes. Solo con mouse; sin cuadros en bucle.
+    if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      var px = null, py = null;
+      var luz = function () {
+        celdas.forEach(function (c) {
+          var b = c.getBoundingClientRect();
+          c.style.setProperty('--mx', px === null ? '-999px' : (px - b.left).toFixed(1) + 'px');
+          c.style.setProperty('--my', py === null ? '-999px' : (py - b.top).toFixed(1) + 'px');
+        });
+      };
+      r.addEventListener('pointermove', function (e) { px = e.clientX; py = e.clientY; luz(); });
+      r.addEventListener('pointerleave', function () { px = py = null; luz(); });
+      window.addEventListener('scroll', function () { if (px !== null) luz(); }, { passive: true });
+    }
+
+    // Cifras que cuentan hasta el número que ya está escrito en el HTML.
+    function contar(el, ms) {
+      var hasta = +el.getAttribute('data-hasta'), t0 = null;
+      if (QUIETO) { el.textContent = hasta; return; }
+      el.textContent = '0';
+      requestAnimationFrame(function paso(t) {
+        if (t0 === null) t0 = t;
+        var u = Math.min(1, (t - t0) / ms);
+        el.textContent = Math.round(hasta * (1 - Math.pow(1 - u, 3)));
+        if (u < 1) requestAnimationFrame(paso);
+      });
+    }
+
+    // A · la pastilla elige «Mejor calidad» y salta a la recomendada.
+    var caja = r.querySelector('.rt-opciones'), pastilla = caja.querySelector('.rt-pastilla');
+    var filas = [].slice.call(caja.querySelectorAll('li'));
+    var reco = Math.max(0, filas.indexOf(caja.querySelector('li.sel'))), elegida = reco, esperaA = 0;
+    function elegir(i, sinMover) {
+      elegida = i;
+      if (sinMover) caja.classList.add('quieta');
+      filas.forEach(function (f, k) { f.classList.toggle('sel', k === i); });
+      pastilla.style.height = filas[i].offsetHeight + 'px';
+      pastilla.style.transform = 'translateY(' + filas[i].offsetTop + 'px)';
+      if (sinMover) { void caja.offsetWidth; caja.classList.remove('quieta'); }
+    }
+    function recorrer() { clearTimeout(esperaA); elegir(0); esperaA = setTimeout(function () { elegir(reco); }, 560); }
+    caja.classList.add('viva');
+    elegir(reco, true);
+    window.addEventListener('resize', function () { elegir(elegida, true); });
+
+    // C · pasar el mouse por las barras dice qué día es cada una (también sin movimiento).
+    var graf = r.querySelector('.rt-grafico'), barras = [].slice.call(graf.querySelectorAll('.rt-barras i')), rotulo = graf.querySelector('.rt-dia');
+    barras.forEach(function (i, k) { i.style.setProperty('--n', k); });
+    function fecha(k) { var d = 7 + k; return d <= 31 ? d + ' oct' : (d - 31) + ' nov'; }
+    var sobre = null;
+    graf.addEventListener('pointermove', function (e) {
+      var fila = graf.querySelector('.rt-barras').getBoundingClientRect();
+      var k = Math.max(0, Math.min(barras.length - 1, Math.floor((e.clientX - fila.left) / fila.width * barras.length)));
+      if (sobre !== barras[k]) {
+        if (sobre) sobre.classList.remove('sobre');
+        sobre = barras[k]; sobre.classList.add('sobre');
+        rotulo.textContent = fecha(k) + (sobre.classList.contains('off') ? ' · sin directo' : ' · con directo');
+        var bb = sobre.getBoundingClientRect(), gg = graf.getBoundingClientRect();
+        var x = bb.left + bb.width / 2 - gg.left, mitad = rotulo.offsetWidth / 2;
+        rotulo.style.left = Math.max(mitad, Math.min(gg.width - mitad, x)).toFixed(1) + 'px';
+      }
+      graf.classList.add('mira');
+    });
+    graf.addEventListener('pointerleave', function () { graf.classList.remove('mira'); if (sobre) sobre.classList.remove('sobre'); sobre = null; });
+
+    function armar(c) {
+      if (c.classList.contains('armada')) return;
+      c.classList.add('armada');
+      c.classList.remove('prep');
+      [].forEach.call(c.querySelectorAll('[data-hasta]'), function (el) { contar(el, 1300); });
+      if (c.classList.contains('rt-a')) recorrer();
+    }
+    if (QUIETO || !('IntersectionObserver' in window)) return;
+
+    // Antes de verse: medidor, luces y barras en cero; la pastilla en la primera.
+    celdas.forEach(function (c) { if (!c.classList.contains('rt-a')) c.classList.add('prep'); });
+    elegir(0, true);
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) { ojo.unobserve(x.target); armar(x.target); } });
+    }, { threshold: .35 });
+    celdas.forEach(function (c) { ojo.observe(c); });
+    // Red de seguridad: si a los 4 s una celda a la vista sigue sin armarse, se arma.
+    setTimeout(function () {
+      celdas.forEach(function (c) { var b = c.getBoundingClientRect(); if (b.top < innerHeight && b.bottom > 0) armar(c); });
+    }, 4000);
+
+    // Con el mouse encima: el Diagnóstico vuelve a elegir y la Revisión vuelve a medir.
+    var a = r.querySelector('.rt-a'), b = r.querySelector('.rt-b'), ultimaB = 0;
+    a.addEventListener('pointerenter', function () { if (a.classList.contains('armada')) recorrer(); });
+    b.addEventListener('pointerenter', function () {
+      if (!b.classList.contains('armada') || Date.now() - ultimaB < 2200) return;
+      ultimaB = Date.now();
+      b.classList.add('prep'); void b.offsetWidth; b.classList.remove('prep');
+      contar(b.querySelector('[data-hasta]'), 1300);
+    });
+  })();
+
+  // ---------- 05b · íconos del mosaico: se mueven una vez al aparecer (después, al pasar el mouse) ----------
+  (function () {
+    var minis = [].slice.call(document.querySelectorAll('.mini'));
+    if (QUIETO || !minis.length || !('IntersectionObserver' in window)) return;
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) {
+        if (!x.isIntersecting) return;
+        ojo.unobserve(x.target);
+        var m = x.target, i = minis.indexOf(m);
+        setTimeout(function () { m.classList.add('anima'); setTimeout(function () { m.classList.remove('anima'); }, 1300); }, 450 + i * 140);
+      });
+    }, { threshold: .5 });
+    minis.forEach(function (m) { ojo.observe(m); });
+  })();
+
+  // ---------- 04 · el botón: se prende solo una vez al verlo; después, manteniéndolo apretado ----------
+  (function () {
+    var esc = document.querySelector('.escena');
+    var btn = esc && esc.querySelector('.encendido');
+    if (!btn) return;
+    var estados = [].slice.call(esc.querySelectorAll('.estado'));
+    var lineas = [].slice.call(document.querySelectorAll('.legajo > .lj'));
+    var legajo = document.querySelector('.legajo');
+    // la altura de una carpeta = la de la más alta (así ninguna corta su texto)
+    function altoLegajo() {
+      if (!legajo) return;
+      legajo.style.removeProperty('--alto');
+      var h = 0; lineas.forEach(function (l) { l.style.height = 'auto'; h = Math.max(h, l.offsetHeight); l.style.height = ''; });
+      if (h) legajo.style.setProperty('--alto', h + 'px');
+    }
+    altoLegajo(); addEventListener('resize', altoLegajo);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(altoLegajo);
+    // al llegar una carpeta, la de atrás queda cubierta; al llegar la última, se abre y cae el sello
+    function llega(i) {
+      lineas[i].classList.add('on');
+      if (i) lineas[i - 1].classList.add('cubierta');
+      if (i === lineas.length - 1 && legajo) relojes.push(setTimeout(function () { legajo.classList.add('sellado'); }, 520));
+    }
+    var relojes = [];
+    function limpiar() { relojes.forEach(clearTimeout); relojes = []; }
+    function encender(al) {
+      limpiar();
+      if (QUIETO || al) { lineas.forEach(function (l, i) { llega(i); }); estados.forEach(function (e) { e.classList.add('on'); }); if (legajo) legajo.classList.add('sellado'); return; }
+      lineas.concat(estados).forEach(function (e) { e.classList.remove('on', 'cubierta'); });
+      if (legajo) legajo.classList.remove('sellado');
+      lineas.forEach(function (l, i) { relojes.push(setTimeout(function () { llega(i); }, 220 + i * 420)); });
+      var base = 220 + lineas.length * 420;
+      estados.forEach(function (e, i) { relojes.push(setTimeout(function () { e.classList.add('on'); }, base + i * 220)); });
+    }
+    if (QUIETO || !('IntersectionObserver' in window)) encender(true);
+    else {
+      // se prende al ver el botón o las carpetas (en el celular se puede llegar a las carpetas sin pasar por el botón)
+      var ojo = new IntersectionObserver(function (f) {
+        if (!f.some(function (x) { return x.isIntersecting; })) return;
+        ojo.disconnect(); setTimeout(encender, 400);
+      }, { threshold: .45 });
+      ojo.observe(esc);
+      if (legajo) ojo.observe(legajo);
+    }
+    // Mantener apretado, como en la app: el aro se llena y recién ahí arranca.
+    var espera = null;
+    function soltar() { clearTimeout(espera); espera = null; btn.classList.remove('llenando'); }
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      soltar(); void btn.offsetWidth; btn.classList.add('llenando');
+      espera = setTimeout(function () { btn.classList.remove('llenando'); espera = null; encender(); }, 900);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, soltar); });
+    // Con teclado (Enter o Espacio) no se puede "mantener": arranca directo.
+    btn.addEventListener('click', function (e) { if (e.detail === 0) encender(); });
+  })();
+
+  // ---------- 05 · Capítulos (Moxen): un directo en 4 capítulos ----------
+  // La posición del scroll se lee como «capítulo» p (0 = Antes … 3 = Después), seguida por un resorte un
+  // poco blando (el tambor se pasa un pelo y vuelve). De p salen el numeral, las capturas (la que llega se
+  // aclara, la que se va se desenfoca), el título (palabra a palabra) y la guía. Corre por rAF solo
+  // mientras p se mueve.
+  (function () {
+    var raiz = document.querySelector('[data-capitulos]');
+    if (!raiz || QUIETO || !(window.CSS && CSS.supports('position', 'sticky'))) return;
+    var caps = [].slice.call(raiz.querySelectorAll('[data-cap]')), n = caps.length;
+    if (n < 2) return;
+    var esc = raiz.querySelector('.cp-escenario'), textos = raiz.querySelector('.cp-textos');
+    // el fondo: las capturas pasan a un marco común
+    var fondo = document.createElement('div'); fondo.className = 'cp-fondo'; fondo.setAttribute('aria-hidden', 'true');
+    var figs = caps.map(function (c) { var f = c.querySelector('.cp-esc').cloneNode(true); fondo.appendChild(f); return f; });
+    esc.insertBefore(fondo, textos);
+    var num = document.createElement('div'); num.className = 'cp-numeral'; num.setAttribute('aria-hidden', 'true');
+    num.innerHTML = '<span>0</span><span class="cp-tambor"><span class="cp-tira">' + caps.map(function (c, i) { return '<i>' + (i + 1) + '</i>'; }).join('') +
+      '</span></span><span class="cp-total">/ 0' + n + '</span>';
+    esc.appendChild(num);
+    var tira = num.querySelector('.cp-tira');
+    var guia = document.createElement('nav'); guia.className = 'cp-guia'; guia.setAttribute('aria-label', 'Capítulos');
+    var nombres = caps.map(function (c) { return c.querySelector('.cp-kicker').textContent.split('·')[1].trim(); });
+    guia.innerHTML = nombres.map(function (t, i) { return '<button type="button" aria-label="Capítulo ' + (i + 1) + ': ' + t + '"></button>'; }).join('');
+    esc.appendChild(guia);
+    var puntos = [].slice.call(guia.children);
+    // el título, en palabras
+    var palabras = caps.map(function (c) {
+      var h = c.querySelector('h3'), t = h.textContent.trim().split(/\s+/);
+      h.setAttribute('aria-label', h.textContent.trim());
+      h.innerHTML = t.map(function (w) { return '<span class="cp-pal" aria-hidden="true">' + w + '</span>'; }).join(' ');
+      return [].slice.call(h.querySelectorAll('.cp-pal'));
+    });
+    var resto = caps.map(function (c) { return [].slice.call(c.querySelectorAll('.cp-kicker, .cp-parrafo, .cp-links')); });
+    raiz.classList.add('cp-vivo');
+
+    var top0 = 0, tramo = 1;
+    function mide() { tramo = innerHeight * .9; top0 = raiz.getBoundingClientRect().top + scrollY; anda(); }
+    function lim(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    // 13 nov 2026 (pedido de Chucho): cada capítulo se queda quieto un tramo al llegar y recién después
+    // pasa al siguiente. Antes el scroll iba directo de uno a otro y con la rueda se pasaba de largo sin
+    // ver la captura. PAUSA = parte de cada tramo, a cada lado del capítulo, en la que no se mueve nada.
+    var PAUSA = .28;
+    function objetivo() {
+      var r = lim((scrollY - top0) / tramo, 0, n - 1), k = Math.floor(r);
+      if (k >= n - 1) return n - 1;
+      var t = lim((r - k - PAUSA) / (1 - 2 * PAUSA), 0, 1);
+      return k + t * t * (3 - 2 * t);
+    }
+    var p = objetivo(), v = 0, raf = 0, previo = 0, actual = -1;
+    function pinta() {
+      tira.style.transform = 'translateY(' + (-p).toFixed(4) + 'em)';
+      guia.style.setProperty('--hilo', (p / (n - 1)).toFixed(4));
+      var cerca = Math.round(p);
+      figs.forEach(function (f, k) {
+        var d = Math.abs(p - k), o = lim(1 - d, 0, 1);
+        f.style.opacity = o.toFixed(3);
+        f.style.filter = d > .002 ? 'blur(' + Math.min(14, d * 14).toFixed(2) + 'px) brightness(' + (1 - Math.min(.5, d * .5)).toFixed(3) + ')' : '';
+        f.style.transform = 'scale(' + (1 + Math.min(1, d) * .04).toFixed(4) + ')';
+      });
+      caps.forEach(function (c, k) {
+        var a = p - k, ws = palabras[k], nw = ws.length, q;
+        // antes de su mitad llega (palabras desde abajo, una a una); pasada su mitad se va (suben y se desenfocan)
+        ws.forEach(function (w, i) {
+          var x;
+          if (a <= -.5 || a >= .5) x = 0;
+          else if (a < 0) { q = (a + .5) / .5; x = lim(q * (nw + 2) - i, 0, 1); }
+          else { q = a / .5; x = 1 - lim(q * (nw + 2) - i, 0, 1); }
+          var arriba = a > 0;
+          w.style.opacity = x.toFixed(3);
+          w.style.filter = x < .999 ? 'blur(' + ((1 - x) * 8).toFixed(2) + 'px)' : '';
+          w.style.transform = x < .999 ? 'translateY(' + ((1 - x) * (arriba ? -.35 : .45)).toFixed(3) + 'em)' : '';
+        });
+        var vis = lim(1 - Math.abs(a) * 2.2, 0, 1);
+        resto[k].forEach(function (e) { e.style.opacity = vis.toFixed(3); });
+        c.style.visibility = Math.abs(a) < .5 ? 'visible' : 'hidden';
+        c.style.pointerEvents = Math.abs(a) < .3 ? 'auto' : 'none';
+      });
+      if (cerca !== actual) {
+        actual = cerca;
+        puntos.forEach(function (b, k) { if (k === cerca) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+      }
+    }
+    function cuadro(t) {
+      raf = 0;
+      var dt = previo ? Math.min(.05, (t - previo) / 1000) : 1 / 60; previo = t;
+      var m = objetivo();
+      v += (120 * (m - p) - 16 * v) * dt; p += v * dt;      // un resorte apenas subamortiguado
+      if (Math.abs(m - p) < .0005 && Math.abs(v) < .002) { p = m; v = 0; pinta(); previo = 0; return; }
+      pinta();
+      raf = requestAnimationFrame(cuadro);
+    }
+    function anda() { if (!raf) raf = requestAnimationFrame(cuadro); }
+    puntos.forEach(function (b, k) { b.addEventListener('click', function () { scrollTo({ top: top0 + k * tramo + 2, behavior: 'smooth' }); }); });
+    // con Tab, un link de un capítulo que no se ve lleva la página hasta él
+    caps.forEach(function (c, k) { c.addEventListener('focusin', function () { if (Math.round(p) !== k) scrollTo({ top: top0 + k * tramo + 2 }); }); });
+    addEventListener('scroll', anda, { passive: true });
+    // 14 nov 2026 (pedido de Chucho): si el scroll se detiene entre dos capítulos, la página se acomoda
+    // sola al más cercano, así la captura nunca queda borrosa a medio pasar. Mientras hay un dedo o el
+    // mouse apretado (barra de scroll) no se mueve nada; recién al soltar.
+    var quieto = 0, apretado = false;
+    function acomoda() {
+      quieto = 0;
+      if (apretado) return;
+      var r = (scrollY - top0) / tramo;
+      if (r <= 0 || r >= n - 1) return;
+      var k = Math.floor(r), f = r - k;
+      if (f <= PAUSA || f >= 1 - PAUSA) return;
+      scrollTo({ top: top0 + (f < .5 ? k : k + 1) * tramo + 2, behavior: 'smooth' });
+    }
+    function esperaQuieto() { clearTimeout(quieto); quieto = setTimeout(acomoda, 180); }
+    function suelta() { apretado = false; esperaQuieto(); }
+    addEventListener('scroll', esperaQuieto, { passive: true });
+    // el dedo va por touch* (al deslizar, el navegador corta los pointer* con pointercancel aunque el dedo siga)
+    function aprieta() { apretado = true; clearTimeout(quieto); }
+    addEventListener('touchstart', aprieta, { passive: true });
+    addEventListener('touchend', suelta, { passive: true });
+    addEventListener('touchcancel', suelta, { passive: true });
+    addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') aprieta(); }, { passive: true });
+    addEventListener('pointerup', function (e) { if (e.pointerType === 'mouse') suelta(); }, { passive: true });
+    addEventListener('resize', mide);
+    addEventListener('load', mide);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(mide);
+    mide();
+    pinta();
+  })();
+
+
+  // ---------- 06 · escenario de overlays: se carga solo el de la pestaña elegida ----------
+  (function () {
+    var esc = document.getElementById('escenario');
+    var lista = document.querySelector('#overlays [role="tablist"]');
+    if (!esc || !lista) return;
+    var tabs = [].slice.call(lista.querySelectorAll('[role="tab"]'));
+    var actual = null, marco = null;
+    // 14 nov 2026 (pedido de Chucho, igual que en /overlays-para-obs/): en el celular, data-movil agranda
+    // los que quedan chicos en el escenario (Alertas y Ranking). Seguidor, Festejos y Recompensas ya lo llenan.
+    var angosto = window.matchMedia ? matchMedia('(max-width: 700px)') : null;
+    function medir() {
+      if (!marco || !actual) return;
+      var W = esc.clientWidth, H = esc.clientHeight;
+      var f = marco.firstChild;
+      // 12 nov: data-foco = la parte del lienzo donde dibuja el overlay (x,y,ancho,alto). Se agranda
+      // esa parte y se la pone en el medio: el seguidor sale abajo y chico, las recompensas abajo a la izquierda.
+      var foco = actual.getAttribute('data-foco');
+      if (foco) {
+        var p = foco.split(',').map(Number);
+        var kf = Math.min(W * .8 / p[2], H * .74 / p[3]);
+        marco.style.transformOrigin = '0 0';
+        marco.style.transform = 'translate(' + (-(p[0] + p[2] / 2) * kf) + 'px, ' + (-(p[1] + p[3] / 2) * kf) + 'px) scale(' + kf + ')';
+        return;
+      }
+      marco.style.transformOrigin = '';
+      if (actual.hasAttribute('data-lienzo')) {
+        // El seguidor ocupa toda la escena de OBS: se le da el tamaño del escenario.
+        // 13 nov (pedido de Chucho): el emblema y el nombre ocupan la mitad de abajo de su caja y se veía bajo,
+        // con negro arriba. data-subir = cuánto se sube la vista (parte del alto) para que quede al medio, como Alertas.
+        var sube = +(actual.getAttribute('data-subir') || 0);
+        f.width = W; f.height = H; marco.style.transform = 'translate(-50%, ' + (-50 - sube * 100) + '%)'; return;
+      }
+      var w = +actual.getAttribute('data-w'), h = +actual.getAttribute('data-h');
+      var k = Math.min((W - 40) / w, (H - 40) / h, 1);
+      if (angosto && angosto.matches) k *= +(actual.getAttribute('data-movil') || 1);
+      marco.style.transform = 'translate(-50%, -50%) scale(' + k + ')';
+    }
+    function mostrar(t) {
+      actual = t;
+      tabs.forEach(function (x) { var si = x === t; x.setAttribute('aria-selected', si ? 'true' : 'false'); x.tabIndex = si ? 0 : -1; });
+      esc.textContent = '';
+      marco = document.createElement('div'); marco.className = 'marco-ov';
+      var f = document.createElement('iframe');
+      f.src = '/overlays/' + t.getAttribute('data-ov');
+      f.width = t.getAttribute('data-w'); f.height = t.getAttribute('data-h');
+      // 12 nov: algunos overlays reciben sus ajustes de la app por mensaje (el seguidor: en el medio y más grande,
+      // con la misma opción de Overlays → Ajustes rápidos). Así no queda pegado al borde de abajo y no se recorta.
+      var cfg = t.getAttribute('data-config');
+      if (cfg) f.addEventListener('load', function () { try { f.contentWindow.postMessage({ config: JSON.parse(cfg) }, location.origin); } catch (e) { } });
+      f.title = 'Overlay ' + t.textContent + ' de Skalix, con datos de ejemplo';
+      f.setAttribute('scrolling', 'no');
+      marco.appendChild(f); esc.appendChild(marco); medir();
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { mostrar(t); });
+      t.addEventListener('keydown', function (e) {
+        var n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (n === undefined) return;
+        e.preventDefault(); var x = tabs[(n + tabs.length) % tabs.length]; mostrar(x); x.focus();
+      });
+    });
+    if ('ResizeObserver' in window) new ResizeObserver(medir).observe(esc); else addEventListener('resize', medir);
+    // No se carga nada hasta que la sección está cerca: los overlays animan y pesan.
+    if (!('IntersectionObserver' in window)) { mostrar(tabs[0]); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      if (!f[0].isIntersecting) return;
+      ojo.disconnect(); mostrar(tabs[0]);
+    }, { rootMargin: '300px 0px' });
+    ojo.observe(esc);
+  })();
+
+  // ---------- revelado al bajar, con red de seguridad ----------
+  // Si no hay IntersectionObserver, si se pidió menos movimiento, o si a los 2,5 s
+  // algo que está a la vista sigue escondido, se muestra TODO. Nunca texto invisible.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function todo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+    if (QUIETO || !('IntersectionObserver' in window)) { todo(); return; }
+    var ojo = new IntersectionObserver(function (filas) {
+      filas.forEach(function (f) { if (f.isIntersecting) { f.target.classList.add('visto'); ojo.unobserve(f.target); } });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: .06 });
+    cajas.forEach(function (e) { ojo.observe(e); });
+    setTimeout(function () {
+      if (document.hidden) return;
+      var aLaVista = cajas.filter(function (e) { var r = e.getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; });
+      if (aLaVista.some(function (e) { return !e.classList.contains('visto'); })) { todo(); document.documentElement.classList.remove('anim'); }
+    }, 2500);
+  })();
+
+</script>
+
+<script>
+/* Movimiento de la portada (9 dic 2026). JS corto y sin librerías: mueve clases y variables;
+   todo lo que se anima es transform y opacity. */
+(function(){
+  if(!document.getElementById('c2-tarjetas'))return;
+  var reducido=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var grilla=document.getElementById('c2-tarjetas'), marco=document.querySelector('#c2-tablero3d .c2-tablero');
+  var tarjetas=[].slice.call(grilla.querySelectorAll('.c2-tarjeta'));
+
+  /* Hero: el tablero arranca inclinado y se endereza durante el primer 60 % de la altura de la pantalla */
+  if(!reducido && marco){
+    var pendiente=false;
+    var pinta=function(){
+      pendiente=false;
+      var p=Math.min(1,Math.max(0,scrollY/(innerHeight*.6)));
+      var e=1-Math.pow(1-p,2); /* suave al final */
+      marco.style.transform='rotateX('+(16*(1-e)).toFixed(2)+'deg) scale('+(.94+.06*e).toFixed(4)+') translateY('+(30*(1-e)).toFixed(1)+'px)';
+    };
+    var pide=function(){if(!pendiente){pendiente=true;requestAnimationFrame(pinta)}};
+    addEventListener('scroll',pide,{passive:true}); addEventListener('resize',pide); pinta();
+  }
+
+  /* Pausar los bucles cuando la grilla no está en pantalla; entrada escalonada la primera vez que se ve */
+  var enGrilla=false;
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(es){es.forEach(function(e){
+      grilla.classList.toggle('c2-vivo',e.isIntersecting); enGrilla=e.isIntersecting;
+    })},{rootMargin:'80px'}).observe(grilla);
+    var visto=new IntersectionObserver(function(es){es.forEach(function(e){
+      if(e.isIntersecting){grilla.classList.add('c2-visto');visto.disconnect()}
+    })},{threshold:.12});
+    visto.observe(grilla);
+  }else{grilla.classList.add('c2-vivo','c2-visto');enGrilla=true}
+
+  /* Inclinación 3D con el puntero (solo mouse): tarjeta ±8°, el personaje se corre más y queda adelante */
+  if(!reducido && matchMedia('(hover:hover) and (pointer:fine)').matches){
+    tarjetas.forEach(function(t){
+      var inc=t.querySelector('.c2-inc'), rec=t.querySelector('.c2-rec');
+      t.addEventListener('pointermove',function(e){
+        var r=t.getBoundingClientRect(), nx=(e.clientX-r.left)/r.width*2-1, ny=(e.clientY-r.top)/r.height*2-1;
+        nx=Math.max(-1,Math.min(1,nx)); ny=Math.max(-1,Math.min(1,ny));
+        t.classList.add('c2-mueve');
+        inc.style.setProperty('--rx',(-ny*8).toFixed(2)+'deg'); inc.style.setProperty('--ry',(nx*8).toFixed(2)+'deg');
+        rec.style.setProperty('--mx',(nx*7).toFixed(1)); rec.style.setProperty('--my',(ny*4).toFixed(1));
+      });
+      t.addEventListener('pointerleave',function(){
+        t.classList.remove('c2-mueve');
+        inc.style.removeProperty('--rx'); inc.style.removeProperty('--ry');
+        rec.style.removeProperty('--mx'); rec.style.removeProperty('--my');
+      });
+    });
+  }
+
+  /* Foco automático: cada 2,5 s una tarjeta distinta, en orden. Pausa con el mouse encima, fuera de pantalla o con la pestaña oculta */
+  if(!reducido){
+    var sobre=false,k=-1;
+    grilla.addEventListener('mouseenter',function(){sobre=true;tarjetas.forEach(function(t){t.classList.remove('c2-foco')})});
+    grilla.addEventListener('mouseleave',function(){sobre=false});
+    setInterval(function(){
+      if(sobre||!enGrilla||document.hidden||!grilla.classList.contains('c2-visto')) return;
+      tarjetas.forEach(function(t){t.classList.remove('c2-foco')});
+      k=(k+1)%tarjetas.length; tarjetas[k].classList.add('c2-foco');
+    },2500);
+  }
+})();
+</script>
+<script src="/ref.js" defer></script>
+
+</body>
+</html>

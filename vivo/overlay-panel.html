@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel · Skalix</title>
+<style>
+  /* 24 nov 2026 · Ola 6 · «Panel» de los packs aprobados (tecno | energia | fantasia | neon): el panel de ChatGPT con un texto centrado y un ícono opcional a la izquierda.
+     Sirve para dos cosas: (1) fuente de navegador de OBS (un panel por fuente) y (2) bajar la imagen del panel para los paneles del PERFIL de Twitch (?descargar=1).
+       ?estilo=tecno|energia|fantasia|neon     el pack (o el ajuste estiloPanel de config 'panel')
+       ?texto=SOBRE MÍ                          el texto (o textoPanel). Se escribe en mayúsculas; hasta 20 letras
+       ?icono=info|redes|corazon|reglas|calendario|pc|ninguno   el ícono de la izquierda (o iconoPanel)
+       ?descargar=1                             muestra el panel dibujado en un canvas y un botón «Descargar PNG» (640 px de ancho = 2 × los 320 px de un panel de Twitch)
+       ?vista                                   ejemplo quieto, CERO red.  ?vista&demo = va pasando textos, íconos y estilos (para la vista previa de la app)
+       ?fondo=verde                             fondo verde, para usarlo sin OBS
+     Lienzo recomendado (ancho × alto; la pieza se ajusta a lo que haya y queda centrada): tecno 684 × 233 · energia 745 × 256 · fantasia 934 × 468 · neon 815 × 360 (o la mitad: 342 × 117, etc.).
+     Datos: ninguno del motor. Config cada 5 s de /config-overlay (clave 'panel'); online (o.html) llega por postMessage { config: { panel: { estiloPanel, textoPanel, iconoPanel } } }, sin red.
+     Texto largo: la letra achica hasta ~70 %, después 2 líneas y recién ahí «…». Nunca parte una palabra.
+     Rendimiento: en reposo 0 rAF, 0 animaciones, 0 filtros. Solo ?vista&demo usa un setTimeout cada 2,6 s (se frena si la fuente no se ve).
+     25 nov 2026 · ola 6 · ESTILOS FREE SIMPLES (los 4 packs con arte siguen siendo Pro): ?estilo=oscuro «Simple oscuro» (placa oscura con borde violeta fino) · claro «Simple claro»
+     (tarjeta blanca con franja violeta a la izquierda, texto oscuro) · texto «Solo texto» (sin placa: letras blancas con sombra para leerse sobre cualquier fondo).
+     Misma lógica que los otros: textoPanel, iconoPanel, achicar hasta ~70 %, 2 líneas, «…»; también salen por el canvas de ?descargar=1 (PNG de 640 px con fondo transparente
+     fuera de la placa). Lienzo recomendado de los 3: 684 × 233 (o la mitad, 342 × 117). Ojo «Solo texto»: el PNG es letra blanca con sombra, pensado para el panel OSCURO
+     de Twitch (en el tema claro de Twitch casi no se vería: ahí conviene «Simple oscuro» o «Simple claro»).
+     RESPALDO «sin Pro» al dibujar (copiado de overlay-encuesta): GET /pro/estado → {pro} al abrir y cada 60 s, solo en OBS local (ni ?vista, ni ?demo, ni online; sí en ?descargar=1).
+     Con pro === false los 4 estilos con arte se dibujan como «oscuro»; con true, null, 404 o error se respeta lo elegido. Al abrir se espera config y plan (tope 1,5 s). */
+  @font-face { font-family: "Unbounded"; src: url("fuentes/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-800-italic.woff2") format("woff2"); font-weight: 800; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Cinzel"; src: url("fuentes/cinzel-latin-wght.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }   /* 24 nov · Ola 6: serifa del pack fantasía (OFL) */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Geist", "Segoe UI", system-ui, sans-serif; color: #fff; }
+  #lienzo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100vh * var(--pw) / var(--ph))); aspect-ratio: var(--pw) / var(--ph); }
+  #caja { position: absolute; inset: 0; background: var(--img) center / 100% 100% no-repeat; }
+  /* el área de texto, en px de imagen escalados por --k (lo pone el script: ancho real / ancho de la imagen) */
+  #area { position: absolute; display: flex; align-items: center; justify-content: center; gap: calc(var(--fs) * var(--k) * .42px);
+    left: calc(var(--ax0) * var(--k) * 1px); width: calc((var(--ax1) - var(--ax0)) * var(--k) * 1px);
+    top: calc(var(--ay0) * var(--k) * 1px); height: calc((var(--ay1) - var(--ay0)) * var(--k) * 1px); }
+  #ic { flex: none; width: calc(var(--fs) * var(--k) * .86px); height: calc(var(--fs) * var(--k) * .86px); display: block; }
+  #ic.no { display: none; }
+  #ic path { fill: none; stroke: var(--oro); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  #tx { min-width: 0; text-align: center; text-transform: uppercase; white-space: nowrap; line-height: 1.05; font-family: var(--fam); font-style: var(--est); font-weight: var(--pes);
+    letter-spacing: calc(var(--esp) * 1em); font-size: calc(var(--fs) * var(--k) * 1px); color: var(--col); text-shadow: var(--sh, 0 0 .32em var(--glow), 0 .04em .08em rgba(0,0,0,.6)); }
+  #ic { filter: var(--icf, none); }
+  #tx.corta { overflow: hidden; text-overflow: ellipsis; }
+  #tx.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: normal; }
+  /* estilos: medidas del arte en px de imagen. pw/ph = la pieza; ax0..ay1 = el área del texto; fs = letra de partida */
+  body.p-tecno    { --img: url("img/packs/tecno-panel.webp");    --pw: 684; --ph: 233; --ax0: 130; --ax1: 555; --ay0: 45;  --ay1: 170; --fs: 58;  --fam: "Unbounded", "Geist", sans-serif; --est: normal; --pes: 700; --esp: .04;
+    --col: #EDEAF2; --oro: #F5A92A; --glow: rgba(149,0,255,.55); }
+  body.p-energia  { --img: url("img/packs/energia-panel.webp");  --pw: 745; --ph: 256; --ax0: 125; --ax1: 630; --ay0: 52;  --ay1: 205; --fs: 100; --fam: "Barlow Condensed", "Geist", sans-serif; --est: italic; --pes: 800; --esp: .03;
+    --col: #F4F0FA; --oro: #F7B733; --glow: rgba(190,90,255,.8); }
+  body.p-fantasia { --img: url("img/packs/fantasia-panel.webp"); --pw: 934; --ph: 468; --ax0: 150; --ax1: 790; --ay0: 150; --ay1: 325; --fs: 104; --fam: "Cinzel", "Trajan Pro 3", "Palatino Linotype", "Book Antiqua", Georgia, serif; --est: normal; --pes: 600; --esp: .08;
+    --col: #F1EAF9; --oro: #E7C25A; --glow: rgba(180,110,255,.6); }
+  body.p-neon     { --img: url("img/packs/neon-panel.webp");     --pw: 815; --ph: 360; --ax0: 150; --ax1: 670; --ay0: 70;  --ay1: 290; --fs: 92;  --fam: "Poppins", "Geist", sans-serif; --est: italic; --pes: 800; --esp: .01;
+    --col: #FFFFFF; --oro: #F5AA1F; --glow: rgba(255,70,255,.8); }
+  /* 25 nov · estilos Free simples (oscuro | claro | texto): sin imagen; la placa se dibuja por CSS (#placa) y en el canvas de la descarga */
+  #placa { display: none; position: absolute; left: calc(16 * var(--k) * 1px); right: calc(16 * var(--k) * 1px); top: calc(16 * var(--k) * 1px); bottom: calc(16 * var(--k) * 1px); box-sizing: border-box; overflow: hidden; border-radius: calc(22 * var(--k) * 1px); }
+  body.p-oscuro, body.p-claro, body.p-texto { --img: none; --pw: 684; --ph: 233; --ax0: 48; --ax1: 636; --ay0: 16; --ay1: 217; --fs: 66; --fam: "Poppins", "Geist", sans-serif; --est: normal; --pes: 800; --esp: .01; --glow: transparent; }
+  body.p-oscuro { --col: #FFFFFF; --oro: #C08CFF; --sh: none; }
+  body.p-claro  { --col: #16121F; --oro: #9500FF; --sh: none; }
+  body.p-texto  { --col: #FFFFFF; --oro: #C08CFF; --sh: 0 calc(2 * var(--k) * 1px) 0 rgba(0,0,0,.55), 0 calc(4 * var(--k) * 1px) calc(18 * var(--k) * 1px) rgba(0,0,0,.85); --icf: drop-shadow(0 calc(3 * var(--k) * 1px) calc(8 * var(--k) * 1px) rgba(0,0,0,.85)); }
+  body.p-oscuro #placa { display: block; border: calc(2 * var(--k) * 1px) solid rgba(149,0,255,.55); background: radial-gradient(120% 90% at 85% 0%, rgba(149,0,255,.28), transparent 60%), linear-gradient(180deg, #1A1328, #0B0814); }
+  body.p-claro #placa { display: block; background: #FFFFFF; }
+  body.p-claro #placa::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: calc(10 * var(--k) * 1px); background: #9500FF; }
+  /* ?descargar=1: la vista es el canvas (lo mismo que se baja) y un botón; el panel de OBS no se ve */
+  #exp { display: none; }
+  body.desc { background: #121016; }
+  body.desc #lienzo { display: none; }
+  body.desc #exp { display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; box-sizing: border-box; }
+  #cv { max-width: 100%; max-height: calc(100vh - 90px); background: repeating-conic-gradient(#1b1823 0 25%, #14111b 0 50%) 0 0 / 16px 16px; border-radius: 8px; }
+  #bajar { font: 600 15px "Geist", system-ui, sans-serif; color: #fff; background: #9500ff; border: 0; border-radius: 10px; padding: 11px 20px; cursor: pointer; }
+  #bajar:hover { background: #a82bff; } #bajar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #nota { font: 500 12.5px "Geist", system-ui, sans-serif; color: #A19BAD; text-align: center; }
+</style>
+</head>
+<body class="p-tecno">
+  <div id="lienzo"><div id="caja"><div id="placa"></div><div id="area"><svg id="ic" class="no" viewBox="0 0 24 24" aria-hidden="true"></svg><div id="tx">SOBRE MÍ</div></div></div></div>
+  <div id="exp"><canvas id="cv"></canvas><button id="bajar" type="button">Descargar PNG</button><div id="nota"></div></div>
+<script>
+  const P = new URLSearchParams(location.search);
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const $ = (id) => document.getElementById(id);
+  const PRO_VIEJOS = ['tecno', 'energia', 'fantasia', 'neon'], SIMPLES = ['oscuro', 'claro', 'texto'];
+  const ESTILOS = PRO_VIEJOS.concat(SIMPLES);
+  let SIN_PRO = false;
+  // 25 nov · respaldo «sin Pro» al DIBUJAR: EST.estilo guarda lo elegido y act() es lo que se dibuja (sin Pro, los 4 con arte salen como «oscuro»)
+  const act = () => (SIN_PRO && PRO_VIEJOS.includes(EST.estilo)) ? 'oscuro' : EST.estilo;
+  // Íconos propios, de trazo, en cuadrícula de 24 (los mismos paths los usa el canvas de la descarga)
+  const ICONOS = {
+    info: ['M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z', 'M12 11v6', 'M12 7.3v.1'],
+    redes: ['M18 2.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6z', 'M6 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z', 'M18 15.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6z', 'M8.7 10.6l6.6-3.2', 'M8.7 13.4l6.6 3.2'],
+    corazon: ['M12 21s-8.3-5.1-9.2-11.2A4.9 4.9 0 0 1 12 6.8a4.9 4.9 0 0 1 9.2 3C20.3 15.9 12 21 12 21z'],
+    reglas: ['M5 3.5h14v17H5z', 'M9 8.5h6', 'M9 12.5h6', 'M9 16.5h3.5'],
+    calendario: ['M4 5.5h16v15H4z', 'M4 10.5h16', 'M8 3v4', 'M16 3v4'],
+    pc: ['M3 4.5h18v11.5H3z', 'M8.5 20h7', 'M12 16v4'],
+  };
+  const ICONOS_OK = Object.keys(ICONOS).concat(['ninguno']);
+  const limpiar = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  const EST = { estilo: 'tecno', texto: 'SOBRE MÍ', icono: 'info' };
+  const DEF = { estilo: 'tecno', texto: 'SOBRE MÍ', icono: 'info' };
+  const nivel = (k) => getComputedStyle(document.body).getPropertyValue(k).trim();
+
+  // ── DOM (OBS) ──
+  function k() { return $('lienzo').getBoundingClientRect().width / (parseFloat(nivel('--pw')) || 1); }
+  function ajustar() {
+    document.documentElement.style.setProperty('--k', k());
+    document.body.style.setProperty('--k', k());
+    const tx = $('tx'), area = $('area');
+    tx.classList.remove('dos', 'corta'); tx.style.fontSize = '';
+    if (!tx.getClientRects().length) return;
+    const base = parseFloat(getComputedStyle(tx).fontSize), min = base * .7;
+    const ancho = () => area.clientWidth - ($('ic').classList.contains('no') ? 0 : $('ic').getBoundingClientRect().width + parseFloat(getComputedStyle(area).columnGap || 0));
+    let s = base;
+    while (tx.scrollWidth > ancho() + .5 && s > min) { s -= 1; tx.style.fontSize = s + 'px'; }
+    if (tx.scrollWidth > ancho() + .5) {
+      tx.classList.add('dos'); tx.style.maxWidth = ancho() + 'px';
+      if (tx.scrollWidth > tx.clientWidth + 4) { tx.classList.remove('dos'); tx.classList.add('corta'); }   // una palabra sola que no entra: una línea con «…»
+    } else tx.style.maxWidth = '';
+  }
+  function pintar() {
+    const b = document.body.classList;
+    ESTILOS.forEach(x => b.toggle('p-' + x, x === act()));
+    $('tx').textContent = EST.texto;
+    const ic = $('ic'), d = ICONOS[EST.icono];
+    ic.classList.toggle('no', !d); ic.innerHTML = d ? d.map(p => '<path d="' + p + '"/>').join('') : '';
+    ajustar();
+    if (document.body.classList.contains('desc')) dibujar();
+  }
+  function poner(c, soloURL) {
+    c = c || {};
+    const pu = (kk, kc, kcfg) => (P.has(kk) ? P.get(kk) : c[kcfg]);
+    const est = pu('estilo', 0, 'estiloPanel'), tex = pu('texto', 0, 'textoPanel'), ico = pu('icono', 0, 'iconoPanel');
+    EST.estilo = ESTILOS.includes(est) ? est : DEF.estilo;
+    EST.texto = limpiar(tex === undefined ? DEF.texto : tex).toUpperCase();
+    EST.icono = ICONOS_OK.includes(ico) ? ico : DEF.icono;
+    pintar();
+  }
+  addEventListener('resize', ajustar);
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { ajustar(); if (document.body.classList.contains('desc')) dibujar(); });
+
+  // ── canvas / PNG a 2× (640 px de ancho) ──
+  const ANCHO_PNG = 640;
+  const imgs = {};
+  const cargar = (est) => imgs[est] || (imgs[est] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'img/packs/' + est + '-panel.webp'; }));
+  const FAM = { tecno: '"Unbounded", "Geist", sans-serif', energia: '"Barlow Condensed", "Geist", sans-serif', fantasia: '"Cinzel", "Trajan Pro 3", "Palatino Linotype", "Book Antiqua", Georgia, serif', neon: '"Poppins", "Geist", sans-serif', oscuro: '"Poppins", "Geist", sans-serif', claro: '"Poppins", "Geist", sans-serif', texto: '"Poppins", "Geist", sans-serif' };
+  // placa de los estilos simples (mismas medidas que el CSS de #placa, en px de imagen × kk)
+  const rrect = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  function placaCanvas(g, est, kk, W, H) {
+    if (est === 'texto') return;
+    const m = 16 * kk, r = 22 * kk, x = m, y = m, w = W - 2 * m, h = H - 2 * m;
+    g.save(); rrect(g, x, y, w, h, r); g.clip();
+    if (est === 'oscuro') {
+      const l = g.createLinearGradient(0, y, 0, y + h); l.addColorStop(0, '#1A1328'); l.addColorStop(1, '#0B0814'); g.fillStyle = l; g.fillRect(x, y, w, h);
+      g.save(); g.translate(x + w * .85, y); g.scale(w * 1.2, h * .9);   // radial elíptico de arriba a la derecha (como el CSS: 120% 90% at 85% 0%)
+      const rd = g.createRadialGradient(0, 0, 0, 0, 0, 1); rd.addColorStop(0, 'rgba(149,0,255,.28)'); rd.addColorStop(.6, 'rgba(149,0,255,0)'); g.fillStyle = rd; g.fillRect(-1, -1, 2, 2); g.restore();
+    } else { g.fillStyle = '#FFFFFF'; g.fillRect(x, y, w, h); g.fillStyle = '#9500FF'; g.fillRect(x, y, 10 * kk, h); }
+    g.restore();
+    if (est === 'oscuro') { g.save(); rrect(g, x + kk, y + kk, w - 2 * kk, h - 2 * kk, r - kk); g.lineWidth = 2 * kk; g.strokeStyle = 'rgba(149,0,255,.55)'; g.stroke(); g.restore(); }
+  }
+  const SOMB = { oscuro: [['rgba(0,0,0,0)', 0, 0]], claro: [['rgba(0,0,0,0)', 0, 0]], texto: [['rgba(0,0,0,.55)', 2, 0], ['rgba(0,0,0,.85)', 4, 18]] };   // [color, desplazamiento Y, desenfoque] en px de imagen
+  async function dibujar() {
+    const est = act(), S = getComputedStyle(document.body);
+    const v = (n) => S.getPropertyValue(n).trim();
+    const pw = parseFloat(v('--pw')), ph = parseFloat(v('--ph')), kk = ANCHO_PNG / pw, W = ANCHO_PNG, H = Math.round(ph * kk);
+    const cv = $('cv'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const simple = SIMPLES.includes(est);
+    let im; if (!simple) { try { im = await cargar(est); } catch { return; } }
+    const pes = v('--pes'), esti = v('--est'), esp = parseFloat(v('--esp')), base = parseFloat(v('--fs')) * kk;
+    try { await document.fonts.load(esti + ' ' + pes + ' 40px ' + FAM[est].split(',')[0]); } catch { }
+    g.clearRect(0, 0, W, H);
+    if (simple) placaCanvas(g, est, kk, W, H); else g.drawImage(im, 0, 0, W, H);
+    const ax0 = parseFloat(v('--ax0')) * kk, ax1 = parseFloat(v('--ax1')) * kk, ay0 = parseFloat(v('--ay0')) * kk, ay1 = parseFloat(v('--ay1')) * kk;
+    const tieneIcono = !!ICONOS[EST.icono];
+    const fuente = (s) => esti + ' ' + pes + ' ' + s + 'px ' + FAM[est];
+    const medir = (txt, s) => { g.font = fuente(s); g.letterSpacing = (esp * s) + 'px'; return g.measureText(txt).width - esp * s; };
+    const txt = EST.texto, areaW = ax1 - ax0;
+    const hueco = (s) => (tieneIcono ? s * .86 + s * .42 : 0);
+    let s = base, lineas = [txt];
+    while (medir(txt, s) + hueco(s) > areaW + .5 && s > base * .7) s -= 1;
+    if (medir(txt, s) + hueco(s) > areaW + .5) {
+      // 2 líneas, sin partir palabras; si la segunda no entra, «…»
+      const pal = txt.split(' '), disp = areaW - hueco(s); let a = '', i = 0;
+      while (i < pal.length && medir((a + ' ' + pal[i]).trim(), s) <= disp) { a = (a + ' ' + pal[i]).trim(); i++; }
+      if (!a) {   // ni la primera palabra entra: una sola línea con «…» (nunca se parte una palabra)
+        a = txt; while (a.length > 1 && medir(a + '…', s) > disp) a = a.slice(0, -1); a = a.replace(/\s+$/, '') + '…'; i = pal.length;
+      }
+      let b = pal.slice(i).join(' ');
+      if (b && medir(b, s) > disp) { while (b.length > 1 && medir(b + '…', s) > disp) b = b.slice(0, -1); b = b.replace(/\s+$/, '') + '…'; }
+      lineas = b ? [a, b] : [a];
+    }
+    window.__lineas = lineas;
+    const lh = s * 1.05, alto = lh * lineas.length, cyBloque = (ay0 + ay1) / 2;
+    const anchoMax = Math.max(...lineas.map(l => medir(l, s)));
+    const grupoW = anchoMax + hueco(s), x0 = (ax0 + ax1) / 2 - grupoW / 2;
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.font = fuente(s); g.letterSpacing = (esp * s) + 'px';
+    if (tieneIcono) {
+      const t = s * .86 / 24; g.save(); g.translate(x0, cyBloque - s * .43); g.scale(t, t);
+      g.strokeStyle = v('--oro'); g.lineWidth = 2.2; g.lineCap = 'round'; g.lineJoin = 'round';
+      if (est === 'texto') { g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 8 * kk; g.shadowOffsetY = 3 * kk; }   // la sombra no se escala con el scale() del ícono
+      ICONOS[EST.icono].forEach(d => g.stroke(new Path2D(d))); g.restore();
+    }
+    const tx0 = x0 + (tieneIcono ? s * .86 + s * .42 : 0);
+    lineas.forEach((l, i) => {
+      const cy = cyBloque - alto / 2 + lh * (i + .5);
+      const w = medir(l, s);
+      g.font = fuente(s); g.letterSpacing = (esp * s) + 'px';
+      if (simple) {
+        g.fillStyle = v('--col');
+        SOMB[est].forEach(([c, oy, bl]) => { g.shadowColor = c; g.shadowOffsetY = oy * kk; g.shadowBlur = bl * kk; g.fillText(l, tx0 + (anchoMax - w) / 2, cy + s * .04); });
+        g.shadowColor = 'transparent'; g.shadowOffsetY = 0; g.shadowBlur = 0; return;
+      }
+      g.shadowColor = v('--glow'); g.shadowBlur = s * .32; g.fillStyle = v('--col');
+      g.fillText(l, tx0 + (anchoMax - w) / 2, cy + s * .04);
+      g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = s * .08; g.shadowOffsetY = s * .04;
+      g.fillText(l, tx0 + (anchoMax - w) / 2, cy + s * .04); g.shadowColor = 'transparent'; g.shadowOffsetY = 0;
+    });
+    $('nota').textContent = 'PNG de ' + W + ' × ' + H + ' px (2 × los 320 px de un panel de Twitch)';
+  }
+  function bajar() {
+    $('cv').toBlob((b) => {
+      if (!b) return;
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+      a.download = 'panel-' + act() + '-' + (EST.texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'panel') + '.png';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+  }
+  $('bajar').addEventListener('click', bajar);
+  window.__bajarPanel = () => $('cv').toDataURL('image/png');
+  if (P.get('descargar') === '1') document.body.classList.add('desc');
+
+  // ── de dónde salen los datos ──
+  poner({});
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const sinRed = P.has('vista') || P.has('remoto') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = ejemplo sin red
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config && e.data.config.panel) poner(e.data.config.panel); });
+  if (P.has('vista') && P.has('demo')) {
+    const SEC = [['SOBRE MÍ', 'info'], ['REDES', 'redes'], ['APÓYAME', 'corazon'], ['REGLAS', 'reglas'], ['HORARIOS', 'calendario'], ['MI SETUP', 'pc']];
+    let n = 0;
+    const paso = () => {
+      if (!document.hidden) { n++; const [t, i] = SEC[n % SEC.length]; poner({ estiloPanel: ESTILOS[Math.floor(n / SEC.length) % ESTILOS.length], textoPanel: t, iconoPanel: i }); }
+      setTimeout(paso, 2600);
+    };
+    setTimeout(paso, 2600);
+  } else if (!sinRed) {
+    const todoURL = P.has('estilo') && P.has('texto') && P.has('icono');   // con los tres en la URL no hace falta la config
+    const leer = () => fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then(c => poner((c && c.panel) || {})).catch(() => { });
+    // plan: GET /pro/estado → {pro}; sin dato (404, error, null) se respeta lo elegido
+    const leerPlan = () => fetch('/pro/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+      if (!d || typeof d.pro !== 'boolean') return;
+      const antes = act(); SIN_PRO = d.pro === false; if (act() !== antes) pintar();
+    }).catch(() => { });
+    // OBS local: no se muestra nada (opacity 0) hasta tener config y plan, con tope de 1,5 s: así un estilo Pro no asoma un instante a quien no lo tiene
+    document.body.style.opacity = '0';
+    Promise.race([Promise.all([todoURL ? null : leer(), leerPlan()]), new Promise(r => setTimeout(r, 1500))]).then(() => { document.body.style.opacity = ''; });
+    if (!todoURL) setInterval(leer, 5000);
+    setInterval(leerPlan, 60000);
+  }
+  skxMuestra({ guardado: ['panel', (c) => poner((c && c.panel) || {})], ms: 60 });   // 9 dic 2026 · tarjeta 402: no reacciona a eventos: el pedido de ejemplo solo avisa «listo»
+</script>
+</body>
+</html>

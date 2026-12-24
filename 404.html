@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Esa página no está · Skalix Tool</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08060f">
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): fuentes servidas desde /fuentes. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<style>
+@font-face { font-family: "Unbounded"; src: url("/fuentes/Unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("/fuentes/Geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/fuentes/GeistMono-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root{
+  color-scheme: dark;
+  --obsidiana:#08060f; --acento:#9500ff; --acento-clic:#a01aff; --acento-texto:#c08cff;
+  --escarcha:#f6f4fa; --peltre:#c2bccd; --txt-4:#948ea2;
+  --grafito:#2a2435;
+  --producto:"Geist","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --interfaz:"Geist","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --display:"Unbounded","Geist","Segoe UI Variable Display",system-ui,sans-serif;
+  --mono:"Geist Mono","Cascadia Mono",Consolas,monospace;
+  --r-boton:10px; --ease:cubic-bezier(.2,0,0,1); --t-rapido:170ms;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{overflow-x:clip}
+body{
+  min-height:100svh; display:grid; place-items:center; position:relative;
+  background:var(--obsidiana); color:var(--escarcha);
+  font-family:var(--producto); font-size:16px; line-height:1.5; letter-spacing:-.008em;
+  -webkit-font-smoothing:antialiased; padding:40px 20px;
+}
+
+/* El mismo filo de esfera de la landing, más contenido: acá no hay un panel
+   abajo que sostenga la luz, así que si la dejo igual de grande queda flotando. */
+.aurora{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.aurora::before{
+  content:"";position:absolute;width:150vw;height:150vw;max-width:1500px;max-height:1500px;
+  left:-62vw;top:-56vw;border-radius:50%;
+  background:radial-gradient(circle,transparent 42%,rgba(149,0,255,.26) 63%,
+                             rgba(177,68,255,.18) 73%,transparent 85%);
+  filter:blur(30px);
+}
+.caja{position:relative;z-index:1;width:100%;max-width:640px;text-align:center}
+
+/* Los numerales: una copia borrosa atrás y una nítida adelante que se disuelve
+   hacia arriba. El desenfoque va en `em` y no en px para que escale solo —
+   con un valor fijo se desarma en el teléfono. */
+.num{position:relative;font-family:var(--display);font-weight:700;
+     font-size:clamp(104px,22vw,240px);line-height:.92;letter-spacing:-.04em;
+     user-select:none;margin-bottom:8px}
+.num span{display:block}
+.num .borroso{position:absolute;inset:0;color:var(--acento-clic);filter:blur(.075em);opacity:.6}
+.num .nitido{position:relative;color:#fff;
+  -webkit-mask-image:linear-gradient(to top,#000 30%,rgba(0,0,0,.3) 76%,transparent 96%);
+          mask-image:linear-gradient(to top,#000 30%,rgba(0,0,0,.3) 76%,transparent 96%);
+}
+
+h1{font-family:var(--interfaz);font-weight:600;font-size:clamp(21px,3.4vw,28px);
+   line-height:1.2;letter-spacing:-.02em;text-wrap:balance;margin-top:4px}
+p.bajada{color:var(--peltre);font-size:clamp(15px,1.9vw,17px);line-height:1.55;
+         max-width:46ch;margin:14px auto 0;text-wrap:pretty}
+
+.btn{display:inline-flex;align-items:center;gap:9px;border-radius:var(--r-boton);
+     padding:13px 26px;font:540 15px/1 var(--producto);letter-spacing:-.008em;
+     text-decoration:none;border:1px solid transparent;cursor:pointer;margin-top:28px;
+     transition:transform var(--t-rapido) var(--ease),background-color var(--t-rapido) var(--ease),
+                box-shadow var(--t-rapido) var(--ease),color var(--t-rapido) var(--ease)}
+.btn-1{background:var(--acento);color:#fff;
+       box-shadow:rgba(149,0,255,.64) 0 2px 12px 0,rgba(177,68,255,.9) 0 1px 1px 0 inset}
+.btn-1:hover{background:var(--acento-clic);transform:translateY(-1px);
+             box-shadow:rgba(177,68,255,.7) 0 4px 22px 0,rgba(204,178,255,.9) 0 1px 1px 0 inset}
+.btn:focus-visible{outline:2px solid var(--acento-clic);outline-offset:3px}
+
+.pie-ver{font:400 12.5px/1.6 var(--mono);color:var(--txt-4);letter-spacing:0;margin-top:18px}
+.pie-ver a{color:var(--peltre);text-decoration:none;border-bottom:1px solid var(--grafito);
+           transition:color var(--t-rapido) var(--ease)}
+.pie-ver a:hover{color:var(--escarcha)}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .btn:hover{transform:none}
+}
+</style>
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <main class="caja">
+    <div class="num" aria-hidden="true">
+      <span class="borroso">404</span>
+      <span class="nitido">404</span>
+    </div>
+
+    <h1>Esa página no está</h1>
+    <p class="bajada">
+      El link puede estar roto, o la página se llamaba de otra forma.
+      Lo que sigue en su lugar es la app.
+    </p>
+
+    <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">
+      Descargar para Windows
+    </a>
+
+    <p class="pie-ver">
+      Gratis · Windows 10 y 11 · <a href="/">volver al inicio</a>
+    </p>
+  </main>
+</body>
+</html>

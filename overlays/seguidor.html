@@ -1,0 +1,1324 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Nuevo seguidor · Skalix</title>
+<style>
+  /* Fuente de navegador de OBS, del tamaño de toda la escena (1920x1080 en
+     Twitch, 1080x1920 en el lienzo vertical de TikTok). El fondo queda
+     transparente y la alerta se pega abajo al centro, chica, para no tapar
+     la mira. Todo se mide en vh para que se vea igual en cualquier lienzo.
+
+     La misma pagina sirve para las dos plataformas:
+       Twitch -> la sirve el bot:              http://localhost:4747/seguidor
+       TikTok -> la sirven los overlays:       http://127.0.0.1:8737/seguidor.html
+     Con ?demo al final larga un seguidor inventado cada 6 s (para acomodarla). */
+  :root { --oro: #ffc93c; --tinta: #fff8e6; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  /* 19 nov · LIENZO COMPACTO Y CENTRADO (Chucho: «que sean casi todos cuadrados, 500×500 o 600×600… y todos centrados en el medio;
+     que la gente elija dónde ponerlos»). Todo se dibuja en un escenario de 600×600 (desde el 16 dic, 600×800) en el medio de la fuente, escalado para entrar
+     (ver ajustarLienzo). Lo que antes medía «vh» del lienzo completo ahora mide --vh del escenario. Ya no hay arriba ni abajo. */
+  :root { --vh: 17.28px; --vhp: 17.28px; }
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 600px; height: 800px; margin: -400px 0 0 -300px; transform-origin: 50% 50%; pointer-events: none; z-index: 2; }   /* 16 dic 2026 · tarjeta 243: lienzo 600×800 (antes 600×600); z-index 2 = las monedas (z 1) quedan por detrás (549) */
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+
+  .seguidor { position: absolute; left: 50%; bottom: calc(.6 * var(--vh)); width: calc(34 * var(--vh)); height: calc(28 * var(--vh)); margin-left: calc(-17 * var(--vh)); pointer-events: none; }
+  .sprite { position: absolute; left: 50%; bottom: 0; height: calc(23 * var(--vh)); max-width: calc(27 * var(--vh)); width: auto; object-fit: contain;
+    transform-origin: 50% 100%; transform: translateX(-50%);
+    filter: drop-shadow(0 calc(.7 * var(--vh)) calc(.6 * var(--vh)) rgba(0, 0, 0, .5)) drop-shadow(0 0 calc(1 * var(--vh)) rgba(255, 201, 60, .28)); }   /* 16 dic · 243: sombra más chica y menos difusa (antes 1.4/1.4 y brillo 2) */
+  /* Anillo de invocacion a los pies (de Seguir, Moxen): se dibuja solo y se apaga */
+  .aro { position: absolute; left: 50%; bottom: calc(-2.2 * var(--vh)); width: calc(26 * var(--vh)); height: calc(7 * var(--vh)); margin-left: calc(-13 * var(--vh)); overflow: visible; pointer-events: none; }
+  .aro ellipse { fill: none; stroke: url(#oroAro); stroke-width: calc(.5 * var(--vh)); stroke-linecap: round; filter: drop-shadow(0 0 calc(.8 * var(--vh)) rgba(255,201,60,.8)); }
+  .sombra { position: absolute; left: 50%; bottom: calc(-.6 * var(--vh)); width: calc(12 * var(--vh)); height: calc(1.6 * var(--vh)); margin-left: calc(-6 * var(--vh)); border-radius: 50%;
+    background: radial-gradient(rgba(0, 0, 0, .6), transparent 62%); }   /* 16 dic · 243: más chica (antes 17 × 2.4, 70 %) */
+  .cinta { position: absolute; left: 50%; top: 70%; transform: translate(-50%, -50%); display: grid; justify-items: center; white-space: nowrap; }
+  .quien { font-weight: 900; font-size: calc(4.6 * var(--vh)); line-height: 1; padding-bottom: .15em; margin-bottom: -.15em;   /* 14 nov: el «_» quedaba fuera del degradado */
+    background: linear-gradient(180deg, #fffbe8 0%, var(--oro) 55%, #d4870f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    /* 16 dic 2026 · tarjeta 549: fuera el contorno (text-stroke) y la sombra ancha: el degradado se pintaba bajo el trazo y salía un borde amarillo en la «d». Ahora solo un borde oscuro pegado y limpio. */
+    filter: drop-shadow(0 calc(.35 * var(--vh)) 0 #2a1803) drop-shadow(0 0 calc(.2 * var(--vh)) #000) drop-shadow(0 0 calc(1 * var(--vh)) rgba(0, 0, 0, .6)); }
+  /* 16 dic · 549: entrada del nombre letra por letra (cada letra lleva su propio degradado: un hijo con transform no hereda el recorte del padre) */
+  .quien.letras { background: none !important; }
+  .quien.letras > .l { display: inline-block; white-space: pre; background: var(--fondo-texto); -webkit-background-clip: text; background-clip: text; }
+  .quien-fila { display: flex; align-items: center; gap: calc(1 * var(--vh)); }
+  .avatar { width: calc(5 * var(--vh)); height: calc(5 * var(--vh)); flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 calc(.35 * var(--vh)) #ffd36b, 0 calc(.5 * var(--vh)) calc(1 * var(--vh)) rgba(0,0,0,.6); }
+  /* 19 nov (auditoría): margen .5 → .9 (la «p» y la «y» del nombre tocaban esta línea). Lienzo 600×600: letra 1.8 → 1.25 y espaciado .26em → .2em
+     (con el escenario más grande, «NUEVO SEGUIDOR · PLATA I» pasaba los 600 px) */
+  .que { margin-top: calc(.9 * var(--vh)); font-weight: 900; font-size: calc(1.25 * var(--vh)); line-height: 1; letter-spacing: .2em; text-transform: uppercase; color: var(--tinta);
+    text-shadow: 0 calc(.2 * var(--vh)) 0 #000, 0 0 calc(.6 * var(--vh)) #000, 0 0 calc(1.4 * var(--vh)) rgba(0, 0, 0, .9), 0 0 calc(2.2 * var(--vh)) rgba(255, 201, 60, .5); }
+  /* Posicion y tamaño elegidos en la app (Overlays → Ajustes rapidos) */
+  .seguidor.pos-arriba { bottom: auto; top: calc(1 * var(--vh)); }
+  .seguidor.pos-centro { bottom: auto; top: 50%; margin-top: calc(-18 * var(--vh)); }   /* 11 dic 2026 · fix 1.9.165 (Chucho: «se recorta… el aro está abajo»): antes -14; el bloque visible (espíritu + aro) quedaba pegado abajo. Con -18 queda centrado en el 600×600, como el de rango (-18.5) */
+  /* 19 nov: con rango el emblema es más bajo que el espíritu y quedaba aire arriba; se sube para que el bloque quede centrado */
+  .seguidor.pos-centro.es-rango { margin-top: calc(-18.5 * var(--vh)); }
+
+  /* 1.9.14: rango al azar junto al nombre (de Bronce a Unreal). Emblemas
+     propios, dibujados en SVG: no son los del juego. */
+  .seguidor.es-rango .sprite { height: calc(19 * var(--vh)); max-width: calc(21 * var(--vh));
+    filter: drop-shadow(0 calc(.7 * var(--vh)) calc(.6 * var(--vh)) rgba(0, 0, 0, .55)) drop-shadow(0 0 calc(1.4 * var(--vh)) var(--brillo, rgba(255, 201, 60, .4))); }
+  @media (max-width: 0px) /* 19 nov: era (max-aspect-ratio: 1/1), el lienzo vertical; ya no aplica */ { .seguidor.es-rango .sprite { height: calc(12.5 * var(--vh)); max-width: calc(14 * var(--vh)); } }
+  .rango { width: calc(5.6 * var(--vh)); height: calc(5.6 * var(--vh)); flex: none; overflow: visible;
+    filter: drop-shadow(0 calc(.4 * var(--vh)) calc(.3 * var(--vh)) rgba(0,0,0,.65)) drop-shadow(0 0 calc(1.2 * var(--vh)) var(--brillo, rgba(255,201,60,.4))); }
+  .que b { font-weight: 900; color: var(--tono, var(--oro)); }
+  .que .punto { opacity: .7; margin: 0 .5em; }
+  .seguidor.unreal .que { color: #fff; text-shadow: 0 calc(.2 * var(--vh)) 0 #000, 0 0 calc(.8 * var(--vh)) #000, 0 0 calc(2.4 * var(--vh)) rgba(178, 102, 255, .9); }
+  .onda { position: absolute; left: 50%; top: 55%; width: calc(10 * var(--vh)); height: calc(10 * var(--vh)); margin: calc(-5 * var(--vh)) 0 0 calc(-5 * var(--vh)); border-radius: 50%;
+    border: calc(.6 * var(--vh)) solid rgba(196, 140, 255, .9); box-shadow: 0 0 calc(3 * var(--vh)) rgba(168, 85, 247, .9), inset 0 0 calc(2 * var(--vh)) rgba(255, 215, 120, .6); pointer-events: none; }
+  .chispa { position: absolute; width: calc(1 * var(--vhp)); height: calc(1 * var(--vhp)); pointer-events: none;
+    background: radial-gradient(circle, #fff 0 20%, #e9c7ff 40%, transparent 70%); border-radius: 50%; }
+  @media (max-width: 0px) /* 19 nov: era (max-aspect-ratio: 1/1), el lienzo vertical; ya no aplica */ { .rango { width: calc(3.6 * var(--vh)); height: calc(3.6 * var(--vh)); } }
+  /* moneda 3D (7 nov 2026): tira de 16 cuadros de media vuelta, renderizada aparte;
+     se pasa con transform + steps(16), sin motor 3D */
+  :root { --img-moneda3d: url("data:image/webp;base64,UklGRr6JAABXRUJQVlA4WAoAAAAQAAAA/wUAXwAAQUxQSEsTAAABn0AgQKEF+X+XERGR6UTEPsNh27aB1GT/rb+R9ekNEBEO3LaNpHiOvVd20j7iXOpj1YGhhzLQ5EkQ1QT0QjX088t2AedUYKQYok0NZBimFTKJgiBS4pCDPqLz9RZYS32TNNpDzka5I7W0a3TtIs5z1NCE2z751XHryayeeQhbcyLge/PVXDMshICRhnguYJ0IZtJ5qic2pdmhQq7hN0Q8vS+2EiGYw7kNzgdmWldykgyMGYizEpWeD54QNi6aJZr4LfkliE8eGCnDW57hE5Iv20AQAnfRWs+HKXo3ltXCC5bOsHFLTdsAZUsxJzkcn+vbCi7rH/NnwfTOu5kL50sg2WWTobkUQ31Wy/fUs6c6uVqWbduAJJWHZWmBEOY/2swSvHe6fzui/xAkyY3bmGTRV1y1ALgLQMoH5EaS5EiSLTq8UH9pn/zzSDsyov+S2EZyJGnOrDfXvVfrtyKkfNGSbTtuW5nERRjmohGM+U82eY1M7HNJ5yui/5LYRnIkiWcLmDU9prorMyvPvn7+tzOc/f6yk4V/fuGSEEvJwYPNlkspZL/4UkokW00+qP79OrBHLfwaHn0mYilkt39QFbLbQ/kcCrLV8ieuBE8ZZPJ1JoImsdQ+5q8xevUouDO3Bvb0xgP28wE2F+PVCi4EXCz9mSvLlcDzfW4rXN3zxpPa2i058cSxwtUbkf/SXMZVIuoLpyNJ9V4aLRH1vvUVsBGBuGJpK1ztYzfgmV4d6ZZ5H4VXysi4KSms3TJ7dQOeFlp/lrJgLaqS6phbY9SE8X+87j1gT00Y6/nc94DdoAB2qe3ZLaJIdcc1r8J6feSx5RfUcbn6DqvTtMG/2Sxab1GFc8jGoauseMr3DiVl1Gd7rHSjpC3W1WdL7XSgdHGTVHv2HMr7stseKwGjao+ZWG6H+l/yODIcI75C3Yc1rgRRnhPHc/LezVE2zvSxBeyJNFl4GR6r8kpKsHJvK2ZvUDhd2+fBw0RtK2YL5bxdB6RUA0MUjmh7ZGHlu5uJL4lQoe6RX4R6aDyBm+4pztw5ffKleRz6xZF4D6wNbreyRCXY4f1Ux+o9sALq+W5W6oiaBtR9d5iSjohPqmcP5rgWrErVNqkarF0E0+o4y90N7aYFrApFE5gpjFdBtvrMKf3cbtn+/LUzWCdD2zaZ+wfokeVIxY1ym9S2+UVNUGT5LF6bs0d1zqr9+zzTq173iGDBubatWrXD1zO1JwFkN1b4Q5oarBEMy249u1mndvAD6I4jrKImKHiBlR1zRWrnBApIjtHpRD1mI4dJtw6L4n8XY4ShRnpNLO2m98Tc6+bKVx5dXI9JbVOU7WYbW+gTcmnBSuQ158FKCW92WJjKNiK1E74Z2o2jJbfTnOTptWjpsszmdHNSOm8XE59rs3YxEgU0tDD0gXVnciVV1/mOJmyQWg/X9GAlwiKLwxa0DQ4nQtv5aDUTtGyqH6kCQdI0JkTTgN0tVydcFtwBI1Gy9K7rs/YIJu+S37xMcD1BWxMMXIN3/u2NNIE/q47LN3J4OnCpex56rEVWSDv1LaeTmlb7BdU2f+NT3u+kGqxt4TGh7cuwJgM/tiJHfqe8UFwzwmUYvGrNIcTS6SMQ9bmRZ6gGpu4Spwssmo2cTWid7GLXp0RPb8CrtzdMs5D1U7Zi7Vv0M3YL9bSVTVQa428zXE45eC0mes1HDJsHim8xpU24BNvj1LlyLGqiMOcFVp5pMfkVw6CnBda2asfaT1CExRaGZIvLIrIMQlgRGn92faPZNA/0MRGxZcZjE1ucNkMUc18od7v1jpojY3qLA37FUE4WzaDxdSEpLfrM1rjUlu3UhmZTG2ADrJg2D8g/WLQlDRWo2KLkjtuIZHEovF+EFFDFoh+hW9PYqYLiMp18Xcgqy3zigVWlZTvxhQ27u7gv2e8UuPIfztHGvcC2KAVuOeYUmM68un7/nxhdMZRYFqgt68mnbYVFnxcA12W0sAVWTKFdzEtvZoTodO+PCOAM9eDugDqilBRy6UGnPOjez+fMbpVlFl1cpqogSh0z+8mn7eNFnwmBK8HXnJWeXEQDSdAVB/S+CXCGWrkBFo9S4bbjKria1L5v307SiCe3SG9J1DkJ82+m7TwhI6vajZdjuIEQNnh0PU7tgkDgihjbS7V+Ktzh7ROaBrA8eHdBZTecdnInljstveEeRkZqL6vDnfYi2DNMzAgKNYE5c58WfhDxJ6vzpZYfBa5UyE0LiEp5w26v6sqIlfYM3MWyDaotsFV3Z9fzFyWjtpfV+1Q1IbR6BAsjDEc1Adw3FwYXXPxF5b11Gvn6XkV8m11hz/BRvxh0KMLutXulWWbsl2e0gemNG0J6lyIu7gy1CRoND+w6aCtSRoFHV2XnRwImj+fwYRsJzg2wR4l7OeaP0mUwWDIBHEJh1/OVkJGa/7+ubSRcdFmIEzUiHligV06PwKNL0PlRJp9wb5ahFu6xR0+natpyzj05G8rs4wzPSOWhd20CSxb23yO9RQc2HL2wqWexG7jSYDEzUBrj3CvUDpi5xe06ap27mvTluTZsVd8Ud6a4VXpZ4AZMFtSrGkSgNRiugldmOb4rwn4kRsxqQPKMxr1C/eQmWFOMEjcd/8ldTTZAsR01rQvoXzmPOcF3VQqMttuu2VjEvS0K6MjQQKnwW7PS+Z13CsNk4mvwFSo3wWoidh018GpyyQSe2GOteEjwmyorq6ty1tVSj17lPepewg4XBgeeN8HSdpP32cgL/I3bniAtf8u7ciLWM8xdHxs5HNqmfOXGiMLuzuuq4HWhb+z0LRFxbV84wf2IevQE3R4lL/Bt/QyF1QePHrYcy7hXE0YOh1ISenRlSKe/gglM83Uhve/0bRBx7XsenV4Mjow+Hwlwa1AinK+rg1it3ZX2f+CTblPmUW+c0NdzGc9I8Ky3Ao2tnJ2snRGKC266iN5nQ9++fFxjAP4dg6Vuji2wOTVBy3hHrMaYW48dE65BHuxy1tJCb1lgUgWOyNFknUPfqbjYpquavwJL4QKeYgVwgQciws5i4iqPkWPLsRz8bAIvh4vA6xn7I1ViUkV//Po/wOTqDj2uNwNbaGnwKFTpomgBWB1cxVQx78pUMVX4NUcEihbITRqfyLAQXxdkLQv0AyvU46IHtjw7uTjIy+MB/veewU1QltUFNvclLVa45QRjTuwfD3JA92CHJBI0LITXhWv9mj4c1OOiJ84zO7koX6vpI70hDh0vQaks5BY/atq8c8sJzIJ2u/otcegKOyRx0st2zj/QN+5UfSnL+KGbRI19bamjL49E4/qeiqoi35esoqo4LrCjF/SdXZPSkNOe47zWKGsn9svLa/zUJK4uc0ubQdh0YJquVhUvFX5fXMVLRb16QwMO3WDXpAyktE6q4UPjCnTdnMYezwm/tvR+dYSIoWJ+l0wV4yLcN4bXpMzJHtqkx22cq1B0U+VcPmBZc8/+Rq6OCBqfiEgy6n2pMtLluB8YuaLPaUxJPG3j64JbJu1o6cxcjZ7YiPv0QBaHU0RWYTL6fekyTEUWcaIOSS2gMz0t0Lji4pvwGzrX/X5hnh1cnQ0WYucFM50K/z7xxQiHhy0fDUUtIpxeVvnCx20m+IuertnzYJMwcTQ+AZ/vrqLIGPdlyCgq+hXXQ8YdNMwvwwgo/rzQ+Ra6iX/DocA07FNkMFR0GfO+TBldxRAZzF2DKRj/kTKhx20SmcfrWoArc3upiTVkFZOCJG/+HFmx4VAxVeSvA/Z2GzyqYvh1geHPCxsa1DOb9FI0uAiTMb9PpgwT4UtZteo6dlYVsGmwm9A1NAruW44AbDfr7urXHZhzFwUOW2YRTUO/CXYXnKq+HDYuYgAnXnrPim9Nht0Zg+Hg68iCCOoj4F3D+Cd44b4/fgX9l9OgoidlkSUg+ZnKOkj1TZH/0kRw/rcRed4Az3uPSeX1Pvm65a+VisVet6LX3eS4wdVxj+cP/ISCvCIk4q7wuLGC+oTQ8z7svBU670bOG3LznuC8rY6g8uYLCdctNHRKT2JS8tamB2QLXEHX3ZHrBlcj11cOyJ3IrZtVJVy37GQlcBua/31n+H0T9H0f8H0rZBm87Qy87+k5mfF9f2CZRmHfqMi+V37chqwL/H3T9H3f8LYTZDu4bwC47cRzMuPED64d/ZqGwve9UenbQ64L+H2T6H2f2H2r0H23yH3DwH3PuH3bojSwCvgZxVi46vVdZGtwPe6+oJ3fN5Xe95Xdtxbdd5fcNxjc9xjQt3l97xjuA8LlDHp91zvaSZ9WwXGbyr4zjeui7/tg71tB77sh7xsC73vyV70YV2bo7bvkaElgWqVGVvx9J/190/B93/B96+h99+R9A+F9D919G6NUsRLXBubRhxo55/n73lb27TV+WzjuLfV9n/F9q+HLS943HN73nNi3vd47eNaBW5f4T+cWeFAKuRH83AuZ3A74stAN60fPfWHn1pAvVzk3CJx75O96eXFVsIpSyI3D594J5Pbhc2f5uYn03Ed2biU6d5OcGwrOPQXntopS5qpcB0Eid1kgN5qfe62T2+2k+uRz0+m57+zcenbuPjk3IJx7kMhtOJ47B9fJtan8jijN0QVyY/q5N/3cnp3cuTt1rOc+tXOr0rlb5dywcu5ZOLdtlBKXrdr4EcktnMhdHMiN7Ode9nM787nT/dzUeO5rPHQ6nbtbzg0O5x5Hcptv584ETpyAn1O/AMGaRO56f+nwc+/7uf393hl8bwK994HdW8Hu3QB2gntPwL0t4vTJ1bnSetHeJZ0WOU71XulMXfB7J/G9afTeN3ZvHbp3j9wbSO49hPQ2qnOHm9WbqSxS7y3l6Jc1LSfs997ye3vxvfP43mR67zO7t5rdu43uDQeXzoN72ymp9ObLnPpGb8FC78Jeb8RC51WiLrR6p+78bQHOXbV7a5Z6d6K2Nxzhz3oe3IvHya8T6f3a7y1bKW8Z6I3r9971e/vGemdX7+5672O7t7Ldu1nuDU33nnYvZ5x+Xlc4G+n93e8tbpSQULA3egHKgn3nq8+dgO9Nj/e+x3vr0737aW4AMvcA+GJxMjBfUvlV5JaALbHngnOa1Sn0uTf43B547hz6a+Wbzn3C5lZhc7eguWHI3DNkbhtx2siPyZITwgBuIYZOvfWZZGjE53bic6fhuang3Fdwbi08dxdqaUcBVz2+5C/b/5AROnIR7jcNbjkF7joCf288Pvcen9sPz51Jf6180bkP2dyKbO5GNjckmDmTzG0pUv0ilXPf4BaV5i71h5I7+tyrfG5XPHcyn5uW/Xmfi82ty+buRXMDkz/ofXG4jY33zgCWyamfavhJnLvazdh97m0+tzefOx/PTQ7nPodzq7O52/Hc8NBH9ZLfaj+VVLj5Rbj/NbgFBrgL+twIA9wLfW6H+udNzjw3RZz7YohbI3fyLzQ3SJp7pHyxSNlFItwvE9wyC9w1y9w4b31hpQfWf2I25fHcRHXuoza3Uvqr7m42N1SaeyrNbVVIhptrg/trg1tsgLusz402zL32B8SJ507MYyfWue/y3HrdK+NAcwPmuQerX1z/UlLhZryI+3ExKl4D3JV9bswB7s3phRvxrY2d+7ZfPLdq+ErCuWHLyLlpbttKIty8Iyc/wS08wF3c50Ye4F7eXrgrYPHc1HXu67hWApu7O/vvDZ7mHk9/1P5UEuFmH+F+n+CWH+Cuz3Pjz3Pvv67zAnDlvQno3geC3gowBbRX2xuC7T3B9rYgZJ43h4Lu/TWDbwe8S/DeKALeK3hvF7x3Et+bBv6OAW6cxPbugXsDsb2H2N5GhES8mTS8n8zxltKtOjb46hF4tybh7UX+zrxv3puM7n2GfpF9nQrebdQ7n33vOeyjakr2efMpeneVFV58E96F8NUj4L2I93ZU805FK299HHXvS7i3Jty7k+0NCvceZXubEhLxZjXM+1XRbV763rV8b1y+9y7f2xfvnU33JqZ7H9O9leHezXhvaPCbpZ+4tzUhEW9uy7y/Vc3mpe9dzvdG53uv873d6d4JeW96uvc93Fuf7t3vFz9kYKBptNjxQ/c2qCPizTDh/bDgLVH3rhj4vomA90bf26PunbPgTRI+bt+6t0rcu6XvDVO+csK9bQrZ6M3Ta+wBb6G+d9FF3ki/x3g71b3T8t5Ude+rEW+tv/qa05XCXM9XynssdwBFx0pvtvn884C33FXedd21wntvwdsv752ZPm7X43Lvw/eT7t1Y94aMe0/mvS3rSHhzLnh/DniLXuZd+nQf4b2aX7lx7+S8N23d+7burVv37q17A+e9h+vexiNm7/+hmQrez31v6bx39YA3dt97u+/tXV5aH58H3Zs8731e91ave7fnveFXvOer617/gMLDevd3zRLw/s/PLYA/dwGBuRHw517An9sBe+4U9Lkp4Oe+gJ9bA33uDvi5QfDnHoGf2wQZhblZ8Od+wZ9bBn/uGvy5cfDn3sGf2wd67iz4uYnQ5z7Cn1sJfu4m9LmhCMw9RWBuK0T4c3Phz/2FP7cYgbnL4OdGIzD3Gv7cboz+5c99R2DkRAJz9xGYG5DA3IP4cxvC/38n4s/NSGDuR/y5JfHnrsRfPPy5N/mPyPgAAFZQOCBMdgAAMFsBnQEqAAZgAD49GotDIiGhFtn2PCADxLY3fifhA0ueIA/gH4AfoBmhmgXhb9AP4xH/sgPwA/QD/AaoB+AH6QQJr+O/gBcwwafifyh7Py1fYv7r+xv9u/bX5QK2/d/7h/if8t/gv/j/ofkj16dVeWj5h+x/8v/I/5z9pPnL/qv/J/lP8N8GP6v/ov+p+f/0A/qn/1P77/kv2x+Nb9jPdB+7vqD/sv+c/Zv3df91/6f8p7oP7J/v/22/6PyB/0v/Mf/f/fe9v/2//h7mv7pf/n3Df6f/n/+Z+f/y//9f90f+38nv9j/5P7o/9P5Hf2a//H+2/5nwAf/P1AP+p//+Mg/qH4mfqd8h/BD8T+Sf7w+tv5D9K/qv79+7/7z/P3+YZM/T/7r9q/WL+Vfh/+b/lPSjwD+YmoX+Yf1//fen59T/4/9Z3wFuv2p9hH4H+6/97/MeqR9l5r/Z/2Af13/73le+F56f7Av88/wX/w/0Hu6/5P7jeiH9L/3H7c/A1/Rf8X1xPR//dtvLopDhfxs4FhovPihZTqcx63AStRyG3Or2vJRsZ4Pzzs4vF3f2sKs+C47O1Yh65m6NmM7PmEHkrgME32A2f+ojTTZOuXSf+t+EeU1gb/a2H5l4CFmPsLXSfRAN6Bay4C9ufVBbdNj4pCr1fGgsJwXp1r/SDhpoZqz2gq7X33NsdQJ/ILK+M3Kw9jmVKocknc6l+VdRsuWmapFZt+oQhnKVPFBl8M4614UNlm3k7ZHh2pyf72xz3rlkGRLXh+PWJvDGesFDE9RBQ5Rxhn3/wt7DGD2XoQXFjF9j6SDCVjEEDtr1cZDhmH0wkU1Tk6BiboNPTDqR0tD0FmTzyJEQxXJJJvvlnLfo0TL1ensy3gNrx4rcNPSEVwQdzkFpTpZd2T65BQE2xjiT9IxJrx+P4s608sCPe5jN7fjsfZ+dMxkWusD0CZdarhmvpJVr0ywbfEbCmqXt73trIMYrJ+hDo5PlNFkjhy8OZkSZXIiQlUmvEj2FCN3u1wKx+byVpCggTHlz033GQ5mQdkME/LVcAotynHcdXjhazXesCOE9vd8skQWT2ycqzH/P/NEisuU8WwTKpfV3v4ifHPIz09n55sW7WVOeDWRdg9mYvzhUwO+tektCq0444kYWLUxqKjKk4bVgvKDuc8LVlhSYM9tfTzIhboeZpzjcAzWlONBM3oiffhTK8yy+8e4UXoEkkpb4+DjDsPt1KQQ+qUPYGdMBxoWy6Sb62E8DHaXC8KMhDw+UZUlz2k0QTz+DKYc+o2Ubg7vDcPyNM7JTBhYP9FxQTmrVnWfWLkCJ3qKIOwSQ9qBiXdP+ojoim07r23H4ZuZ8yDsmiRpl0JMtHQYv63QBxCZzC3fMANSAGyQISLhiVBrEhaQ9nVFOALaZ7uMl9lhjH28FYkSj6P2zDXmN0jJWbaPD5+gBp4LALEyD7gX+ORxz0HdT167T1XVeSjdLRSIEH1awzwK7XjWvoemd2B+1KHO/43geeD0E2IY3krocw6LW8Iz9jOqoegXFivqN3pQB/652KQZJwh0x4d/FVhFQpthdPCYLIIGfA8cV2t5b8D3qBsZhYLTNMhEKDrqk5c6EMfylHdDUGOqd+q7He4U5ZIJkKY9iRgSO4Pr8XrAzZ8c9oS8kFsVT5cNfgMCTEuZ7U2/1ADY6ubhq+1oRht9E+bgFtCLyIT9dGEa0Mat6JPa8kyckpYHEnATjek/Vg1neVSifVbvnEBaHvwLraD0gMOxocnPXIsB+bUVVZbkiiMy4GBP9VxZuByb5AdgzxbSaf+fZewXc+JkSPawEzYv7q+5mTxWdjD6ziCrz2E1/pdS6unlBwCrqKWXFjBSv8YJgs6a5PRxmXmwZPCWXCBPl1piMashdPOyayNmXm6MArd6+FBnB5r4OgDmA9czJLn9De/EIRmpePHO687ugw2JJZzRagtdQMuwT2yx0zPD/R+zYARQ+9vkN5GQXyBgR4Ev7eZTzLjfniixff/gfAQfUWndB8M6en1WuJ7By2DcXJdS9NoIuOhXX/ym7uKqtG+2JV+crvzuvZ9KCG4E0z9p3ZtF4lpPWRNQT6ke4kb/bmwomcuutlF8XEp4u1R7nMhhwXeQdx8odU+Jw9X9fAkKR2P7eMDVsmFlQDzO21LGmzfb/bFabR8hmFV6h/P8AARUXfMkxkGfPwQU1u2xtgIUaDvv/AFF53BaSqhwhZrHr6N+WAZofvhnzgC3i3fCCuw7EaHNCb0A0Ab98mtCuZcNikcd+Dh8QC8I5pQatyOEpoE8+7606Ox3E8DXXrojIrSVYMmxr9qeKt6RyoHnoPlsU9r4KRB85GB3XDWAKmu39pvMbNa7hRDMUcvA4TIIRI240i8E13fMMRvicacKOgbDQEun+Ws93SEB9eBXig6VG3Z4r9WaYVEZiKOBJgCMBo6znxkNrlEKTXsl89ZE2kPvaUA5kwpSvsSclr5TzenbsZ9ZtVGS3MsB3K4eP56qMlzrViM2z7vzJqItKhWMbypwf/cJs8b/4v1/NOSbMsELberg6CMrnL7bkcANF0igrzre59xRFA2CYMNlDiHfRKTq6Paq5X2hfKWyZpw5N8EJ6YyLNwTpOJd7POWprJpvR/Ye3h9PX9qWuRWuOZlAXSldmQbTvzr5Dpv5rBlzkD26KTA4U+ele8rL9VwJhGF0OQV50o8pVNESBU/j/RYOpkAHeh7R9BF6vEs+PXAp+LR8q7eeGninCoVSgX0LUmpUwGU3OQXh2iiCEoR98y4nQ6fSdfCbfb/YTfr2SOUJBL3iTGTR8GOWsBVlsNn0i6dyXv0m6uV3ztbznZcTh2ZFKbn9bXSDmwyyYGcypw5XIiBfwOHtBibh+vkFcEFyNCVkgpNTQw4/x1DfMdmJ48GLizKF2jRee89d+muALwf5+lWt8U8p5LBVdXFgZtCr3yMPo1POt5lGlIEdQC7z7t9BKtqtw8d+5RuF67MHCX11xClMQvRp9n/spEz+qOKQ3B3Dq9PLjueehDxfBfwONPACYYxFc2g68+JL+FIuBMubXpuYsd8+CUVLtEecmx7ObMZgZFvBKXW6ejhy0/FcXBhds1lnOGIBFCSLNNPqF5XKMVzjjk/nMx/H1KJIPkLOvmClAu/uB1sjhKvLqrBkCIECzJXrhTODSWedq+WSrRG0kkTKYILXx7Cw+W/WMGp6GGaIwW2yHdXmu+ie4JO8zrchpcghUUuNll6JJybLv7HruU/UZMUEUsuBj+1Bq7azNT+ZsIaszwEN5bZjhFMZtW2aIIimiqC0BdlbQnMG4tsfjASV2PQqcXr3QngiVSmPvMieM0Rq9HKcescoCYy4MW869UE6j63XZ8rUipzKZG9ukOLvTDFOwkn9g7ZARUII9YPKZrTGdWfN+uaYr8v8deVhIQHRrgqtUIq2ylv55hoeYFS6HCz+ke1asowXIQhQCfBhTr7VglT0e8kJpyg+Tzc9nzpvxjWsknG0wDoq4nd5az0muw221AWZhNadRnjpFz6sUX0Mlju21o+dTUyIWoRjzETiOV22Xdo96rZrW/LDfLViQ/c4aMrEDEdmUBzLXGWmtz+tiXx+KzerEFoy6Q223GPfSD0Rwjx3JuNiXgbBvfEqOp58mdgiPajJt3YKBOYB+N5gcjM0QkdBHNonjBCVEnmyrkgkXNXZEH5e1DkIrmt4Qtil7hY3uXWq3S0fljoAA/QLT2UaUrLULll9TwU8J7U5AfDv5bLk1jYp3XIpzkPWt3LBe2UrPS1LJFw90Lx+PLlaoOC1Nrx0sj1l5HqNf3ofuh2gQddPoU8IAD+JjKycaMRlNQKD6WR7Lx5lk2L+ETXp4j3FmiTfe80WHUsWeU0kO4BNq9g8L5GkjKLmN56GaGI9M5iEQqQjxlA5LQJ38BQFlX8dVpdkPhG3B/CQvF/xrHktYjakCw5oRAWxhfp0Q5CghUXGpJKJs9+xk5pc9amOhB+4bd6pz5FnaJYHbW9Q0nXn8pa4uuY+t0tHHFFtRVtJHgW1vAB29q7JDCsf78LWAIQOGUnDYnt/07VOtb7/6todHatCkDRKt3jQ+NBJhL1Dhj2djzDc8+NmTMAdq+iUklWixaDjRJFldBUGtBxpxho7AOEtNwZFDW9q5bjWJZBbf1xa3+M1zv2P0At76umIy6rJA50H92s8zQeH78VAdwQ+EakICZZHaHUeKkX81jpp+0/Kxz+lTQGHPZd8WN6N/yMQj0+JSNq0cYMl7M2Sgi2reNAtGYPe4T2wxuBiXnqpde9mfRA5K5OppmslFhlgjaLSrk4CFl1OAsSl2yt5zFBM+A3NTtwXRg/shilh6tqip2vmxpBVxvJoAUUGh7/zMmden6qDNb37fDYHnnpv3tYEzSCC17yFS6g8+P60XGkWDQBdh6H1IV/o+2PsY02yoViypsyNe0Z/NGdyt7gxL4F05TjGNctPDPPHht3G6KLr7GOsJcbam3O4SX7OyFrv2Mcf6+Twi9NtClz0/xTyeaddC/mnv5KihOvHfri0MWKRZa0AZ7qaZPkDmfDO3rlYbn+IV5FcU+HlMoUQBxXQmAau9/XklDotaFO/ZD3AVIMTWWBwJVzIrqE+Ni6dMepqvJFUdz+xQgEBJu2mNt49F56Wgri85W4P5OVp3ShfCrKsDG8Zp42s6/8s4n0+qL8G8Ox9AgJRUeLA8DSWbLuoM+0L0Npg9J7YgcIPnOgrUCYBE6siRo8tZ/haa9hGHjufiHluADScTFGLwU6i7rvYivprzN7HGX0ZnvqGzQiI4Zp+c4vLPRW0cdS+V1HFJnr1AkKMwJBIy+2aZ0Fjv8dP5LFfFPay3vY3ygP5ei1UTUq36znjj6zqNGmOHg62HdciOQYsb+rX1tUp+r7ZE8Mggo0kO/sTGsOMA7V9T9M+Tio8Fl0RLK+EtVxyJM7hU5m6nS/6lbWmLmyXT4w7hBMaXTdFb20m9Hol6+8n6rEJ110Qz5e7/FlvD9WBQtU/QyeWEO5eta3L924pv5wAaQz6OBpu+4cOORpzZBeK3dNWhq8mxn907emNa3opSsTYJ9/i86lSKYBrNnaFDIoOawU6wnHaYn2OvAD04c/QsxLvLwgsI2lwSFTEVFzsVr1KjlwK52E1Oes7MT6oOhDTmeqlo14cEAijAnyJHs0rdFcTUCYoCIH5cYjbAkL2tYWbPfqWz1GYmmbawbaEkCho2ZBdn7XGwn/PLpeilllCdgWx3Nk84qofXTOehZsVG7RYwgdTuXqzYtc5h90EBR2SJg962cwtUURVKOhgYwM1iWPFd5WlHPGTUog8T/4JItMuVVdujJoB9FsBOHuzNymDREeT7AgusgcXMPIoum2cjGTLQopAEUa7CN3rGpu8VtSpV5M/hl85Izyqkfp0lhCqixewf4YVeCpY5Qazbdcg24EYBgiOOqt6zLcePDsJzPeyhppGOvHplsodStj/T1qYZGqAAEfYHXj+rPIrkJNBHAFjZWAOeW9W1IF3RfOM+FQvRJuRyC1/TsxOEFy6x5TIzCRrIRvwfoZI5lYOe7p6YTpdzQXO9cBTdgO9+tQUr2FXENOlI2C9DAJhW8haJBNa2oVCVUm1BSAB2kbHgo6vw4wIUJIWvwgsRNo3tqrUQ4bgGwvS/HqvCJu6XqJ7yo1QvpY9GsJhhFWL1ilo6OnVVm+UFVdbKvLLMxdzJXCuymjwZfsUYuIu+UF0PCDYDpGVn3NIiKvo7VvyGKji0c5gCvAkTdnOG71OFoLDju6I3fT/h+AFY55PxLGwzg2AQFIxW0l7KnvC/qcrCC0hbpaXIjZYMeZ0ist9x/WhrlEuAJe/TBsvdCH3RtpAEgAEWUCshpmZnm28q50pZXxjUV5uglBxK3Sp01wNRyizR6RugTnK5gktKKBZHqnLk4vGmyHgNtAA0PnXaNTiKWQYYnb4nGV04+Lk7dj9R/VGz0gdzu8nnQUYJVvAIlAOMpvZtxQXt4na9swEcJmHsUKmBNhdAsj+TXqVGtDwcu7znfTnul4LEspNu6Tn0KuLTRfh4x5AQPm5s0W8YyeCFh4SuNbQjGQLzIqjvxG+Hl8GB3/iZCS9I5APAl93/7yt4fiLTwfjDoXOMnjqpM3zEN3iCcvUgFqSv70A340HFhdbhx1GDt5ZKtcYSiX28BDR0kJvhuC0uQdSVrukqL+A9NAMb79CFgW/pTZUybu4lzzOGlcEl2tSwaszwzzoCoG7TRU4ljo6Bs6UCrEoZkxaG+RG4ehYGFPBWYilSrP/+diBmFlhvmjMdQnJ3YD0UEYgGpxCwWdVxHC88VHO3ca1pMj52haxmuHwsqaLh/OyRJ31+sostDoxbFbnZ06xqakgHElqbaWw3gfmiMlF8I1msU223TFBuGjAW0KmBarOglnCqXdPLfsrwCGR0+flRnXvxgn7Sg+JDlvzce7XiExPWBERJjWztWdLsaSMHLT7AHwcdKyO1EoOTCgB/IdriHbYWw8QGsdpxs4TY7aQOpt1kYYBV985T0G/nQNd32GOsdUgBHE1aH0zu3EnATD7OhZ0ZMwInmQxkcfEknxGw/3885mo7a0zxQfxK69R5CyxZdk7LbIyxP78ocy6Dq1TifhzvyBAHkq6SBgeYT0OgXOCUt9VOs95zs+0efvk06pYCXvWQI2w6eRXOzEi0Yrekciy6Emnn86abP4/aJaaTDyqfhrhN4kiR+PalkLlhAC4JOmwmFxusboDwQYjWBGByVVXeMPx0iV0rv+F+zswS5NPYKdFe+Yi2DTwBkvUSD0G62+le3Z1SKCHfJ84Chrs4h7jJ2lmUBJV1w/2abeHb/CfqHLgpSpC9UvGqHeV0wg38ojyu7MPV3u+Mh1uqOdpQAcv1LtJJe+Gg+l5OdR2H9t9C0Ukm3GJhxy4kQZAv1JacuyEJVglvngOqeFzebdUa6lFkBqQstX3SNH0hC1YTV8zFLh6h6DM/BPgakHhgV+R0auputsYuf4dHEasV2R2gD5+FUpLg+PNouQUdm27vmox3rjKcdMl/Cv5efRXFJDPkRt2L+tId85u5ni/aDfiK+6eg4FXRp8Jvg8iPoqGVBC09ywC9bEqnDoAJYdoKL0aZ0Uqt67CgZBvHoemQwkRJ/pFYHTsHvaoAdHxw0fYqr296UNBrcUn9sIOnB8YlSYwTTqddqKmm2j9Y9eSlipWOvI7PR8lj+60CkRg5yqg8vA5hEbWq7JgzwWX0xnMha4ezgjKF5MSV4jWewlxhwqxkAKvyrJYCij/cIgPNWhNo1r5RUXFvBgBFISL4KT1W+UkieOCJiZmeHX4TT8Qud0X1gEi3ItC4hHmJw+ZXMampayh1yqAmM4MeJtCmvdjIg4ZUcqwVHp9kVTFUBdSk8l1f01UcDVzkLam+MjAStC16ojllBas/jFyry9EeCSavFKrghpEw0NEZeMkGrQblbsl+JaywDiy/MmQK2z0hvlN5JIXfpHe1qX899WogcfBmLBu4vsh3CwcTztn6vPYNLCk1rIrXHCXFUI9+DKIEPhmrqpOXSLvLyYxRyPALKNTNVMXwJx0v7tf767zuH+p3lXYMaUY7f0fuD5FPX+3REBQm7usvZlUlTAV2W+rHSzZz9CFWt91LkkW8R9gZ010OOb8y1KBhSuDzBGokNQCzLugDFOh1FWO4M299XJLgTm5ZDYKCtZQFU2T+Bt67Y/+YB9QZ+qQ/BCHy/P3So/TMbyyjlAANRR+nXpYvs97hbPz8nSFpr2ow0fqGphegZGTPABo9d4UeNiqxEsbeh/chLZ5aNYWhNW86p0l5TBqoNIlt++ePTlzijxKbUVge59jnW2J2GV28OVrxVZy9a1GpYPjrAC2zlGC9PyfA27eOWZWB3v97KydJ78+BlmpBpU59DMiSDXFH+g5r6HPCvTNGhptuZIfgFi6TZ8yDuTElwP6J4lJZzh/clri1OLfGZEQVmoqUcyBf9wQHRHi5GclQOZSitltStp8zdYyCXckZADGGs7bpbDiri1N4gUVhc3IgRYfRBOEurXrF0ASu06cj67V2BMfJ11uVjrgRFPEY0z0j+zT1rKTNa8JPB2jv54Jkm12AFarxe7jQWflIxGT0nnDD7GLWe/DlG2+9djzH2BjuIx+s5NZFxavWfI4GDMiLOqfktOoFFZWuKcLSZjoPoruJz40QV3a4Gf8t5YtxgKDcvrk0647xcBCwwdChFKPjDRglkphUnaSxQqoOFYzikWunyKQtymRScr6tUmsr/Cl/UIWuBq/zZXAMncd4sdPAjwwPrJJw4u/useM2F3Yjf4evY/3kSs5S5Qi8A28P8OmId8ONUuxkIIt0AbTn+obB/B7j9PGlWg0v+VuWK58gTKjP5wpTed+lSDIaaGRdwxCwF+gY7sOtm5PTBe160d1Vno53JvH4SJMMkGjBMuMMv38dFDbgyRQljC89KNGbfRAtbB+SrJ1opXoIhxKMMfkYJW5Njk9hbOPGApO60ncQch0q8/cTl+JbVslkHJyTq5nFy3Bds7ruuzfmYj+acz8y8UXqI0d0+4KSCMBVEdQbnVOQZdn40w64fe/pSIAZuZqwY4F7ATUYhEXQcaYMIIJL2BhABFs8lrR0bWdSmzAwxFyav89zu3QXlrnI+AdgEBuupoMsJDPVhv9Hxoe+fSCc0VePyNEPOyp9JgXQS8wBdUbwPfT6LYnlwefJ0/ShDdfB9qfoDTU0t/+UUVNsxP4UpMgwWgq4/JBghLHqB5wiczoab1hV9TA28dsCKrKWbRk9pGNipkOs55pFPvLI9/6lY8yLwha1atoF3+Aq19yQxFteJ/usSCMW66Mg6RqLcrNcWs2opyqVrpPum0b2RqMB2816stkFOjKM8mGz1Qy7yHX91ZBhOWiQmEpoegtlhcLrtwGQPVHGBMFAhV/jNND8h35Q/IvmowR/YF+q9H0mSrdr0JsejBDIWBayjM0BlYyw8o9hAbDZCME0r4TN1/RZM1EoJ7/OgpvjUickpmWz0CtPT/AsXE/o4HrjZCLha+XcRkjc5sSzB5TjNlhDWa6yJcd1bmruEefZIi7FT+E2TJmZSuTiZOvfyow/UpK4f4JM/+7zk0PLAAnvEZeJGrCb7fVhgmvEyksJQagx5JiB+RK8eBN4f8gfqMSZlbloJdnfLHYlSpqBMLU56vm0CIBu4YQSVJvBQzDzrn7aw4h9Y+RFzopFVCNYCZHVCy5n0t+cujwtejn3Sa+QQL21Txm5unrDW7gwTztnXXubTJMSUQpo6OPVE+IzQREs+bLiwy7q+FrV6/i+LPv8SDxW3NDCaHxIEhySjPx/mKlmLsO/vWm2uWNAYjl3eZCSW76wrNutXTYnQDUQ2pPZK/nFA7kpfECGZ6y6Zi/Az3lCjR17207NQJbK1qgX7hfCOZKrxVI5Ld4J9N5EX7YMX3PBdceSuqwKz9rS9RhVHhOAj+YvMqsCUI0KQk94drjWiB92GEwqP117/kGuLmYtR+UF6wgTvMw+JBfncspm580AWbILJRQRnbs51mYU04+JJTNGvMv57AzeumD54QBMDjtZ/uin7kAZ/zE5GQuyJHCg+uyWiIVBt/C+udlaldf33vyHNUmOJpJaPJPiqepBUg1R4/Fd3yYE3wuHdLXY5Pp1B5VvqrSIZT2ZD1M35cVehlBg+87oqLTV5pKE1RjaCQGrp3I0wREwSectSYJhafV9orH9MI5Zb5eBMQei+P9fOEAu+IeaeWcl6wv3HpIZqFjrghu+eaK3bs+OTZ9EkoBIlt984XxDlNy2ZygHbaR2jYWhk9ac4Tnzn2sKhwEFF/zTs2wfJOUYD4/PcQ0KMa/76nGl+3IsH6JAKaSPmVMvZAmfZAtWMFvU0u+UlpaUkwSfJVCHeKdjcMsWH9xYEs7QA8SluPTj7/j4XZ3KGmGaPLMZAXVrfA2naY/DfvPcUsGdfg5i7+dbenW7D7ZiyAPtJWnl4qK1t5li2NWPLLsfjH9YIv2xUfdAadewaT0CvelS7BbUA7zO6paM3SRYRHcvmQqsbI6nafrpSDdO1hqBL6sE4wxYH5Fk8oGU4hLF1K/CO7x7JIG7rIGpTY/3FAhPyYtB0y6+M2Hg8e3i5nRMmt5KZ19cloLVUH9eDCnH0dQOtr9n06szH4sPo2bO3QkWEPs7l8qzM8TODBJs04xFKVWBlKPbVik7UP7tRVNxaXiY3NvuMU7zCoUNWbRD38qWyPKbvXkDw0/rout16CY7wmiyHxdgZg14stZZGO7yPh1QrGdy2OBeiihWvU5EPFJl8Mktr0GXAfH2pDqeOvS6JIpQ+k9sxkDUTiA7AItTvTL5OA2x1UfZXSZ5xTVRz7KuFmx6x4WCVh4/ILo4cOgsx0w9g8XZoZUtPLcFAzYpSmIffI4dcp6wNyebbv+ulyUB2xGehO536oZHdop++MkpeHORb+Xi95ozOn1o30B//xlutr3rm3HcigHuiTvJ5IL6YtemuqcafPJyeyIskzdhzZOiybWwxVbWBAHlN0Uhp2xAm2pVttv9abPp/eQqzbjiriWV9gQE7nocApESnO0NuFqymr9eFU+jugsjgRbpXnSkfNdBZmW7dojtK7/KzxklS7FwDCYinJ3EafdZlDtKUA6ANWiTcHnfVAg/dhbbMQFkWBrui2T4L2XwgbFRZ2nSe+okQ+qS2xJAJRL301dIGmtT0pWQrBgD7aiotY/hqmuzkFoTv3T6fUz3GMxBJnqfEE+UbSX8TcTwZXFdMHRfroT1TcSuszkKuEr53wkdkqG7ahiA3iQ71Y0jlFBSvt/DnF61X0uLv4rGLDoqAqir+xkLJXHDS3QY59MFl9pgrWhoRdIiB6C1zwLxZh7bNHKI3W6kOiV1XbBbbz/1uE2TsVaMXOxAvCvO2z7kjkNsYZKAXs4qyI4NVnx4Zs0/0yAJWsMccJO5MuRup+SHKJb3zh8ELiIQeTUWiXbHpLrfSfYVKPeUeNNujQOLm5fjMpBRAIgvz8ueGqk5UW85fx/tXR10MWmfX2M4Snxo7WTFyBkVlyhYc1ea+AG6KOD2rKX/pSnos9WFBbnlJES8imJvrsgXx1USCoLnp2WVVkPA576TsCx5d7dKvkvcm4NLVn1aOKmlIeVJdfcczlrM8MgbkGGRoBrDzzwV68twdKzbmDJJ7e+hh4Bfe1/j6qXuk0qvfxin5qxHQFIQeT/JCWo1T3r9E+6Of2d9a77I9OG1Ct1PoDRLvSBm2KSqZb9It89K1lB9bcc7fFtb5whfj7Mwd8ky67CjFjgKqmBcnFNnShyTx3FzJVyNntePBF5tC/QS7BRGLp0bfjxxxlmRXzJgel5N8/S1UK4f4yhIQWIY+rvnvb9qkhrrRtQRgIY066zq4PLroq4vRHGJlb8vO1KEoGhF997Ms5vst6sgYrET7UfGmcQqlIcfeLYZjKGqsCUsx0B0oenpCLCI3NUFNKPKFiNNBGXJRrvHSaIVECce0GJvmjduJNgMTGUFOHodkQrdNfPlk/vdQYiTeR8hXAlGeAHp2yxa9LkCsZIetemBVqRk7Z7dZxOtObNjmWa3fbyRNulru0XE8bkjYHmQMV4z7KuEQAKHH/tDNB8ZxNJSBpRZXLPR5ZU8tt0B4oY71Prn5zpBAocCzC7L5k/RfzU7wlseP11bYd8zbHqdhLymFafZ35dO9FK3TsPW51ZqMSjHL9jI/nLQXmgwbohK3ojp2UKMaBMl4ZZ+I4JlW9fzucZhjtafDA+IG+D2le0QJJuFZUFWoo5DgIR8XR9eM/q4tUmGy4tOONr2U9L8YPzcoz1MzyRnq1k41LFo5MDpdzzeVdn0FZ7VHuiIx0tJph/Nxh55Tv5gviz9+cK5i+7m20favUp05HIgjvoMDUVPpkBs1K07/E4Y+v+A2oNitdlvkHtp/hduTw7dVa6QRT2zRq6SWoXVFWBzQa7SwM3oEa1H/lB7RqkUETqaBo60dFLSKW0nKiWkC9KcBBwwwDc85xne+k9arKcq1VcCDqqyITjKMTfloiqhMHObdRyvEeqAXpu3Nto8wzOPT3W1QZyOLdm/TK4SN8/g5swmdYnHofX8maQb7CEd9q3HmdH+coiAQvg4KQoyAjzmuWSB+0tG/qzNxJOFXor/jB6J/AkrxmRvr8/glCOd47tMhQsnlCB9GrGXZpw2vtu6OuCt4iPkMqHI8mwp/zOI8RoA2c70eGoLRblSem8RTIS/3dKtgnSVzpPACaYg3auV13aKKbjGPifbLOD79xiBV/iJSWdthmIY9T9rKK2+gsYpfyo0ELMQR4eqDZ/HSh6vkou1CP0xCHOANG65uwAM8EoKUnkmHgNZfsjvH+X3SUHsLpGuNbY5US37JVCU1gNDVrRQg3ZLMrpIK5NdjEn0p4G/ahOORHj3eo9R2KVgzn9DuRUPHPSDjWndg5HQEiFHlVA6HiYFYnfOpa76miDzDaE85jNU7Tt1oum/qU+qOlcZZC+mgwYhJhI6nl0/+HfyXyhCvOW9aAHH7YJQlnJHLuGQJoS07pYe+s//F3dRQG8O0kyY5Eyxc0Uw1OKutY9qVfCZ6bd7atjTyo5iY3Wj+Mo5fohHXi5bALRvteGuCokj49z1FnSZETsA8Sn1FMA3tT0A8F4oh4Q/Gkz6hOlXcYTj+ECzqZVIaaCZJEUU4yAucJoH1azL7lwmY+vg9FfwJI6uDQ9KegWzJgKQ+pccenEpwCcRMdDCJCFDFU/l0jXtN8734WEAS81rBDDb8oBjifsD70SdnEv2JPeFw8/eyU5UJl5oQqZiB835oUIFyEknSepeXIPIOqZZWvg+UxNdDOKqpyXvXpP1zKY3cEG5sZwsUIUtiTZ6CPQaXSt0pFNQFyjs90JzncHFTWq1nXnePTPrBWrIqc2A4YpsY6814zIQODZgUx9jWt3KqKmW3vItBknxl66/6S5f7hssnKeG6+fHCxDmNwZd9rQnj1/SQ9gXh2+NTcSyI8yQhRwp8QXmuH8xXoiZQ2kPCmPUT78Cu8XAO6wa6JfoxZdtOQ8zcwA5Mt+nVJRO18YBeLIfIB2ai/1ScQ+siFrTxkq3xdSb6orb9NKLNqvGNbp3jPXuEbzhN2107Xn1fBoni4Jp+2bBlVPPvuON05rzwdipTzA3/3658o2ZQPW/cgwaS/iToMPDdH/VGhqJhJrUVr+AyXH48SPVppMybnfb99gM9agZyRI2ZdyIHMXpjltdiX0Q11UQ6eIQG/bPosbPr29QoD21d4wekyGwV57PfBGb6BFfPBSSePjvkgP+sPuC8k5YC0yIR14bgb3L9vQNiBSefVzhu2H2tvyI5wE2E9iNKGIKCtXQynwvIaf/KOpAf3jr5khtEdpyC6CJn1GQ6R4eP1kMACnrnDCwIx0fsAANlIYESGQsW53QDkdGsXSCpQeIcxBVko4sH09gsokHK1vid4cQbvT/69rIq04MOcRn68xAZWJetq0cmGdFOzT4BhfxSdOmuPfwEtNTF0sRdyIkvMOXFdcHcTjdV2b5jIuQEQQUoDSNOZxi/dPberC9/7YMlx4x6nybpBNStHUWBHlNA7SLfDN1SyTKxzitCsxqp6ZgmSEWPDNYE1z/WrjrD6I8Vim3f05+ncoeTZYjdf0WAhLakn4ihT0zLaTGgZk5Cgd8zG8gtrGuLPm/OI8RtTyM3HW7PtZkskGTL4x17v8cxnZzqahjGJuPF9M65YK7T/epc2lYw+3hH5mXZxoaj9j7pCf1mg2cCcVwEKJ6v8RoyuzS+zcrtZzWcmoRgnJPLtV4qATq7QaQy70XAF9iWSu2yFrm43gzZSHdcT+7wvpk8tjMu4WBx/xz+Na0jjoHd4RZqiIGHoosli60HFRDJZ0ZXMzrO9ujAJYM4N4pPTZJmPxZzbZxGhyvbo7qKjNRz1XJ+QhTl9IdsajpbiVwSPpTKciKJZruxRg73tsGji/bfQXwHONfupksfj8F1AzfiO/PCnLXw0NWq/xzVIQUAmoqDu3Y1MVwg1npG80KVPuoRbLMrypseO111Mlu7TzAvAsAu+lGJktCkhtTC+1SM+1OF9HWzvCCaha2+pJmY5ZKS4qsnYfj07K1xJcadY9JMji3EknZxTvgzMJ0z9Mc+cKhjxHpyJstIGDoi5vjFrph3mb9r0bWWWg7BCbjGpjKsMuE7sQ9CmksgVn//36lsBBiQWAz9a1gL9mUc4aVb+b/E/TgkA0vvEi+N9k48Ch4lY7KAdDd8BrqYUn8MDye7IEZ/oKv3vnJc0T5cm81QHUub3/glreinyHTemxtTjKoVV9LyCMTJWh2P4VZFdJxFKR9ZfdjFnEPXQSYpsfgFh/jjhpPRZAO4TinxfOMH/cZCtBHDDsBcoNq1HrqCVHp3O1fnjvb+QziVKR9MYVD/rCALp6eDPCWs6b2WWVGkbKYplEIJHSZjorZrQK3wqTyvk/duT3cnpRV7DGHiJjVvUGZY55R5gfSZcN4pVP/2yRA5j/8TuSOk0CbRP1sSSAqTqiofqeNjBB6tYSX+3GVAo2EaTowX3Oq3Z28QUEX0jRN2iflDXDIK8TZtjxKYWUn5/rbbjJpb2uChWYl4sa1Y0gdnulsUtcb9kf6iIwJL7ba3y9+cyE2ze3P7o415byFHlw28RIgGsPZF2R0zaGG0Uqx/we1JX9hEIQSXJvV9VsgYZCuxaveobfBRaX6zrpvk5tyfh4NwvD9UPH1iBxa7iwJYBhU+a09me0cOWdP1kJ3t7X6/P6cAVnthfZNd7VFOP5heezu1ffARJago/b6VW7Wbjh7Sn5ohDp2XSSbD5FjnfiMHzanmdIkbpGgVpZYtL9KatCVUeCPIHdocPOmhni4vbnwtPQlA+45G0yCvV72cpceAsOSfPXB20DBLbmdmgZgX7AZwgthFH7ThPCPDKqmPLsj8oEqImetLuc4+4CtLjwKA7JtF0+jBdGr+ttJZCI5RQTx706EipONJeclnh7dg4bstExEbuhY4tSET/hGSMvcFyZ9cuw0YzHwrsicu1/D1aL5wPNl2in8uB8uUvJPmWCRGd5utQPQ3eoYcO3i0FYH4LANXuKWHfkF/tAd35ZUPV9EYHA3gM/EH6cC0y45MpP3ecMa8DCFLoaXY2KUMpGe5wR5IBS75d3X1aaMi4s/3skSH/HZZZ0o6ev7V/9O09gl/QYWyfgcVLozTDxkn5FXRUrQayQDBJClRqMMzTvhoPW4dqrt9Al7C0aeB7ko84imZ0b9z3jCaLaQgokO1N5clGKTevdaDWRA71eLuglCkCRGkUz/m/h0X83OdVLCrmEsm7JsFGFJm/VQp3mrj8cT5RD5GuGtMeFK73XigwAbVJ6dvkH5Fnfws7W5Et66GhCF1SFFC/s2odS726jGKQ2vCwv5J+vfpZM+kyAqaJUfHCT4lYGw3juUFfme4vLMjIEk2fAXF1E/PjCsOQVXTKUz5T8dcJtxxoT49fo2YsVLrbAUc/iiZUwSyX+eVR3MCm59w8p6LgfmtnzHX+pEMl53mg9OSAZY0QgfwBzFD0LpePI6mQeCFnuu/ngKAmOkx8s9vtxsY1ITiwDHc7RE97YT5idgyS0m14/rzK4XXpYiz5luECpsLbDPM+qyt5QoXiQx1XLKn3sFqhM4vtGGrUYa9UTnKFBB4eFzL8rBYsXP0jVqLgAwJpNZGUMdCoKd+MJ5O80Hh987DtVABZZ7pGuvSYEaSSOVrGFBHUS1SE/Ei9aSuHTk1OhycaH4q0vPde7RjtBnawH2ZrE+lXqnyUgwxGtahqL4MOJAEOBJBoejuY7g94GtyZwpBlVITvinz/Dir2+A5RgnGq1jwVvlPWqFb6/bl/0vZAijOl/NmVq5lhv8dqtdejPqET0sejSXJd7XRbB7Sow4KztbTaX8lKynVosn7ULHH8k4Ycc0nYV/hNGA78i15wj/Ug1121dXmhs5fRdCgd8CcrgmZqW3wowIMuzj+rwWfocgg1ud+gvOxVBuJQtSHpUqtzE0X0NghDX7BKisdrO2htPYT5BIdCBbFhcTkDRuVZP4Le1aE2mITmlqddIEb/TffaN8ZdMIvkaySBDW/BgS9Zj392Y3BGZUDZQSwAP0D4kpYiJvK+STib/OVXRfLTzPoZX+3NqzlrygP+qsKfHtSzER0MpPT4OPOUou5rCnNvnjcVVf/Btj+xUtoJbfDGApOkmBCPAoiwLR1yo9XOThIBJUCAepJfk5pi9vfeR8PdUVNbMkZALF3h8/0/Ck4PwA6mGCAeNADH2K6fABwtHEVVU9tsSJFaOG+SQ1aWf+hSNS+GeSMOo24c4X1dLzQM3VQaVWnoO4mEdbh+GnH4bAKRC/yQP5At/ySsu31krbLe+GIgEdh0cjxQKzXm3tzfNtLFq392+RHLFNk7IjDOSXO8ZwVlvLWRN36O2zskhAtEU+5MXkCmpKAoW8rCcHN/Qjm785/sSu9BBVmlzcFowsHvKXRjOBi7OUG6/Ch0gF48NQkVBv/StJziwRPOyOrlnxmgfOBZUVxQ+g2slOJ+ZmKX3KPn8cTtN1UNo6By9MveJIS9JXooDQBh6klzFKaNx4Amt/Yw8haQ8bYUMM8I7+nyq83dcXTpn5uvte+h66X2SuBwgEAUNKJojtg8/EaTmXdkZdu7dR6u1Bh+QtiLfn/B4uvFLO/WwdIwTi2tmH/nFyqqkfgeKzkpDlTFjwJvsbWD/JztU0S1T4SEyc8fK+xn9XDRKEicssE2EPk9YyEBSMyacpDenw6fFAFUEBDfNr7twa4rMHz9aya2sIR7B0NusjF+OQMrkhBi+DG9uo7zEYrwpTgK6MgTWxCHmLWAfMo8bERhpsNvHlyPPSP/0gTSCYXaYcP4CnC+rfuYA4dDvNLIPWNRTtihEbeIOxioAoKXduTzWN4mY+sd7i1Tt2IWpPncdZWSF1Xfy+FcwmIzBgYJuUSQXgCz+Y3viUWn5cptVlkW5EtmNt9365+XU0N7ki6LNj5nCgkG4cmgC5OAA6jbe1XJMyLPIi2xQfNKuoyfw9O7X8sA0sBj1Q4uvrRZXjbSIprjVEtj133lQZPOyIRs7Cnus32LzVNxAUPELFpUnUStx6IYUvY/UwXBR153lpd47QyVbnU6MIVkoS4cf9YMupXbSmkbAJp7Lft/476yUUurQvkL524lyLr9s5zW+5ltphYBKHwQn0Wb7a1mEVWOohDhVYnC0VSKGiIgIkZYGkvy0PT+O8mxhHy/grioBqDIh2/9N6ZWnihiNY8vvDNTi2DrRCqrfVheSwfP2Ax9dqI0dMPljCZuc7QqB0+qGhRgRvhV5hAAtgXw4ZafkXT8J7wJtPbWeH1UJ7hFaWttnkInaKaR4xecgaXVGwflRwC20380T4I8DYoZuAyZDKswfTWsVow5GkqtpQgfQcOO9roW+RRsFSe0uUHGACuiNZIyRcGstCqsMyM237YdsVWELLz+/Es7V/EVfyo8R+DsIzOlpMA4GRmnNUwgHhfsyjI1yerHc6B2vsf5USnQLV7gzoCgcuJNBEpXeFnvb2T9AsvC3/K8UM41YE0kEST3v7yt7DstjlY/bWyOUR94sXyS9uC/0uOYnSB//VCvaYeDNwJI453E1VSg9TQe1eBO9MZgRAmu8a3kKRwqk8YEewiIuLhOdqUtWYPVZvY6nzL6q6XFtXJ9sYLwrphQUTwoZV3eZbiCs3atnQYVAIm0mkKtvJQdLDJKeuq0NAuoCb2F5DoEJSfWEw57jLC8zUw/70qs4KaBIIakurSD+ELj7DVT0Ct7pCT7Ug/zGSwKYPMYnMTuxeeNipVW9K30Sl9nu5wdIVumGPEmPlleiAF+YrPWl0q9yPW2xSuejrl/80WelmvG8SPpAk2thjseHpL5cp3OYUxZu40dWEEsTOIUJ7AbkPBCrDDgvjcqpVoAt8/XpaEDv7i+6WYkFLKkKRpU6bpbNXkvvW1PGemFLXUGO0NB0MgV4m7g1JCq45f2ETs/tirWQVd9rMEVw98pM8rLvGxdcBiMFndXq1SfYoebxh8QEUCaAj5vvzIg9y6y7qzyknfyCIZc49C5wc+YsbyDacUKaJ/e+TgGOzNbnXAYRpqJNg0t2pPbWuqrWndz6xcrKw/u22Jx0ZDF1+LbewCKPV5YPjm14ag1ic5/62dYKhY4QLE7G/VziCyVCoY67cxHzJ5Txau84uq21SM/ctl1+pQLkJ2kQ+dd988tKFhrGhxmUYk6syrLFrvzXchyT2RmpXEEDKAQw/yvgRfK3yJwJ1HGoVh6h3sYAaZMj6JcMh268YysBB8eSPGIpSWWpgFugXyz3+TffW36m3gc23zRwApOlLo8JQH+bmaHpqF1gHyev0hd18wf/q5jfGfqEWF+2iSyLvPZURf4ooAH+8XeGHYYbykc9QCpc3BsZ95uAfDdf0Z1Ed2aBTSxT5PJztSE8OOYIaEwQlvM/Pq6P+eEcyLVAduTTr2wuqGNTUk+GZbbQ/XVUSDCewkLwotTUIHhEqZNwfLW0wT1UfW9VnsT4xnzqdkf4+QuzhFqW9jLPmy5xlpB82erykmJ4wy1OlzjUegV64rRyt07SiWx+uTNWlVDUccFbhusB7TCG/f/RWvB5olQ1NXzIS0pig0SttHqLjKhG9cpgL3WBEIpOIkNS+ux9IALr8geWB7wKMSXa8Zd/iO8RJVK5VVrY9oht7DdRSlm1+i442i6NtnY4WFSr/MTGJmfItoPEkyHV2fjb+p8iyARw/op4ijHfm4tKACJMPOCgBKn7SR8glKXrFq9SOe62jFFLasSiqAR8I0G0pflWG/BJJJX1mHFzDSD88QUXN7ZiBGlTCDijGMdeveOQnMF1+E+XbJflihEXA59JBTWWb4bLc7vMG5kqfvTshV7Zx4/5+6CW/W86rwirzzXstcX8u5SpPHBx98ZK5ch2WV0ONytUApTHkbV3w74OrLEqnGS7+YIKsHICNSS4lPryjI6NwS9kw3J+za0BnRupyDT5zY4gmM+drfxtb878rJqw/4APkIYEkdNfm8YBM2Z3/xdJgIysyKiQQpPeFu6Q1kUXO8axKuk9V5GpBmC/ecbnToyd8wFSN8SkoOaPa5aph3yf0NLsvu8Q6qeMVLSL4JBhc4gENpg9WSm5l+tkfLy3mQTjPbbBEpnVHXkPDjUXBdomgm/fcKIm8uIhJkj2Y6I3iedp4J38/2BIRjUuKSOO1xStDvf57nfJo1nszKKgwEpvzdal2N0YnoWFCVY2YDvCXv8nqEuOP7wM+VKJhZ900ZByj4t2bNunLz6fXqtC0TcWrD9XS4uUfVUlV5qja+6UMKytD+P4VzA9ThitUPlm5sZ55FDurk5S/HbKMKi893lXUWTmWr+EVti2/GjWL5gJNajaGzI8nubgksNeEm06D+O9TyFdFHl3eIgFGqFwxb4SxKsPWYhL/zsjmSoTRvLPJE9UY7Yt22o8f3iAS19wFPcv6z/Dy1Jgb5Ogp2yjjCF/M6pHIkrSQSkrmfJX00UXLl5EADS75XhYDcytq0OafWCM3Y4K0RuE/y+Cfrj3xxUGTTvV82YyDImIMnJiNAvff84W3/p2ab6zaG2fp9shc5QHoON24cYzRKO1GXX+Mxe6ACGK9dd1WiQqcwmuQ08CWBqOZSH2cP5lqQP9I6X+for3lBJaRQdyoo4eOBNXHrcZCir4VmIbxORLxpDtbqyxRxiDxyvZipOUgAEyhobIs2FgmfGBgHqqAMNJvWs5ze+B2jW5iPMe3NesUxb72A72/Lu35LF0LQzmz4dk5/Qd8J8yMZWdvy2qPCZNeJ7NDZvBOdXRApwiKVJhnrbPAzSPcME3fUUWEjXg0T+aCB/PHF4cQhucWRqvPZhLmDlA9ZESpnIihn+gUU7/E2DEyc3LLjAFUr/q+ehTjSXjD65Y6gWOY4x7wusgDXiO0aJzuJ9TglqeJmC1MAG6+LJVTo3mH+o/5KinowHy4jc47zyvn7+fH9lO0KHP1MPsiH+QX/Q1jtObied+WF/jOWKp8SGV9AQBzI60uHqOlqYWmlWk2n7sDiGQuVNdF6UvAxQ6xdgHVeJmtlpWryulqig5IbLA/rb0hfdTG967a/WVBcJeFHqGtDUfk0Yzgr8QryIJSV0XWUy57lhaaJ3FAEQY2m4oNY5lBlf4XXN5DscOqoR1KSCqaxzksiKUmHwqjfFcLdhMBNZI7WT3zOF+XQbi38RuGEzZbotNgx7kw3O4Ja6t6JUixQtQWkBDNzHa5AqBSOpOzjaGT45vLVqAg9y+/znBTVBwm+aPqaVvPjX9zEQAlzAmkh6BLXihW2sLpu4mH6+xt/78vlkXUoaYhWTu5JZrF7eM4pKE4eB/LL275TyuHDWM7mRC++bF5atw/K5y0O09ActtHx70fcm4jr+2PBefzVXX7efFFSWaVjptjJHK32U9hqlTcy+9fQy8+11akqFB0sd4Ptqxaauv1uD+UqkbB9HiY+PPqA70Mn5wiPVPoqOC3osmhHyVCc9cxVL+eCA/rkapUcoMf+RtB8lk+JI59J7f2Pyd5SAmfDpSoghVAJgTBzmBhvZ6a0vh9RvuYjFiYxzbJl6Ka2Sgoc5b/Dd9z9UffNRn4tDef18YRdFvM9htI0oPKnmEUUTcaJ/ZX64r1tuMkGBrxiO04IKgsftlSQq5N9CBoeQgiOKeD7ih4XYnZ5a1rFDv8CMgEnGwXd6odQ4UKWJn9BOZ0qxcZ1RhDcDt7VcPDlY/3pi+kY7EfeeMGXKIAwRnAxiAabTRKT7U76n9KcnCZpUjMtuLbuEBL8S7LTWoBpWjGIR7GCPwsWhs6blmM73FnMS1FALsBlUZ6cmOs0KbN3NUXJeAlrSFx2v41uKgASm7Rrljyaxv66LvYRKVFDM137cVv2LEQ6GQl/K2+UWE6rzPAInM900m0pH0tG0DPpEhHkGNbORtxTmNwA2NIif15qBCmPzAANSm8ah0eMb8Yz0x9Zj069gbOa0lErNSrllruz8HhcmXNPYBko7bTELmPUY82AQL/iNYU6EEFs4oEhYIUj6+Zs1v68zFLAVEuRqwk+1izpsfGW3pEuViDxi9ZfcwQOSHslF1PMmzJyh+lC389vndAcYLrslxOXy6H304ccEw53atWyirk3Ot9BB+1viEcEOyUOozRFqAK963ESVM2LvE1hEuRwpbNEsPAU6Vn/8lTrCbYAIj4ovXTgfyFDNJtdWlgMAmdzRVusnbCpaKxspskj2pc8TGnV7zcptK1dSBIQ1s9nCLJIIJ6CcYS/C69g1mG9qt6VCbsFdpD577unYlQYX5vUsIOx72zlAy8445n3rpmDuTAWqwRHVL4RCgTYutMBhwj3KIU34+r1gEpN6j7eugQIaJH6XMxZA1SR6UrP91eE/jx6/JXaY7NckzVv3T5l/f4JMDh4atlQQS1Tbb9MUOuykzltY6LnM9ESO1iAl+n/PbYSFo+pfY7OMHiSreHeLQ1manwVsPIUKl4ttb1/b3YU91AR0d9FPUKwdbVMN3JFDw6mKb1m1yNVWFLCXHnwGLj4VFz5EDmNps64W9jYGXXHKZPUmOwHyfyaZKEdVNOX5+6GQmV8B4IBbzVh859wAkxKsnKR9bQLV/UseqMw39OctQBwn2wKlt0RszJpKHgWpeTTHaQM09y1nOxkTY+dB6Cv+fuaWmtNhFc3t3GdlmTLKyat2SJdc3JMgwHjksUvXgCLpECNKyx1w6W8TiukDqjNfwHs+LOJihBS1XJs2UcVmwvSzkrLl5oBSXbiDTT46XSRsbOQQhM6VOjj7gVVjkAgL/jfqD5vvQB5A1Lm0B8mt7dtj3YHgCDjvvUtVGy0HzZMG8MvT4Bs06AnAXF0I6xmB6LBapLKuEuwgkNDeyk1JBHRFfdthWZdrLXwD6Pz8fh5t2BnEUuS8IMe6wJzT1S/SYyN6Mf15FhcByLEL4q5gaJXUSc+mTjHLjWz0w5M3vYTiRps7I+TTg8BOJgloefDEDtWcBqp/Z1fYdTg7es4gNwP8vkzVBVeRKpDnn+4E5ehxorj9ThS9VyvXlQ0G3db4q+0GBmX+6meSztU9rhEe4qeit40og/yY3FlLUzHiVEHg5TozZWNIc8M2WdwEdodlzRQR98FHHf6Hrm2Wudj8Ru85pLAuhmjYClM83gir9OEERlCvmTksSczb3KUk8labqYx2MJ2C67qarR+a3GPh0REIWThiChIdrFe8HdLbjDn+VaENppyR6ZCDbBPZsZmvJ/ADxfGo2bPgB4vjNm0EpO3knOqKt4P08mX+DkqvikFC/1xWTJPtIov8U1NBKkPqxAmC1Olbh7hIhCnZ/qm3o54ryjdQ977y/yGO0KzG1b9pYG75MKCrtzOtfIIVfqhm/M4B6fEvXwdSyXIMGY/oTfq4VID78dtTCT6+/SVl2hdpAIbdQyoGVE6WSUszmFSbn5GQ/CHZJ/e/ZSytEs3c9TE4K4zHpjukDDWICItdYHHytMo6KhHtCWj83BugFXx8xJJFmthAzX8WlyOoEtyHdoYy+5ETGj7H9A6eZ9agAiIq5DV3WguFXpvNsukYNNC0fLJ3edI6LsQ6MrIk8OnNpl57OTLV6zdTeNFpzq5VF+qsigTiVF7bTEyWBdJ92NWGq1eGBHiCwQ1zDrntVvXyKwHFXHKmmufuC1rZjKnDqa+4ulJlcHv1UVbrlXfdPaiJ1LYe/4xRWvVW44WJsBR1QM/GvqHvE9yWEf0IyD96SkbZNlnPW+FT+eZ+SAM9HSqlzn47FBztoBS81rgv8i0mbixX5+LoM/G0qEAduzvUuH6Wbh5nacMHviEeoXwJ8JdhVdfyvVAUB3GXaQl6xzR2H/NHOhq7PGxFErA6zKiQgY/cyuUEA8JOuVpwMJ1jB52TFLdLSorIEkeoO6LdG4COjRHUqXWaRaXg5MbwANMt8scDhV1dW6ndSBssObH2ga1On08T/qqv2/Yd+Vpl8WlzY4y4MndOe8Jb2+95wMXrDcmpY8ruhugld1eRvo8t9WPWOZkrKqf1TZUyNQxP4NgAHZfK1IcuZok/jz2t9NvdHA7VGEqPFWi3Emrwyzg7aVfuf4wKhWGbSa0CKYG2XxMEC+DBs2Mo5pwmaHoyXPHhsP09Mk1Uu5dih5BZORT0cJQ2O2jEfTD6KfZgk/jTMR3bIJGsZRCaDVImETn8emw7eVshWKGWNeKie/TYw149cmGM98mIxOdWylqeOIXvsGjQI7mNsSVvjD2FgwvJO7zOaECCpbjcoGqOjN8qZhZmRa6VCbc+Bj7ti1kChWpvm04BQcGoIMiEbzh5XhpUN1b1OqrfK6U7vB06VxEc7/Z73CCxx43J+UxlB28k1JenWXm97K4aSTjpHqd4aMAryxRWXRMtoq36Xs2zXrr0LgWhSO1subLJcXwlU73ILimFbvhNecbsZ6tuxk0/aJipe8F7uv99mCUMxlbTLGbzM7ZDvmngXw6KZpaOOoVtcCy0Oj4DqgXHbi92sDPJo1m+9tkgdKlY7ZUzR7wCANb16HtOpfBsO8pktHwtKfiztZv5yS4zUGrozuIr6PBtQAXphu3Xr1pqcB/8fvjqKvfwPfQ42TYcW5eea343AdtjBAfhj2mAavNwsSRZKxOv4LxTl7CVNQNQTwEzpMktflUqqhhzJ6W5Oe9mOZqbW8q+DICKEgO3MbSKFBuOiZNjFEJIOmTtZvp5sDz0APPml0QUAwBFcBq708esbsO1m2HJAtg3eK7EP8mQ+cl5nMIA7IEDxrw+XFQQBx05CzrHu/c3O/uZjUX4sDdfwbDfl+JNaAMTNLqphT/3hlOPSifgbV+YAJKycFDHo5yK085YsBHP07fQKDrkH8aXJ2mF77Q9gYKzMEPf0bscE5IGaV+N7riJ4W3UxUL8Lp9cSd1mK65aAgYjbwTgy4OSDEyas/3yBLOJ3UY+YPvAXJYdUcnnhVrBrQrXWJHV5vT4qmosxK6lGE8LVTO4JMM4JmtZ5rE2Dlte36aZq9nzdZNdoQTIhPXZXyXWadh7Y8V+Pu9feZ9whs55WNrnHlEvw2NGHgZBZ2J3U1f0OsfTGYYHmo3s6SB/Z0PaOfbD2wyB/8i8QsOVR3uQhM/rrGqZb8lUtycy/It+yLc+mjs3N90hjhHdMJS95pOF03vUClCCwcTQKXruQ/tMlcsqBNGOFPIWPKtpxLp2teN7saPdoNeKUHcnJtnPxbN0v13PvADT6xVWDeRFz6wUYJ5xG3INpZRCcq2KCw3XloI5StTJ39yXBUIT08Uv9sb6n8RHVPuJ4yGc36fRJ+ZpdnH7WUuVC0eW/5rAPOwnPN7tVIlCeNCInlY9c4Z5sdAyr18Zt9NjUiQuasfFnlaWCHc/iy4Ju3TJSYMhwmVO7UJsPeBhHKU54EYIsbyQOzQgZYI485NZX+9fRMJzFaDdy+4T5z7/eUUTylgUBIKdabo8uW1GS4xgYZwl0c0ZvdggpijR5jA7Y+ID5ETOgi60F7qIdZ0tGQFuTG8y3VklZl+Tbl8LqYjsEFLePhtmdSylXZPfvpnJF1hxyv0FBU/ezOFW4qz8WFSfUN+rsh4jprTRmgBWbRYFVWb9iT34LlHQqM5yazz470jrQXLpA8ECr8o7FDAUXg3AiJr5WdeOqubZcPW4gqaARU5rGdxlczbmJPwp1iBxBNVaTuNFRJwfTQ+gdMcZCE8ITQIlyThz38+NmBWGPwSpCG5M8TJJj24mMZIK4uurGrT2ojLfY5f5AzPC/nYnYaQGAtvhIYrbknDDVULf2Sq9f/+fIlJ+Yolmc1eT7kytwG9ot8t2eWP3DojRuyCnIecagtC7kEtSe7i7bSfYiA7cftQkuWeCy9UhpJGRgKz8MfiWOVtLujiI7yy54JEAcbt2OMlMF0Zh80uzXbgMlfJ1EcYwVLRs94hqoey6S5TksCJqHjpFKIDFRaXblfld4YiD1vv6+WWYtJTEsoaPf0rnfHJGbhmzq1gPaPvQVysHx1NgcY3sLnPyjZG7Zty9XvL8FaetYcCIsNWaSNZECMteY+hebLcPTN8fQPMhCMwVtdinxIQfA635cMtDMpHGwl9kDGUuVzxiW3RXTzNdsw6Tgki3JxpYglX3Fujb1+iE1EyE6RkuFg+RpPxmumO88swTvHyNNKv0ZQs7tXD+waTkatBVAyM0rpH6nBIZFkpVqarziGJl7vk+7m6KbeiBWRj+uMncNHK3mb/SlUjHsV5FUSKY7raa/9uCaoCmHBT7Q9K9IsZBeNHrtj/ERxpe252XuWt8dWUgarVHvIdxjwDmpkHs91Ww2+snfCK+xu5neUv7oqbQG64uzBJovMTFGrBm1mM9vWk05StFbXttPQxjs3RZig9tVC0zYxRGVX/liQvFn71v7j7Z1RGdr8dhpwH8mPH+jmae+b+y8v1IRd74q7zYn+tR1ivscra3TilUurC/tGpEFPplEAl5cnBqCaxv+2pFfTuUbLCzjevxuQRadHvKzQ+KUcvsEVL0I2ZDWN07hENrL/PESx9vGJFYW34hHi0sgDPEa0d+4DiaRMfkJH5et7tLYwbjlWql9xJJCDPW9Wb01lhBowbKVE4iCYCOXeMCXU1R13mBFucqdhNQemHPTXwoYhS4BXezK7962MhfJMVgksZiw8v0Bhlit0uUCqsnyebVM4qkQ1JVjVjcNPaqC90vE46sN+s5rJsxHiURgqt5SSPyMbSG/+PzHbi0aJdHDeuA+6j+byNIhK/5ne9ZFx/3dHJ9BrSMZu28RoIDDLTN6lYIF18KYH6wNQzQCWdyfkxgYmsVczPRNEY7CDAdnT4i0ERqjFqFlpzLgCcWEYZ87y1QVrKbRKcr83lqioo3s/lVMJ3/XaZPx3L+NicbnC2FR5+l8Sy9GLkVS4wUliZfLk+ofrMJS8rJx+WX0MoOyWq7SqerW4e3iMPYLAwM6GlvSHRUF/myffGSVhAh+7UpMBpPZLpg1kMsF3WFuvQt8cRAoC0X7RDA0RNzHKNZ8Ae4ObtUw3gkPU4sI7Yshp8lqTiWDnGg0D83Dr82q7c1EKiMweaFnT6h/7Cj8LHHKuzSBLLN6O+7BBKJ5tBLmKBZTBCEE1HApquuQnsL5+2Cl56kyDKdoc+0cTdc5b1DPH3T7IKbZS/Stl+ymjHSeDSP67fh2+GvngzBeFfdyKxrNJGRpbTSGcMsi2pHfeDL45558bsXgjY39ZoUoy9zY4JRp44x34NTngOJBOhJlm8radmPpBrzl/cO9c0yQLCnWaCJNL3xAHO00Ogb55dHkjS/BnMLMjJUm1q64gBrbAT+USWNVa047HT2D0E9giVKQOL4DGc6csfH/a8h2cA6SwE5wIgPSKm8KrR03LUSB27u9gK/DLw7+3qCa0m9CqTnYBdEmdkI3EGDe7m03kUDfOodBaX8PlD+bjlF9pLArPhyKi0tdXtF2JJ9wB6c8v1Mh/NBDpUIzJKMApY3XMexTG9iaGD1iqF/xrfnE+rDVyFq6tdpY59e++tQ8oUD1QzNRhf3ajxN3GxXu81ycqSdd8lu3ViNb0yRJhyfle7RHyqLzY2n9ObLJtoXvleU7TwAGmwsoRVdzFju9v4E2UFiG5s7be16ixnTqwynjQeoDq7N2GeAdcf5nx6rsUJlJXh+WiyVMaC3pU9zzjRJBV1GH3YJ+YlnZBnmxdSOLEVJt0NtBBmzpCa6mHFfK40+5Vf0Y+/Oi4c9o9ArPugHHnT5tG+hx1YguLaZe8rNvIFnUbRr0XABn5lduTOtDyKiMyMjM59pHT/jKzw5IJ0VX5J7EDsgBbGBH099bM34GrB7f+d9UONGtZ+4LU93bbrF6W0nqLQjhyGN3YzUecycEiokgOQ1rpTb4PkPYF3Al901jAk6BPVojZfNKOaCYcNeEW7lyIdqiIfv0FLQLuyEmkdlX+xCMop/oXxfAht3wzqCK3/Qrg7rlV71mIqxAWqVCpAL+AB+BEjH1oJcRkS72EPd0iJAKbaHheHXW4JKvk7G/ILoW5hkxtoinVeFZ/3Tl8PkKiiTWyl+j0n2EwNHReVopnFcpSCIUhEHQl77k9ROUlj4lLw7fwfhPM2f5mqrNY/AvxxZD6s8du8QYBdtF3TdZdIwk52cNVWWDffbgzQ/BxJHWdloKeoyWQD4RaARngVgoRS9nTL8Mp72qnCyDxjEZdniIa0PKCp15Zkvge6910ATNhDG7p55l7EDaOL+9WVrDAwni1ZJJoXm1xeaiy2GUrIEBYXB/3jKuyac48LOQmfBYJcFemVmS4Kq/6gp5FFIRvhTMvbL2OxJu0j0CEF11wh5GTBS4RreI7Sk1/0+2Ys0Y0FonSejPrwpgnZDZ9a17hwvLX3VNxCkcpTcqitFL+JbO7oLhTW885NmgRp4Z1/dmYn2PrOoVLaxbmUCHKkfTourj4u6dmMYdHjT3NR+2ozhT94FlX/zVityzpV6rtCkrz4zCr5k999nt2xoGA1e+XZ7PiTszzpwR6aM8HmnxWImQiNfIYYlAOKfgA8jyQ1B37Q6kbjbz9Bpi9507ZC/tcBwnA6rvXX2X2O32SFTzIJT9E9eEx71jqRAX7yMo2rjQXSb0Y2yjzRC93ltO/c/zZTfw3Hc5uR22gP6gp7h111gXzIidjoYwtVFNeSRcJB7Z21SlyAgSt8cfc6Jb/vNrfK9K/tFJWCeucu3y0MmHI5PPR5AE16QBo2JHOpkuOxCwV0PYCHmxQdzT9ScjGr8Q5GbF5B55D7J/4zUbrmxAC6gnEsTOi/WqnJxR8NXOe2aIyyGbyNeathRQQ5hLN9YfSuQuuPT3S8NwRAF6PGPrLBFQBSx6n4Va/IXSvpeVEdtiZnzBuFTGQabElMNOSoRSR1UFIuCP6BdR97o1GBdZ2FKAcFVQaFpNQcSCHmIRL53AXUbv+3PmFMT3os+uaAiINJGFT6E0S27mYGyg78XphdJkPbWlaQFQzf1gKJWP6P3IPidg2P/JqKZitxleag75IvzdZnI/IEra80RWgBJ/coNq4NEIQhQNU+W8TD/TBkxQA7XK1P5IpbFvp0onKisxrxcxMl049k40RPHfkA5CxZp4YeiI7XDxn/Z/7SuhxHIRWkubzs5oVmB+1KW34TOT9X/TEmnkx7zMZwHkkXbv8l6T1ksuU/1iUZKQmsiOdYtax/p0pdQpihjDoKBVRAvK8UHODVTjMjVzY830tSiH36s5HLStCdN7clKpua7mcN/WUnj+cXJ6Vv2rh1TMzs+8ZxZvSGKGGUzO7xdPoN/1E/ElOIFSeCKiYP1Tf1rE/00SAm3+Gi8TdB9PsCnMXT3Xyd+SVkSbOXOg4tmCXK7xHDbcozQWPaAAENjxbBRVhNF7nKM/FsRvKP+a8o/rCvkT9pJ7RYYrX3ssVlbu5Y5aD3yFuo2KFDeaKozfSAKALeMGvUYprfo6kZ4mt2QQs06lP2CJlb46zIRR5YgsupaS5rRAF6BKo1By9sPgb8irQ8TtbBi+l5gehI4ul1WowNswXPTOCgt97YidIbw7xcpDeqJ1bBnQkqtBUP8Yhzs647I76RjRWDauA/IdjiQxSaVS3OdFLI/fpAXwygnEB5pyqEHxsKmGmHBLGRFNRsYfDcSNqp9do08uDVZHRaM0S4xRogNZTgJKW8g1wEMuIITQQ1nCo9jgh14adcKJJvXN5gi4xfo8os1Yjuh17NIL07/Z0nCxQf/kY/2eZ185gdyFZFw1E12QHlt4aQSGxRZSe2H064DGCAhrNSLtQTQw3nREntiTWOpd+Z8EZzpxVPIXPbZN1+gkTlDD9z/XZJIcij0IT5vdRWCwC5kdkDbQhYNdQ2Ny7zIz4BQcJtttu/xjiF7jQfsQu6f+6rYclxljqUkbJIFIB6XYm820xDTSFzS/ZjmvJMWVpXmVdwY9hn2tnjZIgAbsBj5yo59iJLlnuQgo5DQemKg4zXpxoJNr4sH+frdvIx9h1/NS24fc1YqaYEXus3IYX2U6M4vheH8bmWyxTvwyX2YFR8yiq23JDDzWrdoZacR3Ms7NH88p4AJTLn4+0kvG0xQWht18azBlM/ThWEH7Th2wGSZi0mK9nFahR/XjIvjoeZVEm9xu41EHgLftdu1cdPJiCg4Mpgh4jn5D45fpl/6vkTlt0hWRyoz/auPoz1I2u08ObUpYH5xOGplNahppTn7rw/KaVVUpvOjVg09BGMqsL8vcetlf16TnM4HJRtAIVzhM4gPnpmokt1lT+MyL3BOKlmpvX1UgQzLSCc0Fgz+Ot9LJHag+lTbKrUAUPxL4HJ0GDj66AvOirb5rdbQe+PBweW4//zQmD+WLLprWxBNDYyM9eE0bKHKJCEqOCrJOUX5YlAb84NQqHmvC0pkOm9dkNAKDJoA3S2mwTZaBp6dpRMXhjFWFOHV+xsDa6YZj9o5T8895Zo4HGw6PSe14yis2dwRb14+R04j/Zh/qQuBlmU8r0RmVB94j/nAKyqFTQy6J9PQ2FuAvePBPAV/kXnXL0CJDrg9i+c+ik1y+JDUGGy2t/gH3EGrHpz3gGcNEGcoBAQaKJoz1qaIwSTJJm5FELUrwQKefTgGNgtNqJf3+ApxtyoXbjQDsyxhZ9q5H/xaRXtMwCcWLaylYwUTCa/7oO2KqQ3d3UtsMnQwaKG/SQgO/G7xt0LzQIw51G2ul35mYfJ0x5v4MhbHisNGoCW706/jaueCdZcQGWdyRWAZg1VwTFjrX4SgFkDAsknZ5yKymY5lE8Z37L6bKrKxs2RIsLgzalz+JGJXHwUPGIDcMsV+ktkliY3CAsrQMeJiAi9ZP23ecbQuvinY8/YHYD199rcJnUhg4hMTkWpASUlr6O2/k8UOJ87l0Ly2akfXJJjUoBSVo4uWuhP+326UQE0ZcgbAmyMLGHlGg7QxKknAzYgzZODdUolgxcxbosd7RQ3W9sPq9OcMKcJ5MW8CpCoBSr1ZOJSoiUTVsOUW1s1azWS6+Q7QALGmzXxWM41Jvkyonm6f6jmABuM+A1JCUmZJ1JUXacIetG6gD9PqjvZPS1Dai4GUpZ1Rzh9hapRT1rpuAzUdMMKeLyQd91n4hlx2qM0kaKx45Vjorn0QdYo3h8qjPd1yjqIN7AfQM898GnDBesqaPc2bD/dSzIfoXMRXAhWN4e5VnJPkEWxpzWtDQD2Dwlq6q9GgMX2K4u1oTcfUzvKy/xmiV6fxhrGqkMUPrRaOuuPcB/SSOPiVaf/O2y6tl0EG8AoOKfIBi+YjdRMR4gEXltt/i/p1CIml2vjYrxf1mvMzEfWxIPzIn5AbBB+CL3oc31YvKWZtrTF10LcHlCaYGOUbsHFGYhuBvb4x9PABArEVht+rM1xxoTUqpgCuO62TTHiK/sn0YBTfUd+zUOCA/9eci57R0UsTo8R/k1IUUwmySXKwWr7yAEOGGhnEmjTqb4eXkzEpv0SCvf6iatGuUDciEnXCjUvwRm9ORlR67Kze0yGVqvoy0FJmoSloqsZEQzVEs3u12BBQEUQuhp+UAdMnUkWgV8+S/yBuDjngXgbMu6I1Gxv8Vms0nFQt75d4PLk2vjv78zm2/ehGc0kfof1fjDL8Owi1akTMZHjIzb5BP4kHde94CD/YygG4/yGCNIYhzfNVFVFn7h872rMO3rWqUHHeS4wzaWPjgOtjle+B7wPHBGzl8K0ooN3iJ5rlzIMo6n+NX+3yJP4x9sM6K9hAAX2CoeERmXqEZzozuyQDzpOunN0eYnGxInb5U62e+sD10r5oH2kJcO8cPiCK9aCNAOopYuzsUie0cEnp4FAGVcbzR5Sxz8toTVDpAVW/0lmsrjkuJa3BbGffk6e45cpAB0jmH44MntE3TuCXJNwM9FQrdgYY1qcYnPoTP693wd/CAdz+g6GXdj2OddEGIAU8cIyOeVa78J6VJErZEafgCH0/sxCXH7KKKYlqNWmxlY2dvtEI73KrJco7W5rnNKLKPYMUM2D5KW7Y+ttO2egyt5A+i9YSXFMRtpJgRG4Mfn8IzcZoPOG3U4wUYO2yqixnAlexT1yYzhXBMxOairZa/pQGNRRZpp6FfNpdOWQ9i6+rBSGlXdzph0lGcSYb9yYcUOVDP/erIYx8OjZ/Ncoa86fswqsqgTP1j31QrNNIsvl5wjVzZLS1HTYTiPxLh7rR37NmMeC+rxjCjeaTRfuMRGhe/lfICVKLgeE1svhaH11d5eS3xDtB92cpmUU8GtMcSDNlOp/Qs9BCXk8WnpSHkq1Z8dQV8uZzxqZ2HnNUceryrFo+kCE6x2JY1kUyQfvne5BRwXO8J0Dsz3vMdyNyG5/CyoJ7p2/L53JKVXdI6XlJzI+nPF5n0hW2xpwuOug00sUSpsrp8ONmI3URObvEfca82bmhV7/55sEtBa6Pevk3v9TtNqROCu+RPhhI7UVcbRYuqwQd+JU+ZxGgO7SjcmuEfdJAK0nKdLoAUvNasukWPirQS1QuJm3bzVPtnQAm1D91tN/bRLFpOPR072IFcc4TMQ65CVcU8qnSHjH+mAa0iKvXfDx0VxT0ggLzDAt3acJV6MWkOlXEpAPxS+TXoI+f/5QLOZJAz5CQ6wKvD42Fvq+nPBwtVjXYCqeHN43oBzjk8A5pqXNLFckejcOPZI/jvR5qEo84cTeCjrJGp4Zql3vvFGJjgHDl3i+yoZmRifvVc2MxAGCXumDcIjf6ezS7kLPW6LFy4jGpuHuNi+Fsmj1wbJQTkq4efj6Wf/UIcpKVjwtERLLwzGaVqqjmK2xnrJGi4RBMazxZ/+akHZypk8D8/zoy8/VzqB6Q1Rev9/N09GkUwrWWiS5k8HE3VaWdo+fAJ6sPvnOcKvyQG9Ad62e12SseSspz2JzMfD5o8PdXq5er+ezSdZh5xphhe1rlhHFwLo6a2mMQBsVH+iyeTrTGmrIS8cWjqY4Al/XRtJJ5QN3OfGEovuGf/j1K8uy3bw90NlvxpYa+e5yWaLVwRw9wswAZHATjAutdGVGji5SN8HdJ9IALhFIedmcON2jEQ50Os8Zw3/3vS4u/MEvnEjQEcwGwIxYDfF3PEX5PXZ1Ud/4US56yXgCh9REyr4sI6JfLxK6cxPnt5+TlE6rwpYjUzzAOPAFOp6pU5UxROmTLlL9xCRoluXEU4OD7Ka2/rvQOSKHLeSq28kEwiOkbjAG+1sYzgn3xVSoFDUip8ibuxaEVk3YJLybvrYV8siJsRdytDCiMt61ioiIP0IDH9xoMO6cWdUJ52e17FJunbR7mVKBAUwC8wll2cdaKdH563AzYEQCZF2s1Tvr1fNzP7vswTRxaJ9W851/aD0nH+xdlQSrtebGEp0BHK6Et7YDo2OMQQNAIPKqMVcvPk+ESrpLvvnL6jH8QlaM0yVnFi0HrRfneK1EZA1WVtbVf/C0kVeh+V0gghS7FHhNWuaexNhuntaH0rvSE9XEdq4pLQqyJtz7vPl/PP5mjbsFcc3FY47/anF2Y9DpG3vrYF2kXA8fdf+NeBCCProOlittjHhqD8bUSobdYBPayCnnomVfxd6KFUg+TdFT8lkTG1fBU8ajZwFYYq0fdXNy7C1b0JQJM6xF3J1LQUWiW1A52/G9tlirvq6wOuFU29UFE2/YciSq4XQQBrVfqo4ODmg5kNBWrB7KAXXqVlMpKD2H3z5Iy9UrdQIM6CSv3YjWG3DN1uhw8z5qWjWWGEo+C9ROCyxulqlKOodzQDS7/vnMLSXM7YmnvSDnLwpPGO7voFL5iVPSeSgMPic6u9iaBrPXvWYYHxNSsjgPZROEhXfr30+j3LJljG61UhURvqZaa5J+29Y5Dof4A00cH3Ix8DMaKthGdSRmde0/9MCQ/HqJGxC5mmt+WKGpRo6Jlk820wibsnY5yIFMT0/kxm9m5Y65mas+p2fWhy803wkuoq85pMXU5ENywVNYNGXya9Uk5ByzyvMLxhDIU9L6itc2FHeWsECC/XPkrzhAiR6k8c5RscvJgkui2WMwFfgp5p+7CwzG4dFcywJGz02lIzHbb9Qz+IxI3lFcu4o3hWlSHUY3YmG99kR8Gf/OzCfhFh5HR4JspDZcWX7IXQUt3jIAr/4f1Z95mGrvAfC8GUwasZGd8cgyLWQyLfFleW7/FHV838hKLJyZViUlWFoJ5tvz2ynfkVQJpURDnIdf5LsjgbqwCTCyZsiLkUGO/pDFE7PZzge+qwsyAaEp4jiVxOYawmctJex7UDaN8u2Y+4tRm2jL43KpcShNiqp+x4viW+SbkDLiQmFeE0oOQJjbMcO4YRhRjWCka6D5A0D5TPIzoOH8ixwtQXZtf5JsuuqVzNKqw73neXCkiVOlGGQlQuJID5VcVO7C4m/BnyXeha5/+FhpYB/E8HCr+oJr8w0Zy3tJ8Ziqybhp2SpixHtDm05+yDPKdJGBVmKy1vUFcNUhgT5KszPGCnLJtssvH0OcrAb3zs8jtqoPnSuVMmViqAHlhobrds70QcFmPvKAY670Mfn64qaBV2bGc/RXXpUAyP9VAPT8+fpKMZmi1ftTL8UGyC3ywa+YZLVT3Gr5mU3e/JarPRK7GAgaj/YGtusA8IZBqC5teskuu4rfnK0+HUkCIB/YkjMtsoUi3Nh3YAMI9OPXro1qe3MKHgm4n1E7xIqdDaqoKvRH09VqED6fNCf5x7V6Lr51kw83VwP3kL+9BlMTve4b2U5601lp8N9eXG0Wsfx+3C7ykZo8WCEXveppANCrSzdolaPgpbXFIrxwTDW1s3bI466CTlHatDuP50jdQNDvQFemVcxOyP9cgpglaFJOvnSND0ALQim+FAKGqSl96ja8xxwtidGZuRVZY8Ds70TwLcoQeELtTANKTMZROQqkkh58pGPcRF/NRTaapa3DSTifBgpfViN7IuwdQ8o3nkYE2UpAbLMuzVZuOPGmvvOO1a10oK6qUD+NOME5q0jzlYp0fcpBFqxhZFd+iFnimt4Y0l/0rNodkviN4dsQlaWRMgvlN9M4LoBvzgQ3e/y4fzmOxUQtBy+2AsRPPWx3rHxP3+jcuAjnu5sl5LeWixATjRSwaRd5I8poll7L69jn8tVJsOOd+6yaJ7W1iKFuCB5/7OCu5MyI1GG8pL1gNg4EjMBXOSd032Q3IIGTaRE+CnVh0TG/qsiJ8ap2rKDHPLgb+LXMoagPS0ebIkGJRRSze+EI4bCd9KIiGwpKUXCkfwBOhABhGb4XUaoc1TLJoUch2NbvbiN9F2Dwl8JeN/6iTiR8NWCAPXgnz5mIkfhpDyRpSf5amYhfWhWewaaFNPKAoI12vcERFmwGaQdu4rlovKUgwh0A+chiVRNJUt+ilvL3hPm0bHpBXsDwO9nUvcO6QFs32WDP8quC6dIzzKrHgx6EUKEpubfO5gcX9lHZ/BqdCk3mUsDQFlGSh5I7xCGcXlGcSFexkkiswpszJLubcIs58OkYctbLL2WJbFVH55W27wxfAW0VUdb5SpvjhjVzDuFAcx2WSXGVrs7t4AWdwv8+PfeaSdGZ7MdSiiAXm7vCIaxEQMeCHPK9ZzFoyIZzw1EI0Iv8rd9TLvvUZcGuNiQvXAS2qmaOBmPC5ljS16Y20q//ecnlq15jhHiQMha5u1iQgSvsU6But+tHPqlJyZgrgM8IFC0qUUuTY/bIWdTsR7ei9BD6fbsXebQ1lvqqBeYhB987U3LxIT/b5vAHtZNPgBXVlS0SUzxx3/EcYgu7YiIOaiyUAOb+RIfuh6DvIQ4CPgSbNBIMFdT1UzW2Mtsm+oLmU0+MTUEkavOE4EJIY6RkqCKvKAjAVlkPirqEGDJQV8LbthMc+9Qv0LWhpXBkJkJ8TxflJTajQP6UfkccbS+hr4ToGAcR75m11GXyj1Qg5Fpf/IdFBeSybp6U1wZGBACTkn33bH27Z/wPPTh+yBqctZBwNZXHhsHbRcGdwc3NTKZ2ZSyHdK3MrKtR6wjc4+ZnNtmB5Augr+Ueyh1XzkgZec94On2An9ijyu+3wGGH/vaYH6WnvdTRaXpY1eoXjQXNxx0hIvaXiFYJSR0cr1EQa8QLIwVLWm3fPHIcwBUfsnQ99cQ1vFU9oZMXE99Lg9P/Ux8lZThdhwrkGJzrWb+0iyvQXqicquXuAZKAlp87O4uiY6bOkOmJRzBtmV0yL8aEjFCldkUJNPuVaEaMl6FzVHf0ARpHPijp2RQwDtZnjC6AcoicgdddRV7URg03wlFYBhaHPBxCFjCkuUe/dVyNXQyIE9X5/bdaeT0jVpSlFCz3V2wpNi5LPR6uTj/FvKPGGvSYbYa88NGY1KVVoWYdAYf675nIp7ne5jEt0UmGAV5bqGZB6Y/wafUbTkvl/fEKxAEbuFPSPkGp1fQ+9L5xa2rIgVLEPlmVdEaU+mKUTu7ORFxQqGvT1GmmdKPpI0ZZ/JuawP+h6f897yKK3Z6DV7kEh4sF5wSZYgZ1TDAuS170m2sElSgH7i9V77/BG6DbPVusCfibwtsKysmovzUwhsuKs2NhC4/7dQCMm8SaQ2/CkgcguBfEzp9whBi/Pu9uyuLyW1Np5w7z0lROAYKQVHPLhU1fiw2FNg9xEn+Fp+Ea6C1jQRSOxc8inmSM+L+dlWFl3MbQMDiTuil91c9V8rJT8xPPKCs3Krqwwuple212niXPVx1NOMuRtbrM6qOJs1W70snHbRNm019MB/HEi6vnvASCNc6Tt3+0N3Bqol5Sn9uGESREpfuHGr/Nosm/IZ+CWJQwM00CEWF5L1AUJMRyXwXledlMs1PUa6bBIgryxW8Ao1UQ8wg1sqXx7wScDGOxs7OVajrjU2XvyRV5OACw1F5ssiCML0ClkmuvtghjKBoVNVcxp47BiVQ09dzf3/37BEuVlBNv3/57TCTPZzxkBZR86ws4/b4N2e3cHElTnobgYKpQargQgvozgBya2/XdzCcDXilZ9D1PzkKKwQ4OZ8OZmMWePQu9kX6rQkBw2RKvguDkE6IhnDRtBohGRLLyNoyRt9bLUeLp1CIyYwsHqTmlOhhMbffy0bzkeVBqkRxJ+xNOcA77Ewclcf/7T61SQKjw5WbP+k65pAqEZm8VLwhfS/3KKGN+PoM6UjECYBr41QVSBqA4YeyEcH02Hr0+Z58w/yItelPuSw/DFQseikf+MArquPXk6cGOaYRxJAKiVV4pRBjAot1jcjjsFrfmha4HwovxO3FDX8kjwfw3tbltjuR4zt/R3y6rK9YN1M1xMsaryDJGoOyJ/BVz7+WWKxMSxmWADfYX2X60u7T9wss/PrJ369XErD4tYCGlPj9HI2uHXN0PBMaAJmgTDyJFUJLp+gG3T/f5oJD37LcHMkA0HOmicrPwJuVzRe+JpvpiYyXqOkow1dmtVDWiVILJVlreET9OfWrx+jMwydn7JuQ4Hqa0Z+g3gwfprmKi9rBeXNPj/HF8rJgSZYr7ER9g/z8QcU9xTnY5z/rmoG1FsCjp6ydmF1SXuJSHguvdncvTPjwV7+RjcG1woCVwg8QPjRMp57R3WujFCx+fRlTruYrK7OuJBhb7SJCZTEnKFzXg6J9YHYUuUKxkiLOJ+c1NLvpYYhofdlLRYH9ah902Qupn5BjZKspvNW0xyPcZBqD/TjX/6Q6c4AIftBMfTYXE1aWk9LsRspg6GJyqUuxO0IOsSjsQlHENJS9NZZnNDILzTu3k5zpN8Q8vYierrErC4XOCEc+qQZu+isrYZJ5mpZHDPBSU68AGxVHSwrqn48Y+J6mXoYtXkIjGomE57kvCw7TlTLGu9Mt53PD8Na4tPpQqVM3B+MreREaUe+MUJNNSSdreDYx8TA7G5jO89Ud2/nxhDWR04QU28zd8OqCXoLAdik8dWmzasmbDvicuya/OGa5mdB86xK71n8/4S0DEZU+AiaOVeuWwTlDOv+Cxg7o8I/XpHgJXwBRLn39fzpnCy6wlf6r/aLWBYjmAGpoAAHfAXl9CXRQd0hgyCFNOydktpPvvPFBEUTEYhu7ECiSxjOjfxRz0IpI/oAD5AUbmBkhwIu7OvIfBXS4VjH7O0ASS8NYMRiycnuAINJ1foa+4Ssw7uhzuGFw6Yy4RKOujK71BwvhMHCHcnEmzvR1AIR+he3t+UkjadwUnFeEc58a4mLzluflHi8428b47x4BIq/ICdyGZKMgJmeMGw2ACAPfhLbqOrxpQYXD4J9L/Yyazdgx43BLH8V4YGuyWQFlfVGA1Ax4G7iLF75jfjSVocFy5czBGiIxQ6IgTNjUZS3fTXOTKQmDEAFoLDe/MdCQ48qNndVRulFPf+HJW5NQ9NWWaBbQmAnXXcDdQUSDX1EOtltO9arZOPz6MbMGrBdDINHBFBnVjYTSwgEqTMpXojNtXtxQMHG8+s2orite2DaS8ZNnD9UArVeAPHmSAAWI4EJwfCKwkJRtvy6lIzHBf7lzfPkxZ8ZSne3pskQXYhucpbMUjuOWWp0w1cu5gVmcFm/LMLsHQPRQSeizj7IpkXKBKLYhds/xc3dMIoawCRPPypGcJPC6yOxT1VUgOkXHf4WSSjrv/VdGdAMV8wTHpumu5BGO6VrnOb8WNmWD5QjSkb5yAcixub40leZWyhw84XdwW4hovKw+TgB5caIzycFqM3faYKlRzM+j/N0EngBRXFSECTe+IBunNejX7vriqYnwxWIqMIdt603s6rC+GHglPOTb4n3xpckCStf8hN/ZSR/a9u+EHGsAC7G5QMSlIfoG4lnp3hDC9o6JGaDKynoJFpG4FUJj3L3wiWBds++bA25SdtOd5rOMyvdlyE0mniV46xncJN9bOPCuzJ7F7n9YC/HNTNc9rgwAWXkRlG71fsVUyacLUuAARGdOxXtJKjtV20IsKM2ZIAUUv7NG5PpszpCMiQupkSyd8ON0hyf691KTjjCL3ecuD/nLRfhjhc/PMZOGrkmMoF7VJFBU7Etw4caAOTFk0bbdFa1kB03zMyvrpYTR7GGeGjB8XL+y4r6KO8oynDVvpOSQw0s+Aiy/cng/RiDX85VpIoN3Xe4F+px8LiNgjCsC9E4NEXRtVird46XCAjXFCcAByLMHkdC/CqHdeB9sDjr6RVb/7bM8gdcgcMJIiBz/cvv7R7X0o8l1stXki6GPPBgIrngcYevJ+XWyeoSspYL4S6xwo2Jep0BNgdQCLIfT/PZ6okig7aSNJSuu/SRcSJzPJ0LNOt+TvtNY10bphreg7SePczvJmmKR0BgzEpITW8ZHcMjXd0Dd7V3Rgvi6GxXuSV15JvZgHJTdAuN5rzECYSkqroemDmGSMuCJaCBS8cSwy7JQQEcr1LGl4w7ATX0IUbbggPGMh6sf3YAqvL7hA08K0cmDLgscvXfjIUqeK61/k6YJjWyH2vG9D43U8eqeQ/ajvqptCS1fDdPC628tk4nOi4Xv0Q+0Z53a1DUimHSerwitBnTkHdnKAv7+LVKwpoPrjgL921lqVzWEEH/02Qwlj4kU3D5dQE0JhNXBdYtImLwoE6Vbn6t84dWmbLfwb5Tt403tH8Kd8DLxiKYWFDoYVRBGiK1X4RJ+a/MwC4WOVfZv2cG4yWtJzNHE7gVhNtB0icaB3HNfHtQFT/0KzoKA5pSKBx0bNRAPynHOkCKzmvIRPUYE09nWFcDvIDyhTQuUncpiZoM4QJB8Uh/HXwOwxDheq0/w0Ul0tWuPXd19cywVVtIyJh6vR5FDZh9gJ17O72sInyM0iVpYYIJd1jdU2pX9O10Z0QbtFnU7QvRrThQ1F0lFw3+iFMgo8ebGT3ux7h59JpJPpIZrUe9sZr3PVVVpxPb//wDrOMS/xjS1hLg1YnBlLQekIw6YuVpag3N7+pzw0FRUxFcBdy37pQzm+XDIIcEWQ7JD+TROjZAr84xMlo+DwFFkq0jKOLklKd/qLN0B3ps9dzImqJeXR4JOg9FRHpyzSFro239AdAPAHN7sUCPfG028K0XSQf46JTq5u02Scc890TyhoBaQ1TLde1TMcCQuq9PFYS+2GGRB5BMijsvRLh0yUaZ1d7l9nueBvHwqhnpOm+9eUwCeugCHGXI5JLVZ7JNCp7BVaqQe2lj6zOTgNTRBKAaEMbKzy1F6iImpvKXiGLhHaZ3s5CzEWQNOZ4nYhxBS15OkAXG0d+FFi04vXFj3cHesx8oA6njr+/U33vY4GyPC2sqoQMK060ysz+dzrqfnx7M6W5Z17nKL07K37l8ZUJFCvwLswcRIysV1jE8sBxK1teWv83Q6yHHbppWDtz34+trwjxxFxQOh1sa5ldg+f3B2sgHETg8SmAEuvBrZdsxDuFx0k/YdysR5RDy0bvRyUcaSUwW5HP0lkHvMkJGDBFb3F1Ks0UaQ+pkDodWG/SVv+sMU0/G31VtHDfU0dvvC9oApqOCJ246qLfgfQfZNxDuFEhoFFlOvbx6y5a8Mus0T3B3L2u0gAea6T3gQy7/M5AxHlLAhVqjj/gY5YVpJGbWz/psIL76GBaUsOYEbSPpkqeYLfnASoEU761QFlCAv0+DZzPtYkkscbtTYijfcs2SEb8d+l/S5ldQD+8nMUX277UyNhzrzU3WRj3yZ5tX/03/WGXQdM9YRBmRDmqee9YBvwWgf6PSMx6W4UDP41BjyCLQjDrFpbI6Zoj2o9DXjMSdZMBBMy1zMmgmJnu9evXoADvy8PSV68Ph8WjWammrApF5fg41mYj7Zam5AtaUi4GKo0t1+eki4ixg+h8cRWy0FEERZfPN3f/WYm0zF8QiGEETJA4K3an5uXHzanevGkXV4vyNMitRI5yC7p9twunFoPL+iHk604cAyMVsF/xFkgeE29Vin4PBWMG7IGQMYEuVpjjflYPrcnsrXIwCAQGLoseNacuLE0mXEfz1FO2jwRsbAZNJJXTOSrnOtToqtj11slNqvE+onI/MESJNvl/A4uJ2gLVSgt62dHPV6mOKbqEf3OtEq4KlsM6tx9IkIPwqwmT5FPDhbufE/7qyTOT3uATMuOjUE5ncHZSlO7L0l9HAa+Zdio9v9grkHYkcadvD35y/TDVx0bSg0q4V1aGr8tNSxG6zAKokrmsEUq2lqG78QGW4DvBFslEUAnpVI+80szd/bz+byhXkbtSt0rYT5hqOgnPgvCJg39ggZC9aKA9V9I6JCW0xKMo0EPzc+Yt2yJfYS3dCGfW2Zwrd0KvTAiXW6uaQMVdbnj+J4vkH927qX5cNu1QM9oYZAWqxJLTrjk9mQnJ97AuoM27ipDhXXEofLVRBTELBsPelnsr8Y3eJc/SmlRKE7d2x9HsISq6Lgwdk6/h+pUSN9CcA/nh3AzOGBw7sGbjTzSZZZesGZOK8FZetUZrV1JFL3XTmiuvJlpWDsyAEu717eljR2nP5rQHqwfFF2Sd1SNluEqjEzfOwC0frEQ+wcNEvO2CzMwv3/2CFjY0UwordhpPQG4rHiIn+piwafVs2BuX1sirTpfcn/A0W5SFbsStMlwMiwiRnvagUb4hcRsn00AAA="); }
+  .mon3d { overflow: hidden; }
+  .mon3d > b { display: block; width: 1600%; height: 100%; background: var(--img-moneda3d) 0 0 / 100% 100% no-repeat; }
+  .moneda { position: absolute; width: calc(2.6 * var(--vhp)); height: calc(2.6 * var(--vhp)); pointer-events: none; z-index: 1; }   /* 16 dic · 549: por detrás del nombre (el lienzo es z 2) */
+
+  /* 1.9.30 · el golpe al caer: onda en el piso y polvo que sale de los pies.
+     Solo transform y opacity; se borran solas al terminar. */
+  .choque-piso { position: absolute; left: 50%; bottom: calc(-1.6 * var(--vh)); width: calc(24 * var(--vh)); height: calc(5.4 * var(--vh)); margin-left: calc(-12 * var(--vh)); border-radius: 50%;
+    border: calc(.45 * var(--vh)) solid var(--tono, #ffe1a0); opacity: 0; pointer-events: none; }
+  .polvo { position: absolute; left: 50%; bottom: calc(-.8 * var(--vh)); width: calc(3 * var(--vh)); height: calc(3 * var(--vh)); margin-left: calc(-1.5 * var(--vh)); border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(255, 242, 214, .7), rgba(255, 242, 214, 0) 68%); }
+  /* Unreal: el brillo late en una capa aparte (antes animaba "filter" del sprite en bucle) */
+  .halo { position: absolute; left: 50%; bottom: calc(1 * var(--vh)); width: calc(30 * var(--vh)); height: calc(30 * var(--vh)); margin-left: calc(-15 * var(--vh)); border-radius: 50%; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, rgba(190, 120, 255, .8), rgba(178, 102, 255, .25) 45%, transparent 66%); }
+  /* La luz cruza el nombre UNA vez, cuando ya se estampó */
+  .quien { --fondo-texto: linear-gradient(180deg, #fffbe8 0%, var(--oro) 55%, #d4870f 100%); }
+  .luz { background-image: linear-gradient(100deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), var(--fondo-texto) !important;
+    background-size: 260% 100%, 100% 100% !important; background-repeat: no-repeat !important; background-position: 160% 0, 0 0; }
+  .luz.ya { animation: pasaLuzYa 1s cubic-bezier(.3,.6,.3,1); }
+  @keyframes pasaLuzYa { from { background-position: 160% 0, 0 0; } to { background-position: -60% 0, 0 0; } }
+  @media (max-width: 0px) /* 19 nov: era (max-aspect-ratio: 1/1), el lienzo vertical; ya no aplica */ { .choque-piso { width: calc(16 * var(--vh)); height: calc(3.6 * var(--vh)); margin-left: calc(-8 * var(--vh)); bottom: calc(-1 * var(--vh)); } .halo { width: calc(19 * var(--vh)); height: calc(19 * var(--vh)); margin-left: calc(-9.5 * var(--vh)); } }
+
+  /* Lienzo vertical (TikTok): un poco mas chica, que el alto ahi es el doble */
+  @media (max-width: 0px) /* 19 nov: era (max-aspect-ratio: 1/1), el lienzo vertical; ya no aplica */ {
+    .seguidor { width: calc(22 * var(--vh)); height: calc(18 * var(--vh)); margin-left: calc(-11 * var(--vh)); }
+    .sprite { height: calc(14.5 * var(--vh)); max-width: calc(18 * var(--vh)); }
+    .sombra { width: calc(11 * var(--vh)); margin-left: calc(-5.5 * var(--vh)); height: calc(1.6 * var(--vh)); }
+    .quien { font-size: calc(3 * var(--vh)); }
+    .que { font-size: calc(1.2 * var(--vh)); }
+    .moneda { width: calc(1.5 * var(--vh)); height: calc(1.5 * var(--vh)); }
+    .aro { width: calc(17 * var(--vh)); height: calc(4.6 * var(--vh)); margin-left: calc(-8.5 * var(--vh)); bottom: calc(-1.4 * var(--vh)); }
+  }
+
+  /* ---------- Estilo "portal" (14 nov 2026): el diseño D de ChatGPT, calcado y animado en
+     Downloads/skalix-overlays-tanda2/laboratorio2.html (aprobado por Chucho). Avatar con la
+     inicial dentro de un portal de energía en 3D y la placa "NUEVO SEGUIDOR" con el nombre.
+     Se arma en px, al tamaño de un stream 1080p como el laboratorio, y el JS lo escala con
+     "scale" según el alto del lienzo (así se ve igual en 1080p, 1440p o el vertical de TikTok).
+     Las fuentes (SkxU / SkxG) las declara el JS: en Twitch viven en otra ruta. ---------- */
+  .por { position: absolute; left: 50%; height: 260px; pointer-events: none; color: #fff; font-family: SkxG, "Segoe UI", sans-serif; }
+  .por.pos-abajo { bottom: calc(.6 * var(--vh)); }
+  .por.pos-arriba { top: calc(1 * var(--vh)); }
+  .por.pos-centro { top: 50%; margin-top: -130px; }
+  .por-seg { position: absolute; left: 35px; top: 35px; height: 190px; }
+  /* El portal: cada arco es un círculo que gira (transform, sin repintar) dentro de una caja
+     inclinada y aplastada, así el tramo recorre una elipse. Va dos veces: entero detrás del
+     avatar y solo la mitad de abajo delante (así lo rodea en 3D). */
+  .por-orb { position: absolute; left: -35px; top: -35px; width: 260px; height: 260px; }
+  .por-orb.atras { z-index: 1; }
+  .por-orb.frente { z-index: 4; top: 99px; height: 126px; overflow: hidden; }
+  .por-orbG { position: absolute; left: 0; top: 0; width: 260px; height: 260px; opacity: 0; }
+  .por-orb.frente .por-orbG { top: -134px; }
+  .por-arco { position: absolute; left: 50%; top: 50%; }
+  .por-arco.der { -webkit-mask-image: linear-gradient(90deg, #000 25%, rgba(0,0,0,.2) 85%); mask-image: linear-gradient(90deg, #000 25%, rgba(0,0,0,.2) 85%); }
+  .por-arco.izq { -webkit-mask-image: linear-gradient(270deg, #000 25%, rgba(0,0,0,.2) 85%); mask-image: linear-gradient(270deg, #000 25%, rgba(0,0,0,.2) 85%); }
+  .por-arco svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .por-av { position: absolute; left: 35px; top: 35px; width: 120px; height: 120px; border-radius: 50%; padding: 4px; opacity: 0; z-index: 3;
+    background: conic-gradient(from 200deg, #e3c2ff, #9500ff, #5a00b0, #e3c2ff); box-shadow: 0 0 24px rgba(149,0,255,.8); }
+  .por-av > div { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font: 800 50px/1 SkxU, "Segoe UI", sans-serif;
+    background: radial-gradient(circle at 30% 25%, #6aa8ff, #5a5cff 40%, #c13cff 75%, #ff3d9a); box-shadow: inset 0 0 0 3px rgba(0,0,0,.35); }
+  /* el brillo que late (en el laboratorio animaba box-shadow; acá es una capa con opacity) */
+  .por-av > i { position: absolute; inset: -26px; border-radius: 50%; opacity: 0; pointer-events: none;
+    background: radial-gradient(circle closest-side, rgba(200,120,255,0) 64%, rgba(210,140,255,.85) 72%, rgba(170,70,255,.35) 84%, rgba(149,0,255,0) 100%); }
+  /* La placa entra como una cortina: la caja (overflow hidden) y la placa se mueven en sentidos
+     opuestos, así se destapa de izquierda a derecha solo con transform */
+  .por-cortina { position: absolute; left: 88px; top: 19px; height: 152px; overflow: hidden; z-index: 2; }
+  .por-placa { position: absolute; left: 24px; top: 24px; height: 104px; opacity: 0; }
+  .por-placa > i { position: absolute; inset: 0; border-radius: 0 50px 50px 0; background: linear-gradient(180deg, #e9cfff, #a03bff 30%, #6a00cc);
+    box-shadow: 0 0 12px rgba(149,0,255,.7); }
+  .por-fondo { position: absolute; inset: 2px 2px 2px 0; border-radius: 0 48px 48px 0; overflow: hidden; padding: 17px 0 0 56px;
+    background: linear-gradient(180deg, #24123f 0%, #120a22 60%, #1a0c30); }
+  .por-fondo small { display: block; font: 800 19px/1 SkxG, "Segoe UI", sans-serif; color: #d9b6ff; letter-spacing: .01em; white-space: nowrap; }
+  .por-nom { display: flex; margin-top: 8px; font: 800 38px/1 SkxU, "Segoe UI", sans-serif; white-space: nowrap;
+    padding-bottom: .15em; margin-bottom: -.15em; }   /* el «_» de los nombres (el_tano22) */
+  .por-nom span { display: inline-block; white-space: pre; }
+  .por-rayas { position: absolute; right: 40px; top: 10px; display: flex; gap: 5px; }
+  .por-rayas i { width: 7px; height: 14px; background: #b46bff; transform: skewX(-35deg); box-shadow: 0 0 8px #9500ff; }
+  .por-linea { position: absolute; left: 150px; top: 152px; height: 3px; border-radius: 2px; opacity: 0; transform-origin: 0 50%;
+    background: linear-gradient(90deg, transparent, #fff, #c08cff 40%, transparent); box-shadow: 0 0 10px #c08cff; }
+  /* 19 nov · Chucho: «con espíritus o rangos el portal no sale el espíritu ni el rango». Con una imagen elegida (espíritu,
+     rango o imagen propia) la imagen SALE DEL PORTAL: va sin el círculo, más grande, y los arcos de adelante la cruzan.
+     Con rango, la etiqueta dice cuál es y toma su color. Sin imagen elegida queda la inicial, como en el diseño D. */
+  .por.con-img .por-av { background: none; box-shadow: none; padding: 0; }
+  .por.con-img .por-av > div { display: none; }
+  .por.con-img .por-av > img { position: absolute; left: -30px; top: -84px; width: 180px; height: 180px; object-fit: contain; object-position: 50% 100%;
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)) drop-shadow(0 0 16px rgba(149,0,255,.6)); }
+  .por.con-img.es-rango .por-av > img { left: -24px; top: -26px; width: 168px; height: 168px; object-position: 50% 50%;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)) drop-shadow(0 0 18px var(--brillo, rgba(180,92,255,.7))); }
+  .por.es-rango .por-fondo small b { color: var(--tono, #fff); font-weight: 800; }
+  .por-luz { position: absolute; top: 0; bottom: 0; left: 0; width: 70px; transform: translateX(-100px) skewX(-20deg);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); }
+
+  /* ---------- Paquete «neón» (16 nov 2026, pedido de Chucho para el lanzamiento de un juego ambientado en Miami).
+     ⛔ Nada del juego: ni logo, ni arte, ni personajes, ni su letra. Estética propia: neón rosa y celeste, atardecer,
+     palmeras y estrellas de «nivel de búsqueda» dibujadas acá. Todo en px a 1080p; el JS lo escala como el portal. ---------- */
+  .neo, .ntf, .prm { position: absolute; left: 50%; pointer-events: none; }
+  .neo.pos-abajo, .ntf.pos-abajo, .prm.pos-abajo { bottom: calc(.6 * var(--vh)); }
+  .neo.pos-arriba, .ntf.pos-arriba, .prm.pos-arriba { top: calc(1 * var(--vh)); }
+  .neo.pos-centro, .ntf.pos-centro, .prm.pos-centro { top: 50%; }
+  /* 18 nov (3) · PREMIUM (Chucho: «una versión premium del Nuevo seguidor Neón al nivel de la barra»): la cápsula de atardecer
+     de la barra de Últimos (arte/barra-premium.webp, ChatGPT, sin logo ni personajes); el personaje salta por encima a la
+     izquierda, el nombre en Anton adentro de la cápsula oscura y las estrellas a la derecha. */
+  .prm { width: 760px; height: 250px; }
+  .prm-fondo { position: absolute; left: 0; right: 0; bottom: 0; height: 117px; background: url(arte/barra-premium.webp) 0 0 / 100% 100% no-repeat;
+    filter: drop-shadow(0 12px 18px rgba(0,0,0,.55)); }
+  .prm-pj { position: absolute; left: 34px; bottom: 26px; height: 210px; width: auto; max-width: 220px; object-fit: contain; transform-origin: 50% 100%;
+    filter: drop-shadow(0 8px 10px rgba(0,0,0,.55)); }
+  .prm-txt { position: absolute; left: 236px; right: 250px; bottom: 33px; height: 54px; display: flex; flex-direction: column; justify-content: center; }
+  .prm-que { font: 400 17px/1 "Anton", sans-serif; letter-spacing: .06em; text-transform: lowercase; color: #ffd27a; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+  .prm-nom { margin-top: 3px; font: 400 32px/1.05 "Anton", sans-serif; color: #f4ecff; white-space: nowrap; text-shadow: 0 2px 0 rgba(0,0,0,.6), 0 0 12px rgba(190,120,255,.5); }
+  .prm .est { position: absolute; right: 82px; bottom: 41px; gap: 5px; }
+  .prm .est svg { width: 30px; height: 30px; }
+  .prm-brillo { position: absolute; left: 0; right: 0; bottom: 0; height: 117px; overflow: hidden; border-radius: 60px; pointer-events: none;
+    -webkit-mask: url(arte/barra-premium.webp) 0 0 / 100% 100% no-repeat; mask: url(arte/barra-premium.webp) 0 0 / 100% 100% no-repeat; }
+  /* 19 nov · Chucho: «quitar el sticker, se ve feo; que quede solo el nombre y las estrellas, pero MÁS GRANDE». Sin personaje:
+     la cápsula es más alta (la barra de arte se arma por bordes para no deformar las puntas), el nombre va grande en el medio
+     y las cinco estrellas arriba, montadas sobre el borde como una corona. */
+  .prm { width: 900px; height: 280px; }
+  .prm-fondo { height: 196px; background: none; box-sizing: border-box; border-style: solid; border-color: transparent; border-width: 50px 125px;
+    border-image-source: url(arte/barra-premium.webp); border-image-slice: 60 150 60 150 fill; border-image-repeat: stretch; }
+  .prm-txt { left: 124px; right: 124px; bottom: 50px; height: 96px; align-items: center; text-align: center; }
+  .prm-que { display: none; }   /* «solo el nombre y las estrellas» */
+  .prm-nom { margin-top: 0; font-size: 86px; line-height: 1; letter-spacing: .01em; }
+  .prm .est { left: 50%; right: auto; top: 30px; bottom: auto; gap: 12px; translate: -50% 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+  .prm .est svg { width: 58px; height: 58px; }
+  .prm-brillo { height: 196px; border-radius: 98px; -webkit-mask: none; mask: none; clip-path: inset(50px 124px round 48px); }
+  .prm-brillo i { width: 14%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent); transform: skewX(-20deg); }
+  .prm-brillo i { position: absolute; top: 0; bottom: 0; left: -25%; width: 22%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.6), transparent); transform: translateX(0); }
+  /* 16 dic 2026 · 522: subida de nivel en el club: el texto ocupa el lugar de las estrellas (misma letra y color de la tarjeta) */
+  .prm.es-club .est { display: none; }
+  .prm.es-club .prm-que { display: block; position: absolute; left: 50%; top: -96px; translate: -50% 0; width: max-content; font-size: 40px; letter-spacing: .03em; text-transform: uppercase; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+  .est { display: flex; gap: 9px; }
+  .est svg { width: 44px; height: 44px; overflow: visible; }
+  .est path { stroke-width: 6; stroke-linejoin: round; }
+  .est .off path { fill: rgba(70, 60, 100, .6); stroke: rgba(170, 160, 210, .55); }
+  .est .on path { fill: #ffd84a; stroke: #fff6c2; }
+  .est .on { filter: drop-shadow(0 0 5px #ffcc33) drop-shadow(0 0 12px #ff9d00); }
+  /* 16 dic 2026 · #495: aviso de nivel COMPACTO: píldora de 420 × 96 con foto redonda, nombre, «Subió al nivel N» y un diamante que brilla una vez.
+     Los colores salen de --cmp-fondo / --cmp-txt / --cmp-ac (los 3 del editor; el diamante y la línea de nivel usan el de acento). Solo transform y opacity se animan. */
+  .cmp { position: absolute; left: 50%; top: 50%; width: 420px; height: 96px; margin: -48px 0 0 -210px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 20px 0 12px; border-radius: 48px; overflow: hidden;
+    font-family: SkxG, "Segoe UI", sans-serif; color: var(--cmp-txt, #fff); background: linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,0) 60%), var(--cmp-fondo, #120e1c); border: 1.5px solid var(--cmp-borde, rgba(110,231,255,.4)); box-shadow: 0 10px 28px rgba(0,0,0,.45); will-change: transform, opacity; }
+  .cmp-foto { flex: none; position: relative; width: 70px; height: 70px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255,255,255,.12); box-shadow: 0 0 0 3px var(--cmp-ac, #6ee7ff); font-weight: 800; font-size: 32px; }
+  .cmp-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cmp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .cmp-nom { font-size: 27px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cmp-niv { font-size: 20px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--cmp-ac, #6ee7ff); }
+  .cmp-gema { flex: none; width: 48px; height: 48px; overflow: visible; filter: drop-shadow(0 0 8px var(--cmp-ac, #6ee7ff)); }
+  .cmp-chispa { opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .cmp-brillo { position: absolute; top: 0; bottom: 0; left: 0; width: 90px; background: linear-gradient(100deg, transparent, rgba(255,255,255,.3), transparent); transform: translateX(-160px) skewX(-20deg); pointer-events: none; }
+  /* Neón */
+  .neo { width: 720px; height: 270px; font-family: SkxU, "Segoe UI", sans-serif; }
+  .neo-pj { position: absolute; left: 0; bottom: 8px; height: 225px; width: auto; max-width: 250px; object-fit: contain; transform-origin: 50% 100%;
+    filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .55)) drop-shadow(0 0 18px rgba(255, 60, 190, .45)); }
+  .neo-txt { position: absolute; left: 236px; top: 34px; }
+  .neo-que { margin: 14px 0 0 4px; font: 800 30px/1 SkxU, "Segoe UI", sans-serif; letter-spacing: .03em; color: #fff; white-space: nowrap; transform: skewX(-9deg);
+    text-shadow: 0 0 3px #fff, 0 0 9px #ff4fbf, 0 0 20px #ff1f9e, 0 0 36px #ff1f9e; }
+  .neo-nom { margin-top: 8px; font: 800 52px/1.05 SkxU, "Segoe UI", sans-serif; color: #f0ffff; white-space: nowrap; transform: skewX(-9deg); padding-bottom: .12em;
+    text-shadow: 0 0 3px #fff, 0 0 9px #4ff3ff, 0 0 22px #00d5ff, 0 0 40px #00a2ff; }
+  .neo-raya { height: 5px; margin: 6px 0 0 2px; border-radius: 3px; background: linear-gradient(90deg, #ff3fb4, #b45cff 50%, #3ff0ff);
+    box-shadow: 0 0 10px #ff3fb4, 0 0 16px #3ff0ff; transform-origin: 0 50%; }
+  .neo-deco { position: absolute; right: 0; top: 4px; width: 150px; height: 200px; overflow: visible; }
+  .neo-deco .sol { fill: url(#neoSol); }
+  .neo-deco .palma { fill: none; stroke: #ff4fbf; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .neo-deco .hoja { fill: none; stroke: #3ff0ff; stroke-width: 5; stroke-linecap: round; }
+  .neo-deco { filter: drop-shadow(0 0 6px #ff4fbf) drop-shadow(0 0 14px rgba(255, 79, 191, .6)); }
+  /* Notificación tipo celular */
+  .ntf { width: 620px; font-family: SkxG, "Segoe UI", sans-serif; }
+  .ntf-card { position: relative; display: grid; grid-template-columns: 132px 1fr; column-gap: 22px; align-items: center; padding: 18px 26px 18px 18px;
+    border-radius: 34px; background: rgba(26, 24, 34, .84); color: #fff; box-shadow: 0 18px 40px rgba(0, 0, 0, .45), inset 0 0 0 1.5px rgba(255, 255, 255, .13); }
+  .ntf-foto { position: relative; width: 132px; height: 132px; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(180deg, #ff6fc4 0%, #ff8f6a 40%, #ffc65a 58%, #7b3cff 59%, #2a1a6a 100%); }
+  .ntf-foto::after { content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 3px; background: rgba(255, 255, 255, .35); }
+  .ntf-foto img { position: absolute; left: 50%; bottom: 4px; height: 118px; max-width: 124px; object-fit: contain; transform-origin: 50% 100%; translate: -50% 0; z-index: 1;
+    filter: drop-shadow(0 5px 6px rgba(0, 0, 0, .45)); }
+  .ntf-app { display: flex; align-items: center; gap: 10px; font: 600 21px/1 SkxG, "Segoe UI", sans-serif; color: rgba(255, 255, 255, .6); }
+  .ntf-app i { width: 28px; height: 28px; border-radius: 8px; flex: none; background: linear-gradient(135deg, #ff3fb4, #b45cff 55%, #3ff0ff); box-shadow: 0 0 10px rgba(255, 63, 180, .5); }
+  .ntf-app b { font-weight: 700; color: rgba(255, 255, 255, .78); letter-spacing: .02em; }
+  .ntf-app span { margin-left: auto; }
+  .ntf-tit { margin-top: 10px; font: 800 26px/1.1 SkxG, "Segoe UI", sans-serif; letter-spacing: .04em; }
+  .ntf-nom { margin-top: 4px; font: 800 46px/1.08 SkxG, "Segoe UI", sans-serif; white-space: nowrap; padding-bottom: .1em; }
+  .ntf .est { margin-top: 8px; gap: 7px; }
+  .ntf .est svg { width: 34px; height: 34px; }
+  .ntf.clara .ntf-card { background: rgba(246, 245, 250, .93); color: #121018; box-shadow: 0 18px 40px rgba(0, 0, 0, .35), inset 0 0 0 1.5px rgba(255, 255, 255, .6); }
+  .ntf.clara .ntf-app { color: rgba(18, 16, 24, .55); } .ntf.clara .ntf-app b { color: rgba(18, 16, 24, .75); }
+  .ntf.clara .est .off path { fill: rgba(30, 25, 50, .14); stroke: rgba(30, 25, 50, .25); }
+  .ntf.atardecer .ntf-card { background: linear-gradient(115deg, rgba(255, 70, 170, .95), rgba(255, 140, 90, .93) 55%, rgba(124, 60, 255, .95));
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 30px rgba(255, 70, 170, .45), inset 0 0 0 1.5px rgba(255, 255, 255, .35); }
+  .ntf.atardecer .ntf-app, .ntf.atardecer .ntf-app b { color: rgba(255, 255, 255, .88); }
+  .ntf.atardecer .ntf-tit, .ntf.atardecer .ntf-nom { text-shadow: 0 2px 8px rgba(90, 0, 60, .45); }
+  .ntf.atardecer .ntf-foto { box-shadow: 0 0 0 3px rgba(255, 255, 255, .55); }
+  /* variante «celular»: la notificación adentro de la parte de arriba de un teléfono, con la hora y un atardecer de fondo */
+  .ntf.celular { width: 680px; }
+  .ntf-tel { position: relative; padding: 78px 26px 58px; border-radius: 70px 70px 0 0; border: 8px solid #26242e; border-bottom: 0;
+    background: linear-gradient(180deg, #2b1660 0%, #8e2a8a 38%, #ff5f8f 66%, #ffae5c 100%);
+    box-shadow: inset 0 0 0 2px #5a5866, 0 0 0 2px #0d0c12; -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); }
+  .ntf-tel svg.palmeras { position: absolute; left: 0; bottom: 0; width: 100%; height: 96px; }
+  .ntf-isla { position: absolute; top: 18px; left: 50%; width: 156px; height: 42px; margin-left: -78px; border-radius: 22px; background: #000; }
+  .ntf-hora { position: absolute; top: 24px; left: 54px; font: 700 28px/1 SkxG, "Segoe UI", sans-serif; color: #fff; }
+  .ntf-barra { position: absolute; top: 26px; right: 50px; display: flex; align-items: flex-end; gap: 10px; }
+  .ntf-barra .senal { display: flex; align-items: flex-end; gap: 3px; } .ntf-barra .senal i { width: 5px; background: #fff; border-radius: 1px; }
+  .ntf-barra .pila { width: 40px; height: 20px; border: 2.5px solid rgba(255, 255, 255, .9); border-radius: 6px; padding: 2px; box-sizing: border-box; }
+  .ntf-barra .pila i { display: block; height: 100%; width: 78%; background: #fff; border-radius: 2px; }
+  .ntf.celular .ntf-card { background: rgba(255, 255, 255, .2); box-shadow: 0 10px 26px rgba(40, 0, 40, .35), inset 0 0 0 1.5px rgba(255, 255, 255, .3); }
+  .ntf.celular .ntf-app, .ntf.celular .ntf-app b { color: rgba(255, 255, 255, .85); }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+  /* LETRA:inicio · tipografía elegida en la app (1.9.24). La escribe
+     skalix-tool/letra-overlays.js en cada overlay: no editar acá. */
+  const LETRA = (() => {
+    const PRINCIPAL = ".quien";
+    const F = {"lilita":["Lilita One"],"luckiest":["Luckiest Guy"],"bangers":["Bangers"],"titan":["Titan One"],"bungee":["Bungee"],"russo":["Russo One"],"blackops":["Black Ops One"],"bebas":["Bebas Neue"],"anton":["Anton"],"oswald":["Oswald","wght@400..700"],"barlow":["Barlow Condensed","ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900"],"montserrat":["Montserrat","ital,wght@0,400..900;1,400..900"],"poppins":["Poppins","ital,wght@0,400;0,600;0,700;0,800;0,900;1,700;1,800;1,900"],"rubik":["Rubik","ital,wght@0,400..900;1,400..900"],"fredoka":["Fredoka","wght@400..700"],"orbitron":["Orbitron","wght@400..900"],"marker":["Permanent Marker"],"rye":["Rye"]};
+    const COLOR = {"blanco":"#ffffff","oro":"#ffc93c","naranja":"#ff8a1f","rojo":"#ff4757","rosa":"#ff6bcb","morado":"#b46bff","celeste":"#4fd1ff","verde":"#3ddc84","negro":"#111111"};
+    let antes = null;
+    function aplicar(c) {
+      c = c || {};
+      const f = F[c.fuente], col = COLOR[c.colorLetra], css = [];
+      // La fuente y las mayúsculas van en todo el texto; si la fuente tiene un solo peso,
+      // se usa ese (si no, el navegador inventa una negrita borrosa)
+      if (f) css.push('body, body * { font-family: "' + f[0] + '", "Segoe UI", "Segoe UI Emoji", sans-serif !important;' + (f[1] ? '' : ' font-weight: 400 !important; font-style: normal !important; font-synthesis: none;') + ' }');
+      if (c.mayus === 'si') css.push('body * { text-transform: uppercase !important; }');
+      if (c.mayus === 'no') css.push('body * { text-transform: none !important; }');
+      // El color y el borde, solo en el texto principal (el resto mantiene su diseño).
+      // text-fill-color tapa también los degradados dorados.
+      if (col) css.push(PRINCIPAL + ' { color: ' + col + ' !important; -webkit-text-fill-color: ' + col + ' !important; }');
+      if (c.borde === 'no') css.push(PRINCIPAL + ' { -webkit-text-stroke: 0 !important; text-shadow: none !important; }');
+      if (c.borde === 'fino') css.push(PRINCIPAL + ' { -webkit-text-stroke: .05em rgba(0,0,0,.9) !important; paint-order: stroke fill; }');
+      if (c.borde === 'grueso') css.push(PRINCIPAL + ' { -webkit-text-stroke: .1em #000 !important; paint-order: stroke fill; text-shadow: 0 .06em 0 #000, 0 0 .2em rgba(0,0,0,.8) !important; }');
+      const txt = css.join('\n');
+      if (txt === antes) return;
+      antes = txt;
+      let s = document.getElementById('letra-css');
+      if (!s) { s = document.createElement('style'); s.id = 'letra-css'; document.head.appendChild(s); }
+      s.textContent = txt;
+      if (f && !document.querySelector('link[data-letra="' + c.fuente + '"]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.letra = c.fuente;
+        l.href = 'https://fonts.googleapis.com/css2?family=' + f[0].replace(/ /g, '+') + (f[1] ? ':' + f[1] : '') + '&display=swap';
+        document.head.appendChild(l);
+      }
+    }
+    return { aplicar };
+  })();
+  /* LETRA:fin */
+  /* MOV:inicio · animación de la oleada 2 (1.9.30). Solo transform y opacity,
+     y nada en bucle. El mismo bloque va en alertas, seguidor y top-regalo.
+     resorte(): la curva de un resorte de verdad hecha easing linear() (Chromium
+     113+; OBS 31/32 trae 127). Es lo que hace Motion por dentro, sin la librería. */
+  const MOV = (() => {
+    const LIN = !!(window.CSS && CSS.supports && CSS.supports('animation-timing-function', 'linear(0, 1)'));
+    const memo = {};
+    function resorte(rig, amort) {
+      const k = rig + '/' + amort;
+      if (memo[k]) return memo[k];
+      let x = 0, v = 0, t = 0, calmo = 0; const p = [0], dt = 1 / 480;
+      while (t < 2.5) {
+        for (let i = 0; i < 8; i++) { v += (-rig * (x - 1) - amort * v) * dt; x += v * dt; t += dt; }
+        p.push(+x.toFixed(4));
+        if (Math.abs(x - 1) < .003 && Math.abs(v) < .03) { if (++calmo > 3) break; } else calmo = 0;
+      }
+      p[p.length - 1] = 1;
+      return (memo[k] = { easing: LIN ? 'linear(' + p.join(', ') + ')' : 'cubic-bezier(.2,1.3,.4,1)', duration: Math.round(t * 1000) });
+    }
+    // Una animación en tramos. Cada cuadro dice cómo es el tramo que sigue:
+    // ms + e (easing), o r: [rigidez, amortiguación] para que sea un resorte.
+    // Devuelve la animación con .marcas = cuándo llega a cada cuadro (ms desde ya).
+    function tramos(el, cuadros, o) {
+      o = o || {};
+      const seg = cuadros.slice(0, -1).map(c => c.r ? resorte(c.r[0], c.r[1]) : { easing: c.e || 'ease-out', duration: c.ms || 200 });
+      const total = seg.reduce((t, s) => t + s.duration, 0);
+      let acc = 0; const marcas = [];
+      const kf = cuadros.map((c, i) => {
+        const f = {}; for (const k in c) if (k !== 'ms' && k !== 'e' && k !== 'r') f[k] = c[k];
+        f.offset = acc / total; marcas.push(acc + (o.delay || 0));
+        if (i < seg.length) { f.easing = seg[i].easing; acc += seg[i].duration; }
+        return f;
+      });
+      kf[kf.length - 1].offset = 1;
+      const an = el.animate(kf, { duration: total, delay: o.delay || 0, fill: o.fill || 'backwards' });
+      an.marcas = marcas;
+      return an;
+    }
+    // El golpe: un sacudón corto con la propiedad "translate", que se suma al
+    // transform de la entrada en vez de pisarlo.
+    function golpe(el, px, ms, delay) {
+      const f = [], n = 7;
+      for (let i = 0; i < n; i++) { const d = px * Math.pow(1 - i / n, 1.5), s = i % 2 ? -1 : 1; f.push({ translate: (s * d).toFixed(1) + 'px ' + ((Math.random() - .5) * d).toFixed(1) + 'px' }); }
+      f.push({ translate: '0px 0px' });
+      return el.animate(f, { duration: ms || 300, delay: delay || 0, easing: 'linear' });
+    }
+    // Contador que rueda: cada cifra es una tira 0-9 (tres vueltas) que se mueve
+    // con transform; las unidades giran más que las decenas, como un cuentakilómetros.
+    function odometro(el, hasta, o) {
+      o = o || {};
+      const f = o.fmt || (n => Number(n).toLocaleString('es'));
+      const nuevo = (o.prefijo || '') + f(hasta), viejo = o.desde != null ? (o.prefijo || '') + f(o.desde) : '';
+      el.textContent = ''; el.classList.add('con-odo'); el.setAttribute('aria-label', nuevo);
+      const TIRA = '012345678901234567890123456789'.split('').join('\n');
+      let deDer = 0, fin = 0;
+      for (let i = nuevo.length - 1; i >= 0; i--) {
+        const ch = nuevo[i];
+        if (!/\d/.test(ch)) { const s = document.createElement('span'); s.className = 'odo-s'; s.textContent = ch; el.prepend(s); continue; }
+        const c = document.createElement('span'); c.className = 'odo-c';
+        const t = document.createElement('span'); t.className = 'odo-t'; t.textContent = TIRA; c.appendChild(t); el.prepend(c);
+        const ant = viejo[viejo.length - (nuevo.length - i)];
+        const ini = /\d/.test(ant || '') ? +ant : 0;
+        let hastaFila = (deDer === 0 ? 20 : deDer === 1 ? 10 : 0) + Number(ch);
+        if (hastaFila < ini) hastaFila += 10;
+        t.style.transform = 'translateY(' + (-hastaFila * 1.1) + 'em)';
+        if (hastaFila !== ini) {
+          const r = resorte(130, 17), demora = (o.demora || 0) + i * 45;   // de izquierda a derecha
+          t.animate([{ transform: 'translateY(' + (-ini * 1.1) + 'em)' }, { transform: 'translateY(' + (-hastaFila * 1.1) + 'em)' }],
+            { duration: r.duration, delay: demora, easing: r.easing, fill: 'backwards' });
+          // cifra que antes no estaba (73 -> 150): aparece mientras rueda, sin mostrar un 0 adelante
+          if (o.desde != null && !/\d/.test(ant || '')) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.round(r.duration * .5), delay: demora, easing: 'ease-out', fill: 'backwards' });
+          fin = Math.max(fin, demora + r.duration);
+        }
+        deDer++;
+      }
+      return fin;
+    }
+    return { resorte, tramos, golpe, odometro };
+  })();
+  /* MOV:fin */
+  const SPRITES = [   // 25 nov · Licencias: fuera mini-miku, lil-uzi-vert-jr y den-den-mushi (colaboraciones con terceros: la política de fans de Epic no las cubre)
+    "barry-ofish-fortuna", "barry-ofish-maldito", "barry-ofish", "chester-fortuna", "chester-maldito", "chester",
+    "exmarks-fortuna", "exmarks-maldito", "exmarks", "halfpeeld-fortuna", "halfpeeld-maldito", "halfpeeld", "kelper-fortuna",
+    "kelper-maldito", "kelper", "lil-flacko-fortuna", "lil-flacko-maldito", "lil-flacko", "lil-squibbly-fortuna",
+    "lil-squibbly-maldito", "lil-squibbly",
+    "plundarrgh-fortuna", "plundarrgh-maldito", "plundarrgh", "re-pete-fortuna", "re-pete-maldito", "re-pete", "sweet-dreams",
+    "wayfinder-fortuna", "wayfinder-maldito", "wayfinder",
+    // 15 nov 2026 (pedido de Chucho: «hay espíritus nuevos, agregalos»): los 7 del Captain's Day del 15 nov
+    "squiplash-fortuna", "squiplash-maldito", "squiplash", "zee",
+    // 16 nov 2026 · paquete «neón»: personajes propios con contorno blanco
+    "neon-flamenco", "neon-palmera", "neon-auto", "neon-casete", "neon-radio", "neon-motel", "neon-sirena", "neon-plata", "neon-cocodrilo", "neon-trago", "neon-moto", "neon-telefono", "neon-salvavidas", "neon-hotel", "neon-cafecito", "neon-sol"];
+
+  // Servida por el bot (Twitch) vive en /seguidor; servida por los overlays de TikTok, en /seguidor.html
+  const DE_TWITCH = location.pathname.startsWith('/seguidor') && !location.pathname.endsWith('.html');
+  // Relativo a proposito: asi tambien anda en la vista previa de la app (/vista/seguidor.html)
+  const BASE_SPRITES = DE_TWITCH ? '/seguidor/sprites/' : 'sprites/';
+  const params = SKXM.params('estiloSeguidor');   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista, quita ?demo y ?estilo=X vale como ?estiloSeguidor=X
+  // ?vista = vista previa adentro de Skalix Tool: no se conecta a nada
+  const VISTA = params.has('vista');
+  const ID = DE_TWITCH ? 'seguidor-twitch' : (params.get('o') || 'seguidor-tiktok');
+
+  // ---- ajustes (duracion, posicion, tamaño): los elige la app y llegan sin cambiar el link ----
+  // 14 nov: estiloSeguidor = 'clasico' (el espíritu de siempre) o 'portal' (diseño D). ?estiloSeguidor=portal lo prueba sin la app
+  // 19 nov · ESCENARIO de 600×600: k = min(ancho/600, alto/600). En las fuentes viejas de lienzo completo (≥1600×900 o ≥900×1600)
+  // no se agranda (k ≤ 1): así no sale gigante en el medio del directo. Quien lo quiera más grande y nítido pone la fuente en 1200×1200.
+  const LZ_W = 600, LZ_H = 800, VH = 17.28, ALTO = VH * 100;
+  const LIENZO = document.getElementById('lienzo');
+  let LZK = 1;
+  function ajustarLienzo() {
+    const w = innerWidth, h = innerHeight; let k = Math.min(w / LZ_W, h / LZ_H);
+    if ((w >= 1600 && h >= 900) || (h >= 1600 && w >= 900)) k = Math.min(k, 1);
+    LZK = k; LIENZO.style.transform = 'scale(' + (+k.toFixed(4)) + ')';
+    document.documentElement.style.setProperty('--vhp', (VH * k).toFixed(3) + 'px');
+  }
+  ajustarLienzo(); addEventListener('resize', ajustarLienzo);
+  const CFG = { dura: 4.2, pos: 'centro', escala: 1, rango: true, imagenes: [], estiloSeguidor: params.get('estiloSeguidor') || 'clasico', notif: params.get('notif') || 'oscura', animNombre: params.get('animNombre') || 'letra-por-letra', avisoClub: params.get('avisoClub') === '1', txtClub: params.get('txtClub') || '', estiloNivel: params.get('estiloNivel') === 'compacto' ? 'compacto' : 'clasico', color: '', color2: '', fondo: '' };   // 16 dic · 549: ?animNombre=maquina|pop|subir|caer|aparecer|estampar
+  function tomarConfig(c) { if (c && c[ID]) { Object.assign(CFG, c[ID]); CFG.pos = 'centro'; LETRA.aplicar(CFG); } }   // 19 nov: siempre al centro (la posición ya no se elige)
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarConfig(e.data.config); });
+  // 14 nov: con ?demo (la galería de la web /overlays-para-obs/) no hay servidor detrás: sin esto pedía
+  // /config-overlay y abría /eventos, y en la web los dos daban 404 con error en la consola.
+  const DEMO = params.has('demo');
+  if (!VISTA && !DEMO) {
+    const leerConfig = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    leerConfig(); setInterval(leerConfig, 5000);
+  }
+  // ?fondo=verde = para usarla sin OBS: se abre como ventana y se le quita el verde (croma)
+  if (params.get('fondo') === 'verde') document.body.style.background = '#00ff00';
+
+  // 19 nov · Chucho: «vamos a quitar los stickers… son medio infantiles para mi gusto». El paquete Neón (neon-*) sale del
+  // seguidor: no se carga ni se puede elegir. Quien lo tenía marcado cae en Premium (o Notificación, si era su estilo de Neón).
+  for (let k = SPRITES.length - 1; k >= 0; k--) if (SPRITES[k].startsWith('neon-')) SPRITES.splice(k, 1);
+  const ESP_IDX = SPRITES.map((n, i) => i);   // los espíritus (ya no hay paquete neón)
+  // Se cargan antes, asi el primer seguidor no espera a que baje la imagen
+  const cache = SPRITES.map(n => { const i = new Image(); i.src = BASE_SPRITES + n + '.webp'; return i; });
+
+  // ---------------- cola: de a uno, y si se juntan muchos, mas rapido ----------------
+  const cola = [];
+  let mostrando = false, ultimoSprite = -1;
+  // Llega el nombre, o { nombre, foto } cuando hay foto de perfil
+  // 16 dic 2026 · tarjeta 522: aviso de subida de nivel en el club de fans. Con la opción apagada (de fábrica) un club-nivel no entra a la cola.
+  // c = { nivel, clubNombre }. Devuelve { texto, linea } ya armados (se pintan SIEMPRE con textContent: nombre del club y texto de espectador no son HTML)
+  function datosClub(c) {
+    const nivel = Math.floor(Number(c && c.nivel));
+    if (!(nivel >= 1 && nivel <= 999)) return null;
+    const limpiar = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+    const club = limpiar(c.clubNombre, 24);
+    const texto = limpiar((CFG.txtClub && String(CFG.txtClub).trim()) || '¡SUBIÓ AL NIVEL {nivel}!', 60).replace(/\{nivel\}/g, () => String(nivel)).replace(/\{club\}/g, () => club).replace(/\s+/g, ' ').trim();   // () => : un «$&» en el nombre no se interpreta
+    return { texto, linea: club ? 'Club ' + club : '', nivel, propio: !!(CFG.txtClub && String(CFG.txtClub).trim()) };   // #495: nivel y propio los usa el estilo Compacto
+  }
+  function encolar(nombre, foto, club) {
+    if (nombre && typeof nombre === 'object') { foto = nombre.foto; club = nombre.club; nombre = nombre.nombre; }
+    nombre = String(nombre || '').trim().slice(0, 32);
+    if (!nombre) return;
+    foto = (typeof foto === 'string' && /^https:\/\//.test(foto)) ? foto : null;
+    if (club) { club = CFG.avisoClub ? datosClub(club) : null; if (!club) return; }   // 522: sin la opción prendida no sale nada (ni tarjeta de seguidor)
+    if (cola.length > 30) return;               // una lluvia de follows no puede tapar media hora de directo
+    cola.push({ nombre, foto, club: club || null });
+    if (!mostrando) siguiente();
+  }
+  function siguiente() {
+    const nombre = cola.shift();
+    if (!nombre) { mostrando = false; return; }
+    mostrando = true;
+    mostrar(nombre, cola.length > 3 ? 2600 : CFG.dura * 1000).then(siguiente);
+  }
+  function azar(n, evitar) { let i; do { i = Math.floor(Math.random() * n); } while (n > 1 && i === evitar); return i; }
+
+
+  // ---------------- rango al azar (1.9.14) ----------------
+  // Cada seguidor nuevo "saca" un rango. Los de abajo salen seguido y Unreal es
+  // raro (4 de cada 100), así cuando sale se festeja. Los emblemas son propios.
+  const RANGOS = [
+    { id: 'bronce',   nombre: 'Bronce',   peso: 22, div: true,  a: '#F3C08F', b: '#9A5428', c: '#5A2C12', brillo: 'rgba(224,150,90,.45)' },
+    { id: 'plata',    nombre: 'Plata',    peso: 20, div: true,  a: '#FFFFFF', b: '#A9B4C6', c: '#4E5A6E', brillo: 'rgba(200,215,235,.45)' },
+    { id: 'oro',      nombre: 'Oro',      peso: 17, div: true,  a: '#FFF0B8', b: '#E2A419', c: '#7A4E08', brillo: 'rgba(255,201,60,.55)' },
+    { id: 'platino',  nombre: 'Platino',  peso: 14, div: true,  a: '#D8FFF8', b: '#53B9B4', c: '#1E5C63', brillo: 'rgba(110,230,215,.5)' },
+    { id: 'diamante', nombre: 'Diamante', peso: 11, div: true,  a: '#E2F2FF', b: '#4B8BF5', c: '#17337A', brillo: 'rgba(90,150,255,.6)' },
+    { id: 'elite',    nombre: 'Élite',    peso: 7,  div: true, a: '#F4F0FF', b: '#9A90B8', c: '#2E2940', brillo: 'rgba(210,200,255,.55)' },
+    { id: 'campeon',  nombre: 'Campeón',  peso: 5,  div: true, a: '#FFD9A0', b: '#F0552E', c: '#6E1206', brillo: 'rgba(255,100,60,.65)' },
+    { id: 'unreal',   nombre: 'Unreal',   peso: 4,  div: false, a: '#FBEAFF', b: '#A855F7', c: '#3B0A6E', brillo: 'rgba(178,102,255,.85)' },
+    // 16 nov (Chucho): el ícono de colores es Unreal Legend; Unreal es el azul. Legend es el más raro y también se festeja.
+    { id: 'unreal-legend', nombre: 'Unreal Legend', peso: 2, div: false, a: '#FFF1E0', b: '#FF8A3D', c: '#4A1A6E', brillo: 'rgba(255,150,90,.85)' },
+  ];
+  const esUnreal = (rg) => !!rg && /^unreal/.test(rg.id);
+  const ROMANO = ['I', 'II', 'III'];
+  // 1.9.17: la imagen del rango de Fortnite reemplaza al espíritu (pedido de
+  // Chucho). Son los íconos del juego, en sprites/rango-<rango>[-<1..3>].webp.
+  const rangoSrc = (rg) => BASE_SPRITES + 'rango-' + rg.id + (rg.n ? '-' + rg.n : '') + '.webp';
+  const cacheRangos = [];
+  setTimeout(() => {
+    for (const rg of RANGOS) for (const n of (rg.div ? [1, 2, 3] : [0])) { const i = new Image(); i.src = rangoSrc({ id: rg.id, n }); cacheRangos.push(i); }
+  }, 0);
+  function sacarRango() {
+    const forzado = params.get('rango');      // ?rango=unreal para probar uno en particular
+    const fijo = RANGOS.find(r => r.id === forzado);
+    if (fijo) return { ...fijo, division: fijo.div ? 'II' : '', n: fijo.div ? 2 : 0 };
+    const total = RANGOS.reduce((t, r) => t + r.peso, 0);
+    let x = Math.random() * total;
+    const r = RANGOS.find(r => (x -= r.peso) < 0) || RANGOS[0];
+    const n = r.div ? 1 + Math.floor(Math.random() * 3) : 0;
+    return { ...r, division: n ? ROMANO[n - 1] : '', n };
+  }
+  // Una forma distinta por rango, para que se distingan de lejos y no solo por color.
+  function emblema(r, n) {
+    const g = 'rg' + n, f = 'rf' + n;
+    const def = '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + r.a + '"/><stop offset=".55" stop-color="' + r.b + '"/><stop offset="1" stop-color="' + r.c + '"/></linearGradient>'
+      + '<radialGradient id="' + f + '" cx=".5" cy=".38" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="' + r.a + '" stop-opacity=".6"/><stop offset="1" stop-color="' + r.b + '" stop-opacity="0"/></radialGradient></defs>';
+    const L = 'fill="url(#' + g + ')" stroke="' + r.c + '" stroke-width="3" stroke-linejoin="round"';
+    const N = 'fill="url(#' + f + ')"';
+    const formas = {
+      bronce:   '<circle cx="50" cy="50" r="36" ' + L + '/><circle cx="50" cy="50" r="23" fill="none" stroke="' + r.c + '" stroke-width="3"/><circle cx="50" cy="50" r="15" ' + N + '/>',
+      plata:    '<path d="M18 22 H82 L50 84 Z" ' + L + '/><path d="M34 32 H66 L50 64 Z" ' + N + '/>',
+      oro:      '<path d="M50 10 L88 50 L50 90 L12 50 Z" ' + L + '/><path d="M50 28 L70 50 L50 72 L30 50 Z" ' + N + '/>',
+      platino:  '<path d="M50 10 L85 30 V70 L50 90 L15 70 V30 Z" ' + L + '/><path d="M50 30 L67 40 V60 L50 70 L33 60 V40 Z" ' + N + '/>',
+      diamante: '<path d="M28 18 H72 L90 40 L50 90 L10 40 Z" ' + L + '/><path d="M10 40 H90 M28 18 L40 40 L50 90 L60 40 L72 18" fill="none" stroke="' + r.c + '" stroke-width="2.5" stroke-linejoin="round"/><path d="M40 40 H60 L50 76 Z" ' + N + '/>',
+      elite:    '<circle cx="50" cy="52" r="34" fill="none" stroke="' + r.b + '" stroke-width="5"/><path d="M50 6 L60 42 L94 52 L60 62 L50 98 L40 62 L6 52 L40 42 Z" ' + L + '/><circle cx="50" cy="52" r="9" ' + N + '/>',
+      campeon:  '<path d="M12 78 L18 30 L36 50 L50 14 L64 50 L82 30 L88 78 Z" ' + L + '/><rect x="12" y="76" width="76" height="12" rx="3" ' + L + '/><circle cx="50" cy="56" r="10" ' + N + '/>',
+      unreal:   '<path d="M50 2 L58 30 L84 16 L72 42 L98 50 L72 58 L84 84 L58 70 L50 98 L42 70 L16 84 L28 58 L2 50 L28 42 L16 16 L42 30 Z" ' + L + '/><path d="M30 60 L34 38 L43 48 L50 30 L57 48 L66 38 L70 60 Z" fill="#FFE08A" stroke="#7A4E08" stroke-width="2.5" stroke-linejoin="round"/><circle cx="50" cy="50" r="30" ' + N + ' opacity=".55"/>',
+    };
+    return '<svg class="rango" viewBox="0 0 100 100" aria-hidden="true">' + def + (formas[r.id] || formas.unreal) + '</svg>';
+  }
+  function festejoUnreal(s) {
+    const vh = VH * LZK;   // 19 nov: las chispas van en <body>, en px de la ventana
+    const caja = s.getBoundingClientRect();
+    for (let i = 0; i < 2; i++) {
+      const o = document.createElement('div'); o.className = 'onda'; s.appendChild(o);
+      o.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(5)', opacity: 0 }], { duration: 1100, delay: 900 + i * 260, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }).onfinish = () => o.remove();
+    }
+    for (let i = 0; i < 22; i++) {
+      const c = document.createElement('i'); c.className = 'chispa';
+      c.style.left = (caja.left + caja.width / 2) + 'px'; c.style.top = (caja.top + caja.height * .55) + 'px'; document.body.appendChild(c);
+      const a = Math.random() * Math.PI * 2, v = (8 + Math.random() * 18) * vh;
+      c.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + (Math.cos(a) * v) + 'px), calc(-50% + ' + (Math.sin(a) * v) + 'px)) scale(1.4)', opacity: 0 }],
+        { duration: 900 + Math.random() * 600, delay: 950, easing: 'cubic-bezier(.15,.7,.35,1)', fill: 'both' }).onfinish = () => c.remove();
+    }
+  }
+  let nRango = 0;
+
+  // ---------------- qué imagen sale (1.9.20) ----------------
+  // Sale al azar de las que se marcaron en la galería de la app (espíritus y/o
+  // rangos). Sin nada marcado: todos los rangos (o los espíritus si el rango
+  // está apagado, como antes). Los rangos raros siguen saliendo menos.
+  let ultimaImagen = '';
+  // 2.0: "Tus imágenes" (Skalix Pro) llegan como direcciones del almacenamiento de Skalix
+  // 25 nov · Licencias: personajes de colaboraciones fuera de todo. Si alguien los tenía elegidos se ignoran; sin nada elegido = lo de siempre.
+  const COLABS_FUERA = /^(mini-miku|lil-uzi-vert-jr|den-den-mushi)(-|$)/;
+  const imagenesOk = () => (Array.isArray(CFG.imagenes) ? CFG.imagenes : []).filter((n) => !COLABS_FUERA.test(String(n)));
+  const IMAGEN_PROPIA = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/skalix-imagenes\/[a-f0-9]{24}\/[a-f0-9]{16}\.(png|webp|gif|jpg)$/;
+  function elegirImagen() {
+    if (params.get('rango')) return { rg: sacarRango() };
+    const arch = [];
+    for (const r of RANGOS) for (const n of (r.div ? [1, 2, 3] : [0])) arch.push({ nombre: 'rango-' + r.id + (n ? '-' + n : ''), r, n });
+    let pozo = [];
+    for (const nom of imagenesOk()) {
+      if (IMAGEN_PROPIA.test(nom)) pozo.push({ nombre: nom, peso: 6, url: nom });
+      else if (SPRITES.includes(nom)) pozo.push({ nombre: nom, peso: 6 });
+      else { const a = arch.find(x => x.nombre === nom); if (a) pozo.push({ nombre: nom, peso: a.r.peso / (a.r.div ? 3 : 1), a }); }
+    }
+    if (!pozo.length) return CFG.rango === false ? { sprite: ESP_IDX[azar(ESP_IDX.length, ESP_IDX.indexOf(ultimoSprite))] } : { rg: sacarRango() };
+    if (pozo.length > 1) pozo = pozo.filter(x => x.nombre !== ultimaImagen);
+    let x = Math.random() * pozo.reduce((t, p) => t + p.peso, 0);
+    const p = pozo.find(q => (x -= q.peso) < 0) || pozo[0];
+    ultimaImagen = p.nombre;
+    if (p.url) return { url: p.url };
+    if (p.a) return { rg: { ...p.a.r, n: p.a.n, division: p.a.n ? ROMANO[p.a.n - 1] : '' } };
+    return { sprite: SPRITES.indexOf(p.nombre) };
+  }
+
+  // ---------------- la alerta ----------------
+  /* MONEDA:inicio (igual en alertas, seguidor, top-regalo y festejos)
+     Moneda 3D sin motor 3D: --img-moneda3d trae 16 cuadros de media vuelta;
+     aca solo se corre la tira con transform + steps(16). */
+  const MONEDA = (() => {
+    function armar(el) {
+      el.classList.add('mon3d');
+      return el.querySelector('b') || el.appendChild(document.createElement('b'));
+    }
+    // gira mientras exista (o o.vueltas vueltas y queda de frente)
+    function girar(el, o = {}) {
+      return armar(el).animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], {
+        duration: o.ms || 340 + Math.random() * 300, iterations: o.vueltas ? o.vueltas * 2 : Infinity, easing: 'steps(16)',
+        direction: o.sentido || (Math.random() < .5 ? 'normal' : 'reverse'), delay: o.delay != null ? o.delay : -Math.random() * 700 });
+    }
+    // sale disparada desde (x, y): empuje + roce del aire + gravedad, girando
+    // o = { v: [min, max] px/s, abre: apertura en radianes, g: px/s2, t: ms, escalon: ms }
+    function lanzar(x, y, o) {
+      const m = document.createElement('i'); m.className = 'moneda';
+      m.style.left = x + 'px'; m.style.top = y + 'px'; document.body.appendChild(m);
+      const giro = girar(m);
+      const a = -Math.PI / 2 + (Math.random() - .5) * o.abre, v = o.v[0] + Math.random() * (o.v[1] - o.v[0]);
+      const vx = Math.cos(a) * v, vy = Math.sin(a) * v, k = 1.2, T = o.t * (.85 + Math.random() * .3) / 1000;
+      const inclina = (Math.random() - .5) * 40, tam = .8 + Math.random() * .4, kf = [];
+      for (let i = 0; i <= 16; i++) {
+        const p = i / 16, t = p * T, roce = (1 - Math.exp(-k * t)) / k;
+        const dx = vx * roce, dy = vy * roce + .5 * o.g * t * t, s = (p < .1 ? .35 + 6.5 * p : 1) * tam;
+        kf.push({ offset: p, opacity: p < .7 ? 1 : (1 - p) / .3,
+          transform: `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px)) rotate(${(inclina * (.5 + p)).toFixed(1)}deg) scale(${s.toFixed(3)})` });
+      }
+      m.animate(kf, { duration: T * 1000, easing: 'linear', delay: Math.random() * (o.escalon || 0), fill: 'backwards' })
+        .onfinish = () => { giro.cancel(); m.remove(); };
+      return m;
+    }
+    return { armar, girar, lanzar };
+  })();
+  /* MONEDA:fin */
+  // 16 dic 2026 · tarjeta 549: entrada del nombre. Mismos ids que el catálogo de animaciones de texto de la app (SkxAnim, entrada) más «estampar» (la de antes).
+  // Va acá adentro porque OBS no carga animaciones-texto.js. Devuelve { marca: ms en que ya está puesto, luz: ¿cruza la luz? }. Solo transform y opacity.
+  function animarNombre(el, delay) {
+    const id = CFG.animNombre || 'letra-por-letra';
+    const menos = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const una = (cuadros, o) => { const an = MOV.tramos(el, cuadros, Object.assign({ delay }, o)); return { marca: an.marcas[an.marcas.length - 1], luz: true }; };
+    if (menos || id === 'aparecer') return una([{ opacity: 0, ms: 380, e: 'ease-out' }, { opacity: 1 }]);
+    if (id === 'pop') return una([{ transform: 'scale(.3)', opacity: 0, r: [380, 15] }, { transform: 'none', opacity: 1 }]);
+    if (id === 'subir') return una([{ transform: 'translateY(' + (2.2 * VH) + 'px)', opacity: 0, ms: 460, e: 'cubic-bezier(.15,.8,.3,1)' }, { transform: 'none', opacity: 1 }]);
+    if (id === 'caer') return una([{ transform: 'translateY(' + (-4 * VH) + 'px)', opacity: 0, r: [300, 11] }, { transform: 'none', opacity: 1 }]);
+    if (id === 'letra-por-letra' || id === 'maquina') {
+      const letras = Array.from(el.textContent), n = letras.length;
+      el.textContent = ''; el.classList.add('letras');
+      const paso = Math.min(id === 'maquina' ? 70 : 55, 900 / Math.max(1, n));
+      letras.forEach((ch, i) => {
+        const l = document.createElement('span'); l.className = 'l'; l.textContent = ch; el.appendChild(l);
+        const d = delay + i * paso;
+        if (id === 'maquina') l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: d, fill: 'backwards' });
+        else MOV.tramos(l, [{ transform: 'translateY(' + (1.6 * VH) + 'px) scale(.5) rotate(-10deg)', opacity: 0, r: [420, 17] }, { transform: 'none', opacity: 1 }], { delay: d });
+      });
+      return { marca: delay + (n - 1) * paso + (id === 'maquina' ? 60 : 320), luz: false };
+    }
+    // «estampar»: cae grande, se aplasta y vuelve (como era)
+    const sello = MOV.tramos(el, [
+      { transform: 'scale(1.7)', opacity: 0, ms: 150, e: 'cubic-bezier(.5,0,.9,.5)' },
+      { transform: 'scale(1.06, .9)', opacity: 1, r: [420, 18] },
+      { transform: 'none', opacity: 1 },
+    ], { delay });
+    return { marca: sello.marcas[1], luz: true };
+  }
+  function monedas(x, y, n) {
+    const vh = VH * LZK;   // 19 nov: las monedas van en <body>, en px de la ventana
+    for (let i = 0; i < n; i++) MONEDA.lanzar(x, y, { v: [32 * vh, 70 * vh], abre: Math.PI * 1.2, g: 95 * vh, t: 1600, escalon: 140 });
+  }
+
+  // ---------------- estilo "portal" (14 nov 2026 · diseño D, calcado del laboratorio) ----------------
+  // Mismos tiempos que el laboratorio. Solo se anima transform y opacity: el laboratorio movía los
+  // arcos con stroke-dashoffset (repinta cada cuadro), abría la placa con clip-path y hacía latir
+  // el avatar con box-shadow; acá son círculos que giran, una cortina y una capa con opacity.
+  // En Twitch la página vive en /seguidor (sin barra al final): las fuentes van por /seguidor/fuentes/
+  const BASE_FUENTES = DE_TWITCH ? '/seguidor/fuentes/' : 'fuentes/';
+  const POR_SAL = 'cubic-bezier(0.23, 1, 0.32, 1)';
+  const porResorte = (dur, reb) => MOV.resorte((2 * Math.PI / dur) ** 2, 4 * Math.PI * (1 - reb) / dur);
+  const porAnim = (el, kf, op) => el.animate(kf, Object.assign({ fill: 'both' }, op));
+  // Los tres arcos del laboratorio: radios de la elipse, inclinación, grosor, tramo visible, vuelta y sentido.
+  // El trazo es casi blanco con brillo violeta; la máscara (quieta) lo apaga hacia un costado, como el degradado del laboratorio.
+  const ARCOS_PORTAL = [
+    { rx: 80, ry: 30, inc: -18, w: 6.6, tramo: .62, ms: 2000, giro: 1, grad: 'porCw', lado: 'der' },
+    { rx: 76, ry: 22, inc: 14, w: 3.7, tramo: .48, ms: 2600, giro: -1, grad: 'porCcw', lado: 'der' },
+    { rx: 86, ry: 44, inc: -42, w: 2.2, tramo: .40, ms: 3300, giro: 1, grad: 'porTenue', lado: 'izq' },
+  ];
+  function arcosPortal() {
+    return ARCOS_PORTAL.map((a, i) => {
+      const m = a.rx + 14, L = 2 * Math.PI * a.rx, t = (a.tramo * L).toFixed(1);
+      return '<div class="por-arco ' + a.lado + '" style="width:' + 2 * m + 'px;height:' + 2 * m + 'px;margin:' + -m + 'px 0 0 ' + -m + 'px;transform:rotate(' + a.inc + 'deg) scaleY(' + (a.ry / a.rx).toFixed(4) + ')">'
+        + '<svg data-i="' + i + '" viewBox="' + -m + ' ' + -m + ' ' + 2 * m + ' ' + 2 * m + '" aria-hidden="true"><circle r="' + a.rx + '" fill="none" stroke="url(#' + a.grad + ')" stroke-width="' + a.w
+        + '" stroke-linecap="round" stroke-dasharray="' + t + ' ' + (L - t).toFixed(1) + '" filter="url(#porBrillo)"/></svg></div>';
+    }).join('');
+  }
+  let porPrecarga = null;
+  function precargarPortal() {
+    if (!document.getElementById('por-fuentes')) {
+      const st = document.createElement('style'); st.id = 'por-fuentes';
+      st.textContent = '@font-face { font-family: SkxU; src: url(' + BASE_FUENTES + 'Unbounded-latin.woff2) format("woff2"); font-weight: 200 900; }\n'
+        + '@font-face { font-family: SkxG; src: url(' + BASE_FUENTES + 'Geist-latin.woff2) format("woff2"); font-weight: 100 900; }';
+      document.head.appendChild(st);
+      // degradados y brillo de los arcos, una sola vez para toda la página
+      document.body.insertAdjacentHTML('beforeend', '<svg id="por-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
+        + '<linearGradient id="porCw" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f3e6ff"/><stop offset="1" stop-color="#d6b0ff"/></linearGradient>'
+        + '<linearGradient id="porCcw" x1="1" x2="0"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f3e6ff"/><stop offset="1" stop-color="#d6b0ff"/></linearGradient>'
+        + '<linearGradient id="porTenue" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c48bff" stop-opacity=".6"/></linearGradient>'
+        + '<filter id="porBrillo" filterUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260" color-interpolation-filters="sRGB">'
+        + '<feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#b45cff"/><feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#fff"/></filter></defs></svg>');
+    }
+    if (!porPrecarga) porPrecarga = document.fonts
+      ? Promise.all([document.fonts.load('800 38px SkxU'), document.fonts.load('800 19px SkxG')]).catch(() => { }) : Promise.resolve();
+    return Promise.race([porPrecarga, new Promise(r => setTimeout(r, 900))]);   // si tardan, no se espera más de 0,9 s
+  }
+  // Letras sueltas para que caigan de a una (los emojis compuestos quedan enteros)
+  function letrasDe(s) {
+    try { return [...new Intl.Segmenter('es', { granularity: 'grapheme' }).segment(s)].map(x => x.segment); } catch { return [...s]; }
+  }
+  function porInicial(s) {
+    const l = letrasDe(s);
+    let c = l[0] || '?';
+    try { c = l.find(ch => /[\p{L}\p{N}]/u.test(ch)) || c; } catch { }
+    return c.toLocaleUpperCase('es');
+  }
+  function mostrarPortal(dato, dura) {
+    return precargarPortal().then(() => new Promise(listo => {
+      // Como en el clásico, sin foto de perfil: va la inicial (como en el diseño aprobado)
+      const nombre = String((dato && typeof dato === 'object') ? dato.nombre : dato || '');
+      // 19 nov · la imagen que eligió mostrar() (espíritu, rango o imagen propia) sale del portal
+      const e = eleccionActual; eleccionActual = null;
+      const rg = (e && e.rg) || null;
+      let src = '';
+      if (e && e.url) src = e.url;
+      else if (rg) src = rangoSrc(rg);
+      else if (e && e.sprite != null && cache[e.sprite]) { ultimoSprite = e.sprite; src = cache[e.sprite].src; }
+      const p = document.createElement('div'); p.className = 'por pos-' + CFG.pos;
+      p.innerHTML = '<div class="por-seg">'
+        + '<div class="por-orb atras"><div class="por-orbG">' + arcosPortal() + '</div></div>'
+        + '<div class="por-cortina"><div class="por-placa"><i></i><div class="por-fondo"><small>NUEVO SEGUIDOR</small><div class="por-nom"></div><div class="por-luz"></div></div>'
+        + '<div class="por-rayas"><i></i><i></i><i></i></div></div></div>'
+        + '<div class="por-av"><div></div><i></i></div>'
+        + '<div class="por-orb frente"><div class="por-orbG">' + arcosPortal() + '</div></div>'
+        + '<div class="por-linea"></div></div>';
+      const $p = (s) => p.querySelector(s);
+      $p('.por-av > div').textContent = porInicial(nombre);
+      if (src) {
+        p.classList.add('con-img');
+        const im = document.createElement('img'); im.alt = ''; im.src = src; $p('.por-av').appendChild(im);
+      }
+      if (rg) {
+        p.classList.add('es-rango');
+        p.style.setProperty('--tono', rg.a); p.style.setProperty('--brillo', rg.brillo);
+        const sm = $p('.por-fondo small');
+        sm.textContent = (esUnreal(rg) ? '¡NUEVO SEGUIDOR!' : 'NUEVO SEGUIDOR') + ' · ';
+        const b = document.createElement('b'); b.textContent = (rg.nombre + (rg.division ? ' ' + rg.division : '')).toLocaleUpperCase('es'); sm.appendChild(b);
+      }
+      if (dato && dato.club) {   // 522: sube de nivel en el club (misma placa, otro texto)
+        const sm = $p('.por-fondo small'); sm.textContent = dato.club.texto;
+        if (dato.club.linea) { sm.appendChild(document.createTextNode(' · ')); const b = document.createElement('b'); b.textContent = dato.club.linea.toLocaleUpperCase('es'); sm.appendChild(b); }
+      }
+      const nom = $p('.por-nom');
+      const letras = letrasDe(nombre);
+      for (const l of letras) { const s = document.createElement('span'); s.textContent = l; nom.appendChild(s); }   // textContent: nunca HTML
+      // La placa mide 352 px como en el laboratorio; si el nombre no entra, crece hasta 560 y
+      // recién ahí se achica la letra
+      const fijarAncho = (w) => {
+        $p('.por-placa').style.width = w + 'px';
+        $p('.por-cortina').style.width = (w + 48) + 'px';
+        $p('.por-seg').style.width = (112 + w + 6) + 'px';
+        $p('.por-linea').style.width = (112 + w + 6 - 190) + 'px';
+        p.style.width = (153 + w) + 'px'; p.style.marginLeft = -Math.round((153 + w) / 2) + 'px';
+      };
+      fijarAncho(352);
+      LIENZO.appendChild(p);
+      let ancho = 352;
+      const largo = Math.max(nom.scrollWidth, $p('.por-fondo small').scrollWidth + 56);   // 19 nov: con rango la etiqueta es más larga (+56: las rayitas de arriba a la derecha)
+      if (largo + 86 > 352) {                       // 56 a la izquierda + 30 de la punta redonda
+        ancho = Math.min(560, Math.ceil(largo + 86));
+        if (largo + 86 > 560) nom.style.fontSize = Math.max(18, 38 * (560 - 86) / largo).toFixed(1) + 'px';
+        fijarAncho(ancho);
+      }
+      // Tamaño: el laboratorio está a 1080p; en el lienzo vertical de TikTok va más chico
+      // (y nunca más ancho que el lienzo, por si el nombre es largo y el tamaño grande)
+      const k = Math.min(ALTO / 1080 * (Number(CFG.escala) || 1), (LZ_W - 16) / (153 + ancho));
+      p.style.scale = String(+k.toFixed(4));
+      p.style.transformOrigin = CFG.pos === 'arriba' ? '50% 0' : CFG.pos === 'centro' ? '50% 50%' : '50% 100%';
+
+      // los arcos giran mientras está en pantalla (las dos copias arrancan juntas)
+      p.querySelectorAll('.por-arco svg').forEach(s => {
+        const a = ARCOS_PORTAL[+s.dataset.i];
+        s.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: a.ms, iterations: Infinity, direction: a.giro > 0 ? 'normal' : 'reverse' });
+      });
+      const orbs = p.querySelectorAll('.por-orbG'), av = $p('.por-av'), cortina = $p('.por-cortina'), placa = $p('.por-placa'), linea = $p('.por-linea');
+      const C = ancho + 48;                         // lo que corre la cortina
+      orbs.forEach(g => porAnim(g, [{ opacity: 0, transform: 'scale(.2) rotate(-90deg)' }, { opacity: 1, transform: 'none' }], porResorte(.7, .3)));
+      porAnim(av, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], Object.assign({ delay: 100 }, porResorte(.55, .4)));
+      porAnim(cortina, [{ transform: 'translateX(' + -C + 'px)' }, { transform: 'none' }], { duration: 520, delay: 320, easing: POR_SAL });
+      porAnim(placa, [{ opacity: 0, transform: 'translateX(' + (C - 30) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 320, easing: POR_SAL });
+      porAnim(linea, [{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], { duration: 600, delay: 450, easing: POR_SAL });
+      porAnim($p('.por-fondo small'), [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 560, easing: POR_SAL });
+      const paso = Math.min(35, 520 / Math.max(1, letras.length));
+      nom.querySelectorAll('span').forEach((s, i) => porAnim(s, [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], Object.assign({ delay: 640 + i * paso }, porResorte(.45, .3))));
+      porAnim($p('.por-rayas'), [{ opacity: 0, transform: 'translateX(-20px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 700, easing: POR_SAL });
+      setTimeout(() => {
+        $p('.por-luz').animate([{ transform: 'translateX(-100px) skewX(-20deg)' }, { transform: 'translateX(' + (ancho + 30) + 'px) skewX(-20deg)' }], { duration: 850, easing: 'cubic-bezier(.45,0,.2,1)' });
+        $p('.por-av > i').animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], { duration: 900 });
+      }, 1150);
+
+      // Salida: la placa se cierra, el avatar se encoge y el portal se abre y se apaga
+      setTimeout(() => {
+        porAnim(cortina, [{ transform: 'none' }, { transform: 'translateX(' + -C + 'px)' }], { duration: 320, easing: 'ease-in', fill: 'forwards' });
+        porAnim(placa, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(' + C + 'px)' }], { duration: 320, easing: 'ease-in', fill: 'forwards' });
+        porAnim(linea, [{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
+        porAnim(av, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.4)' }], { duration: 300, delay: 160, easing: 'ease-in', fill: 'forwards' });
+        orbs.forEach(g => porAnim(g, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.5) rotate(60deg)' }], { duration: 380, delay: 200, easing: 'ease-in', fill: 'forwards' }));
+        setTimeout(() => { p.remove(); setTimeout(listo, 250); }, 640);
+      }, dura);
+    }));
+  }
+
+  // ---------------- paquete «neón» (16 nov 2026) ----------------
+  // La imagen: la que eligió la persona en «Qué imagen sale»; sin nada marcado, un personaje del paquete.
+  const NEON_PJ = SPRITES.filter(n => n.startsWith('neon-'));
+  function imagenNeon() {
+    const forzado = params.get('pj');          // ?pj=neon-flamenco para probar uno en particular
+    if (forzado && SPRITES.includes(forzado)) return cache[SPRITES.indexOf(forzado)].src;
+    // 19 nov: la imagen la eligió mostrar(); si no hay, se elige acá (rango, espíritu o tuya). Ya no sale un sticker de Neón.
+    const e = eleccionActual || elegirImagen(); eleccionActual = null;
+    if (e.url) return e.url;
+    if (e.rg) return rangoSrc(e.rg);
+    if (e.sprite != null && cache[e.sprite]) { ultimoSprite = e.sprite; return cache[e.sprite].src; }
+    return '';
+  }
+  // Estrellas de «nivel de búsqueda» (dibujo propio): se encienden de a una, de 3 a 5 (pedido de Chucho)
+  const ESTRELLA = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L61.5 37 L94 38.5 L68.5 59 L77.5 91 L50 72.5 L22.5 91 L31.5 59 L6 38.5 L38.5 37 Z"/></svg>';
+  function estrellas(el, desde, paso) {
+    el.innerHTML = ESTRELLA.repeat(5);
+    const n = 3 + Math.floor(Math.random() * 3);
+    [...el.children].forEach((s, i) => {
+      s.classList.add('off');
+      if (i >= n) return;
+      setTimeout(() => {
+        s.classList.replace('off', 'on');
+        s.animate([{ transform: 'scale(1.8) rotate(-20deg)', opacity: .4 }, { transform: 'scale(.9)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }],
+          { duration: 420, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+      }, desde + i * paso);
+    });
+    return desde + n * paso;
+  }
+  // Tamaño: diseñado a 1080p; en el lienzo vertical de TikTok más chico y nunca más ancho que el lienzo
+  function escalar(p, ancho) {
+    const k = Math.min(ALTO / 1080 * (Number(CFG.escala) || 1), (LZ_W - 16) / ancho);
+    p.style.scale = String(+k.toFixed(4));
+    p.style.marginLeft = -Math.round(ancho / 2) + 'px';
+    p.style.transformOrigin = CFG.pos === 'arriba' ? '50% 0' : CFG.pos === 'centro' ? '50% 50%' : '50% 100%';
+    if (CFG.pos === 'centro') p.style.marginTop = -Math.round(p.offsetHeight / 2) + 'px';
+  }
+  // Achica la letra si el nombre no entra en el ancho que tiene
+  function encajar(el, max) { const w = el.scrollWidth; if (w > max) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * max / w).toFixed(1) + 'px'; }
+  // Neón: se prende con parpadeo de tubo
+  const PRENDE = [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: .25, offset: .3 }, { opacity: 1, offset: .45 }, { opacity: .55, offset: .6 }, { opacity: 1 }];
+
+  function mostrarNeon(dato, dura) {
+    return precargarPortal().then(() => new Promise(listo => {
+      const nombre = String((dato && typeof dato === 'object') ? dato.nombre : dato || '');
+      const p = document.createElement('div'); p.className = 'neo pos-' + CFG.pos;
+      p.innerHTML = '<svg class="neo-deco" viewBox="0 0 150 200" aria-hidden="true"><defs><linearGradient id="neoSol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient>'
+        + '<clipPath id="neoCorte"><rect x="0" y="0" width="150" height="112"/><rect x="0" y="118" width="150" height="9"/><rect x="0" y="133" width="150" height="6"/></clipPath></defs>'
+        + '<circle class="sol" cx="88" cy="120" r="48" clip-path="url(#neoCorte)"/>'
+        + '<path class="palma" d="M58 196 C60 160 52 118 40 82"/>'
+        + '<path class="hoja" d="M40 82 C20 70 6 76 0 90 M40 82 C34 60 18 52 4 54 M40 82 C50 58 70 52 86 58 M40 82 C62 74 80 84 88 98 M40 82 C42 62 36 44 26 34"/>'
+        + '<path class="palma" d="M0 196 H150" style="stroke:#3ff0ff;stroke-width:4"/></svg>'
+        + '<img class="neo-pj" alt="">'
+        + '<div class="neo-txt"><div class="est"></div><div class="neo-que">NUEVO SEGUIDOR</div><div class="neo-nom"></div><div class="neo-raya"></div></div>';
+      const $p = (s) => p.querySelector(s);
+      $p('.neo-pj').src = imagenNeon();
+      $p('.neo-nom').textContent = nombre;          // textContent: nunca HTML
+      LIENZO.appendChild(p);
+      encajar($p('.neo-nom'), 350);
+      $p('.neo-raya').style.width = Math.min(360, $p('.neo-nom').offsetWidth + 10) + 'px';
+      escalar(p, 720);
+      const pj = $p('.neo-pj');
+      // el personaje salta (pop) y después mueve la cabeza: se inclina para un lado y para el otro
+      MOV.tramos(pj, [
+        { transform: 'translateY(60px) scale(.2)', opacity: 0, ms: 240, e: 'cubic-bezier(.2,.8,.4,1)' },
+        { transform: 'translateY(-14px) scale(1.12, .92)', opacity: 1, r: [380, 16] },
+        { transform: 'none', opacity: 1 },
+      ]);
+      pj.animate([{ rotate: '0deg' }, { rotate: '-9deg', offset: .25 }, { rotate: '7deg', offset: .55 }, { rotate: '-3deg', offset: .8 }, { rotate: '0deg' }],
+        { duration: 900, delay: 520, easing: 'ease-in-out' });
+      pj.animate([{ rotate: '0deg', translate: '0 0' }, { rotate: '-4deg', translate: '0 -6px' }, { rotate: '3deg', translate: '0 0' }, { rotate: '0deg', translate: '0 0' }],
+        { duration: 1700, delay: 1500, iterations: Infinity, easing: 'ease-in-out' });
+      $p('.neo-deco').animate(PRENDE, { duration: 700, delay: 150, fill: 'backwards' });
+      $p('.neo-que').animate(PRENDE, { duration: 650, delay: 300, fill: 'backwards' });
+      $p('.neo-nom').animate(PRENDE.concat([]), { duration: 700, delay: 520, fill: 'backwards' });
+      $p('.neo-nom').animate([{ transform: 'skewX(-9deg) scale(1.15)' }, { transform: 'skewX(-9deg) scale(1)' }], { duration: 500, delay: 520, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'backwards' });
+      $p('.neo-raya').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 500, delay: 760, easing: POR_SAL, fill: 'backwards' });
+      estrellas($p('.est'), 900, 260);
+      setTimeout(() => {
+        // se apaga como un neón y el personaje se va para abajo
+        p.querySelectorAll('.neo-deco, .neo-txt').forEach(el => el.animate([{ opacity: 1 }, { opacity: .3, offset: .3 }, { opacity: .8, offset: .45 }, { opacity: 0 }], { duration: 420, fill: 'forwards' }));
+        pj.getAnimations().forEach(a => a.cancel());
+        pj.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-16px) scale(.95, 1.08)', opacity: 1, offset: .3 }, { transform: 'translateY(140px) scale(.7)', opacity: 0 }],
+          { duration: 520, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }).onfinish = () => { p.remove(); setTimeout(listo, 250); };
+      }, dura);
+    }));
+  }
+
+  // 18 nov (3) · Nuevo seguidor PREMIUM (paquete Neón)
+  let anton = null;
+  function cargarAnton() {
+    if (!anton) {
+      if (!document.querySelector('link[data-anton]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.anton = '1'; l.href = 'https://fonts.googleapis.com/css2?family=Anton&display=swap'; document.head.appendChild(l); }
+      anton = document.fonts ? document.fonts.load('32px "Anton"').catch(() => { }) : Promise.resolve();
+    }
+    return Promise.race([anton, new Promise(r => setTimeout(r, 1200))]);
+  }
+  function mostrarPremium(dato, dura) {
+    return Promise.all([precargarPortal(), cargarAnton()]).then(() => new Promise(listo => {
+      const nombre = String((dato && typeof dato === 'object') ? dato.nombre : dato || '');
+      const p = document.createElement('div'); p.className = 'prm pos-' + CFG.pos;
+      // 19 nov · sin el personaje (Chucho): solo el nombre y las estrellas, más grandes
+      eleccionActual = null;
+      p.innerHTML = '<div class="prm-fondo"></div><div class="prm-brillo"><i></i></div>'
+        + '<div class="prm-txt"><div class="prm-que">nuevo seguidor</div><div class="prm-nom"></div></div><div class="est"></div>';
+      const $p = (q) => p.querySelector(q);
+      $p('.prm-nom').textContent = nombre;          // textContent: nunca HTML
+      if (dato && dato.club) { p.classList.add('es-club'); $p('.prm-que').textContent = dato.club.texto + (dato.club.linea ? ' · ' + dato.club.linea : ''); }   // 522
+      LIENZO.appendChild(p);
+      encajar($p('.prm-nom'), 900 - 124 * 2 - 24);
+      if (dato && dato.club) encajar($p('.prm-que'), 820);   // 522
+      escalar(p, 900);
+      const fondo = $p('.prm-fondo');
+      // la cápsula entra estirándose desde el centro con un resorte
+      MOV.tramos(fondo, [{ transform: 'scaleX(.2) scaleY(.6)', opacity: 0, ms: 160, e: 'ease-out' }, { transform: 'scaleX(1.04) scaleY(1)', opacity: 1, r: [360, 18] }, { transform: 'none', opacity: 1 }]);
+      [$p('.prm-que')].forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateX(-18px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 380 + i * 110, easing: POR_SAL, fill: 'backwards' }));
+      $p('.prm-brillo i').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(580%)' }], { duration: 900, delay: 700, easing: 'cubic-bezier(.45,0,.25,1)' });
+      // el nombre se estampa con un golpecito
+      $p('.prm-nom').animate([{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'scale(.96)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 420, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'backwards' });
+      estrellas($p('.est'), 520, 160);
+      setTimeout(() => {
+        [fondo, $p('.prm-txt'), $p('.est'), $p('.prm-brillo')].forEach(el => el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(30px) scaleX(.96)' }], { duration: 420, delay: 120, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }));
+        setTimeout(() => { p.remove(); listo(); }, 820);
+      }, dura);
+    }));
+  }
+
+  function mostrarNotif(dato, dura) {
+    return precargarPortal().then(() => new Promise(listo => {
+      const nombre = String((dato && typeof dato === 'object') ? dato.nombre : dato || '');
+      const variante = ['oscura', 'clara', 'atardecer', 'celular'].includes(CFG.notif) ? CFG.notif : 'oscura';
+      const p = document.createElement('div'); p.className = 'ntf ' + variante + ' pos-' + CFG.pos;
+      p.innerHTML = '<div class="ntf-card"><div class="ntf-foto"><img alt=""></div><div class="ntf-txt">'
+        + '<div class="ntf-app"><i></i><b>SEGUIDORES</b><span>ahora</span></div>'
+        + '<div class="ntf-tit">NUEVO SEGUIDOR</div><div class="ntf-nom"></div><div class="est"></div></div></div>';
+      if (variante === 'celular') {
+        const hora = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false });
+        const tel = document.createElement('div'); tel.className = 'ntf-tel';
+        tel.innerHTML = '<svg class="palmeras" viewBox="0 0 680 120" preserveAspectRatio="none" aria-hidden="true"><path fill="#2a0f3a" d="M0 120 V92 C40 84 80 96 120 88 C200 72 260 98 340 90 C420 82 500 100 580 86 C620 80 650 88 680 84 V120 Z"/>'
+          + '<path fill="#2a0f3a" d="M86 90 C90 60 84 34 74 12 L80 10 C92 34 98 60 94 90 Z M74 12 C58 4 40 8 30 20 C46 14 60 14 74 12 Z M74 12 C70 0 58 -6 44 -4 C58 2 66 6 74 12 Z M74 12 C86 0 102 -2 114 4 C100 6 88 8 74 12 Z M74 12 C90 8 106 14 112 28 C98 18 86 14 74 12 Z"/>'
+          + '<path fill="#2a0f3a" d="M600 90 C602 66 598 46 590 30 L596 28 C604 46 608 66 606 90 Z M590 30 C578 22 562 24 552 34 C566 30 578 30 590 30 Z M590 30 C600 20 614 18 624 24 C612 26 600 28 590 30 Z M590 30 C602 28 614 34 618 46 C608 38 598 34 590 30 Z"/></svg>'
+          + '<div class="ntf-isla"></div><div class="ntf-hora"></div><div class="ntf-barra"><span class="senal"><i style="height:8px"></i><i style="height:12px"></i><i style="height:16px"></i><i style="height:20px"></i></span><span class="pila"><i></i></span></div>';
+        tel.querySelector('.ntf-hora').textContent = hora;
+        const card0 = p.querySelector('.ntf-card'); p.insertBefore(tel, card0); tel.appendChild(card0);
+      }
+      const $p = (s) => p.querySelector(s);
+      const img = $p('.ntf-foto img');
+      img.src = imagenNeon();
+      $p('.ntf-nom').textContent = nombre;
+      if (dato && dato.club) { $p('.ntf-tit').textContent = dato.club.texto; $p('.ntf-app b').textContent = dato.club.linea || 'Club'; }   // 522
+      LIENZO.appendChild(p);
+      const anchoNtf = variante === 'celular' ? 680 : 620;
+      encajar($p('.ntf-nom'), anchoNtf - 18 - 132 - 22 - 26 - (variante === 'celular' ? 68 : 0));
+      escalar(p, anchoNtf);
+      const card = $p('.ntf-card'), desdeArriba = CFG.pos === 'arriba';
+      if (variante === 'celular') $p('.ntf-tel').animate([{ transform: 'translateY(120px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: POR_SAL, fill: 'backwards' });
+      // entra como la notificación de un celular: baja (o sube) con resorte
+      MOV.tramos(card, [
+        { transform: `translateY(${desdeArriba ? -160 : 160}px) scale(.96)`, opacity: 0, r: [260, 22] },
+        { transform: 'none', opacity: 1 },
+      ]);
+      MOV.tramos(img, [
+        { transform: 'scale(.2)', opacity: 0, ms: 200, e: 'ease-out' },
+        { transform: 'scale(1.15, .9)', opacity: 1, r: [420, 14] },
+        { transform: 'none', opacity: 1 },
+      ], { delay: 260 });
+      img.animate([{ rotate: '0deg' }, { rotate: '-8deg', offset: .3 }, { rotate: '6deg', offset: .6 }, { rotate: '0deg' }], { duration: 800, delay: 760, easing: 'ease-in-out' });
+      $p('.ntf-nom').animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 320, easing: POR_SAL, fill: 'backwards' });
+      estrellas($p('.est'), 640, 230);
+      setTimeout(() => {
+        card.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(${desdeArriba ? -140 : 140}px) scale(.96)`, opacity: 0 }],
+          { duration: 380, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }).onfinish = () => { p.remove(); setTimeout(listo, 250); };
+      }, dura);
+    }));
+  }
+
+  // 16 dic 2026 · #495: aviso de nivel COMPACTO (píldora 420 × 96). Solo para subidas de nivel del club (dato.club) con estiloNivel = 'compacto'; el resto sigue igual.
+  function mezclaHex(a, b, t) { const n = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16), c = (i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * t).toString(16).padStart(2, '0'); return '#' + c(0) + c(1) + c(2); }
+  function mostrarCompacto(dato, dura) {
+    return precargarPortal().then(() => new Promise(listo => {
+      const hex = (v, def) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : def);
+      const ac = hex(CFG.color2, '#6ee7ff'), fondo = hex(CFG.fondo, '#120e1c'), txt = hex(CFG.color, '#ffffff');
+      const nombre = String(dato.nombre || ''), club = dato.club;
+      const menos = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const p = document.createElement('div'); p.className = 'cmp';
+      p.style.setProperty('--cmp-ac', ac); p.style.setProperty('--cmp-fondo', fondo); p.style.setProperty('--cmp-txt', txt); p.style.setProperty('--cmp-borde', ac + '66');
+      const claro = mezclaHex(ac, '#ffffff', .6), oscuro = mezclaHex(ac, '#000000', .45);
+      p.innerHTML = '<div class="cmp-foto"></div><div class="cmp-txt"><div class="cmp-nom"></div><div class="cmp-niv"></div></div>'
+        + '<svg class="cmp-gema" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="cmpG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + claro + '"/><stop offset=".55" stop-color="' + ac + '"/><stop offset="1" stop-color="' + oscuro + '"/></linearGradient></defs>'
+        + '<path d="M28 16 H72 L92 38 L50 90 L8 38 Z" fill="url(#cmpG)"/>'
+        + '<path d="M28 16 H72 L60 38 H40 Z" fill="rgba(255,255,255,.38)"/><path d="M28 16 L40 38 L8 38 Z" fill="rgba(255,255,255,.14)"/><path d="M72 16 L92 38 L60 38 Z" fill="rgba(0,0,0,.14)"/>'
+        + '<path d="M40 38 H60 L50 90 Z" fill="rgba(255,255,255,.22)"/><path d="M60 38 H92 L50 90 Z" fill="rgba(0,0,0,.2)"/>'
+        + '<path d="M28 16 H72 L92 38 L50 90 L8 38 Z M8 38 H92 M28 16 L40 38 L50 90 L60 38 L72 16" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="2.5" stroke-linejoin="round"/>'
+        + '<path class="cmp-chispa" d="M86 4 L89 13 L98 16 L89 19 L86 28 L83 19 L74 16 L83 13 Z" fill="#fff"/></svg>'
+        + '<div class="cmp-brillo"></div>';
+      const $p = (q) => p.querySelector(q);
+      const foto = $p('.cmp-foto'); foto.textContent = porInicial(nombre);   // textContent: nada de HTML
+      if (typeof dato.foto === 'string' && /^https:\/\//.test(dato.foto)) { const im = document.createElement('img'); im.alt = ''; im.src = dato.foto; im.onerror = () => im.remove(); foto.appendChild(im); }
+      $p('.cmp-nom').textContent = nombre;
+      $p('.cmp-niv').textContent = club.propio ? club.texto : 'Subió al nivel ' + club.nivel;   // sin texto propio: «Subió al nivel 12» (el de fábrica del Clásico va en mayúsculas)
+      LIENZO.appendChild(p);
+      p.style.scale = String(+Math.min(Number(CFG.escala) || 1, (LZ_W - 16) / 420).toFixed(4));   // el tamaño lo da «escala» (1 = 420 px de ancho en el lienzo de 600)
+      const gema = $p('.cmp-gema'), brillo = $p('.cmp-brillo'), chispa = $p('.cmp-chispa');
+      if (menos) {
+        p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'backwards' });
+      } else {
+        MOV.tramos(p, [{ transform: 'translateY(46px) scale(.9)', opacity: 0, r: [300, 20] }, { transform: 'none', opacity: 1 }]);
+        MOV.tramos(foto, [{ transform: 'scale(.3)', opacity: 0, ms: 160, e: 'ease-out' }, { transform: 'scale(1.12)', opacity: 1, r: [380, 14] }, { transform: 'none', opacity: 1 }], { delay: 220 });
+        // el diamante brilla UNA vez: se agranda, la luz cruza la píldora y la chispa destella
+        gema.animate([{ transform: 'scale(.4) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(4deg)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: 380, easing: POR_SAL, fill: 'backwards' });
+        brillo.animate([{ transform: 'translateX(-160px) skewX(-20deg)' }, { transform: 'translateX(560px) skewX(-20deg)' }], { duration: 850, delay: 800, easing: 'ease-in-out', fill: 'backwards' });
+        chispa.animate([{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.1) rotate(45deg)', offset: .45 }, { opacity: 0, transform: 'scale(.3) rotate(90deg)' }], { duration: 760, delay: 900, easing: 'ease-out' });
+        gema.animate([{ filter: 'drop-shadow(0 0 8px ' + ac + ')' }, { filter: 'drop-shadow(0 0 18px ' + ac + ') brightness(1.35)', offset: .5 }, { filter: 'drop-shadow(0 0 8px ' + ac + ')' }], { duration: 760, delay: 900 });
+      }
+      setTimeout(() => {
+        p.animate(menos ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30px) scale(.94)', opacity: 0 }],
+          { duration: 340, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }).onfinish = () => { p.remove(); setTimeout(listo, 250); };
+      }, dura);
+    }));
+  }
+
+  // 16 nov · ESTILO POR PAQUETE (Chucho: «si son rangos, que cada uno tenga un estilo… que cada uno tenga sus propios
+  // estilos de animación»; la Notificación es solo de Neón). Primero se elige la imagen; el estilo sale de SU paquete:
+  // CFG.estilosPaquete = { rangos, espiritus, neon, tus } (lo guarda la app). Sin eso, el estiloSeguidor de antes si le
+  // corresponde a ese paquete; si no, el primero del paquete. ?estiloSeguidor=… en el link fuerza uno (para probar).
+  // 19 nov: sin paquete Neón. Premium (sin imagen) y Notificación (con la imagen elegida) sirven para cualquier paquete.
+  // 10 dic 2026 · Licencias (436): los rangos y espíritus de Fortnite son arte de Epic: solo con Clásico (gratis) o Premium (no dibuja imagen). Portal y Notificación, solo con «Tus imágenes».
+  const PAQ_ESTILOS = { rangos: ['clasico', 'premium'], espiritus: ['clasico', 'premium'], tus: ['clasico', 'portal', 'premium', 'notificacion'] };
+  const paqueteDe = (e) => e.url ? 'tus' : e.rg ? 'rangos' : 'espiritus';
+  const estiloGuardado = () => CFG.estiloSeguidor === 'neon' ? 'premium' : CFG.estiloSeguidor;   // el estilo Neón (con personaje) ya no existe
+  function estiloPara(e) {
+    // 10 dic 2026 · Licencias (436): el estilo forzado por link (?estiloSeguidor) o por estiloSeguidor viejo tampoco dibuja un rango/espíritu con Portal o Notificación: cae en Clásico.
+    if (params.get('estiloSeguidor')) { const f = estiloGuardado(); return (paqueteDe(e) === 'tus' || (f !== 'portal' && f !== 'notificacion')) ? f : 'clasico'; }
+    const ok = PAQ_ESTILOS[paqueteDe(e)];
+    const m = CFG.estilosPaquete && CFG.estilosPaquete[paqueteDe(e)];
+    if (ok.includes(m)) return m;
+    if (ok.includes(estiloGuardado())) return estiloGuardado();
+    return ok[0];
+  }
+  let eleccionActual = null;   // la imagen ya elegida: mostrarNeon/mostrarNotif la usan (no eligen otra)
+  function mostrar(nombre, dura) {
+    if (nombre && nombre.club && CFG.estiloNivel === 'compacto') return mostrarCompacto(nombre, dura);   // 16 dic 2026 · #495: con «Compacto» la subida de nivel del club va en la píldora; lo demás no cambia
+    const imgs = imagenesOk();
+    // 19 nov: quien tenía marcadas SOLO imágenes del paquete Neón (ya no existe) se trata como «sin marcar» y va con el estilo
+    // que tenía para Neón: Notificación si era ese; si no (Neón o Premium), Premium.
+    const soloNeon = imgs.length > 0 && imgs.every(n => /^neon-/.test(n));
+    const sinMarcar = !imgs.length || soloNeon;
+    let est0 = estiloGuardado();
+    if (soloNeon && !params.get('estiloSeguidor')) est0 = (CFG.estilosPaquete && CFG.estilosPaquete.neon) === 'notificacion' ? 'notificacion' : 'premium';
+    // 10 dic 2026 · Licencias (436): sin imágenes marcadas, Notificación elegiría sola un rango o espíritu: ya no entra acá (cae en Clásico por estiloPara). Premium sí, no dibuja imagen.
+    if (sinMarcar && !params.get('rango') && est0 === 'premium') {
+      eleccionActual = null;
+      return mostrarPremium(nombre, dura);
+    }
+    const elegida = elegirImagen();
+    eleccionActual = elegida;
+    const est = estiloPara(elegida);
+    if (est === 'neon') return mostrarPremium(nombre, dura);   // 19 nov: el estilo Neón ya no existe
+    if (est === 'notificacion') return mostrarNotif(nombre, dura);
+    if (est === 'premium') return mostrarPremium(nombre, dura);
+    if (est === 'portal') return mostrarPortal(nombre, dura);
+    return new Promise(listo => {
+      const eleccion = elegida;
+      if (eleccion.sprite != null) ultimoSprite = eleccion.sprite;
+      const s = document.createElement('div'); s.className = 'seguidor pos-' + CFG.pos;
+      // 11 dic 2026 · fix 1.9.165: tope de tamaño para que el espíritu, el aro y el nombre SIEMPRE entren en el 600×600 (a 1.4 se cortaban).
+      // Bloque visible ≈ 26 vh de alto (449 px) centrado: con el lienzo de 800 de alto entra hasta ×1.7; de ancho (espíritu 27 vh = 467 px, lienzo 600) hasta ×1.26. Tope 1.25 (lo manda el ancho).
+      const escC = Math.min(Number(CFG.escala) || 1, 1.25), oyC = 18 * VH;   // oyC: centro del bloque visible, para crecer desde ahí
+      s.style.transform = 'scale(' + escC + ')';
+      s.style.transformOrigin = CFG.pos === 'arriba' ? '50% 0' : CFG.pos === 'centro' ? '50% ' + oyC + 'px' : '50% 100%';   // 11 dic: centro → el del bloque visible
+      const club = (nombre && nombre.club) || null;   // 522
+      const fotoU = nombre && nombre.foto; nombre = nombre && nombre.nombre !== undefined ? nombre.nombre : nombre;
+      s.innerHTML = '<svg class="aro" viewBox="0 0 200 54" aria-hidden="true"><defs><linearGradient id="oroAro"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#ffc93c"/><stop offset="1" stop-color="#b8740a"/></linearGradient></defs><ellipse cx="100" cy="27" rx="94" ry="22" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg><div class="sombra"></div><img class="sprite" alt=""><div class="cinta"><div class="quien-fila"><div class="quien"></div></div><div class="que">Nuevo seguidor</div></div>';
+      // Sin foto de perfil en el seguidor (pedido de Chucho): el protagonista es el espiritu.
+      // La foto queda para los regalos, Mejor regalo y Se Busca.
+      const img = s.querySelector('.sprite'), quien = s.querySelector('.quien'), que = s.querySelector('.que'), sombra = s.querySelector('.sombra');
+      quien.textContent = nombre;          // textContent: el nombre nunca se interpreta como HTML
+      // Rango al azar (1.9.17): la imagen del rango ocupa el lugar del espíritu y
+      // abajo dice cuál es. Con el rango apagado, vuelve el espíritu de siempre.
+      const rg = eleccion.rg || null;
+      if (eleccion.url) { img.src = eleccion.url; s.classList.add('es-propia'); }
+      else if (!rg) img.src = cache[ultimoSprite].src;
+      if (rg) {
+        img.src = rangoSrc(rg);
+        s.classList.add('es-rango');
+        s.style.setProperty('--tono', rg.a);
+        s.style.setProperty('--brillo', rg.brillo);
+        que.innerHTML = (esUnreal(rg) ? '¡Nuevo seguidor' : 'Nuevo seguidor') + '<span class="punto">·</span><b></b>';
+        que.querySelector('b').textContent = rg.nombre + (rg.division ? ' ' + rg.division : '') + (esUnreal(rg) ? '!' : '');
+        if (esUnreal(rg)) s.classList.add('unreal');
+      }
+      if (club) {   // 522: sube de nivel en el club: el mismo rótulo de abajo con otro texto (y «Club X» al lado si el club tiene nombre)
+        que.textContent = club.texto;
+        if (club.linea) { const pt = document.createElement('span'); pt.className = 'punto'; pt.textContent = '·'; const b = document.createElement('b'); b.textContent = club.linea; que.append(pt, b); }
+      }
+      LIENZO.appendChild(s);
+
+      // El nombre va debajo de la cara: a ~30% del alto del sprite, contando desde abajo
+      // 19 nov (auditoría): 1) el nombre nunca más ancho que la pantalla: achica la letra.
+      // 2) la segunda línea («NUEVO SEGUIDOR · BRONCE I») quedaba cortada por el borde de abajo: si la cinta
+      // se pasa del cuadro, abajo se sube la alerta entera lo justo (el nombre sigue pegado al espíritu).
+      const ubicar = () => {
+        const c = s.querySelector('.cinta'), esc = escC;   // 11 dic: con el tope
+        quien.style.fontSize = '';
+        let f = parseFloat(getComputedStyle(quien).fontSize), n = 0;
+        while (quien.offsetWidth * esc > LZ_W * .94 && f > 10 && n++ < 80) { f *= .96; quien.style.fontSize = f + 'px'; }   // cada línea se mide sola
+        que.style.fontSize = ''; let fq = parseFloat(getComputedStyle(que).fontSize); n = 0;
+        while (que.offsetWidth * esc > LZ_W * .96 && fq > 8 && n++ < 60) { fq *= .95; que.style.fontSize = fq + 'px'; }
+        const top = s.clientHeight - img.offsetHeight * (rg ? 0.12 : 0.30);
+        c.style.top = top + 'px';
+        // 19 nov: en el escenario va al centro; si la segunda línea se pasa del borde de abajo, sube la alerta lo justo
+        s.style.marginTop = '';
+        const sobra = s.offsetTop + oyC + (top + c.offsetHeight / 2 - oyC) * esc - (LZ_H - 8);   // 11 dic: crece desde oyC
+        if (sobra > 0) s.style.marginTop = (parseFloat(getComputedStyle(s).marginTop) - sobra) + 'px';
+      };
+      if (img.complete) ubicar(); else img.onload = ubicar;
+
+      // 1.9.30 · Salta desde abajo, llega arriba estirado, cae y PISA: se aplasta
+      // contra el piso y vuelve con un resorte. Ese golpe dispara la onda, el
+      // polvo, el sacudón y las monedas; después se estampa el nombre.
+      const vh = VH, sube = VH * 30;   // 19 nov: medidas del escenario
+      const ent = MOV.tramos(img, [
+        { transform: `translate(-50%, ${sube}px) scale(.6, 1.2)`, opacity: 0, ms: 380, e: 'cubic-bezier(.15,.75,.35,1)' },
+        { transform: `translate(-50%, ${-sube * .16}px) scale(.94, 1.08)`, opacity: 1, ms: 190, e: 'cubic-bezier(.55,0,.9,.45)' },
+        { transform: 'translate(-50%, 0) scale(1.18, .8)', opacity: 1, r: [360, 15] },
+        { transform: 'translate(-50%, 0) scale(1)', opacity: 1 },
+      ]);
+      const pisa = ent.marcas[2];
+      ent.onfinish = () => {
+        // respira mientras está en pantalla (solo transform; se va con la alerta)
+        img.animate([{ transform: 'translate(-50%, 0) scale(1)' }, { transform: 'translate(-50%, ' + (-0.8 * VH) + 'px) scale(1.02, .98)' }, { transform: 'translate(-50%, 0) scale(1)' }],
+          { duration: 1400, iterations: Infinity, easing: 'ease-in-out' });
+      };
+      // la sombra crece mientras cae, y llega justo cuando pisa
+      sombra.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: pisa - 150, delay: 150, easing: 'ease-in', fill: 'backwards' });
+      // el anillo se traza alrededor de los pies y después se desvanece
+      const aro = s.querySelector('.aro ellipse');
+      aro.animate([{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: .55 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 1500, delay: 250, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'both' });
+      // ---- el golpe al pisar ----
+      MOV.golpe(s, .7 * vh, 300, pisa);
+      const choque = document.createElement('div'); choque.className = 'choque-piso'; s.appendChild(choque);
+      choque.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.35)', opacity: 0 }], { duration: 560, delay: pisa, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = () => choque.remove();
+      for (let i = 0; i < 10; i++) {
+        const p = document.createElement('i'); p.className = 'polvo'; s.appendChild(p);
+        const lado = i % 2 ? 1 : -1, dx = lado * (3 + Math.random() * 10) * vh, dy = -(Math.random() * 2.2) * vh;
+        p.animate([{ transform: 'translate(0, 0) scale(.4)', opacity: .9 }, { transform: `translate(${dx}px, ${dy}px) scale(${1.2 + Math.random() * .8})`, opacity: 0 }],
+          { duration: 520 + Math.random() * 260, delay: pisa, easing: 'cubic-bezier(.15,.7,.35,1)', fill: 'backwards' }).onfinish = () => p.remove();
+      }
+      setTimeout(() => { const r = img.getBoundingClientRect(); monedas(r.left + r.width / 2, r.top + r.height * .6, esUnreal(rg) ? 26 : 12); }, pisa);
+      // ---- el nombre entra (16 dic · 549: elegible en el editor, de fábrica letra por letra) y después la luz lo cruza ----
+      const ent2 = animarNombre(quien, pisa + 110);
+      MOV.golpe(s, .35 * vh, 220, ent2.marca);
+      if (ent2.luz) setTimeout(() => quien.classList.add('luz', 'ya'), ent2.marca + 260);
+      MOV.tramos(que, [{ transform: 'translateY(' + (1.2 * VH) + 'px)', opacity: 0, r: [300, 20] }, { transform: 'none', opacity: 1 }], { delay: ent2.marca + 120 });
+      if (esUnreal(rg)) {
+        festejoUnreal(s);
+        // el brillo violeta late en su propia capa (antes: "filter" en bucle sobre el sprite)
+        const halo = document.createElement('div'); halo.className = 'halo'; s.insertBefore(halo, img);
+        halo.animate([{ transform: 'scale(.9)', opacity: .35 }, { transform: 'scale(1.12)', opacity: 1 }],
+          { duration: 900, delay: 1700, iterations: Math.max(2, Math.ceil((dura - 1700) / 900)), direction: 'alternate', easing: 'ease-in-out' });
+      }
+
+      setTimeout(() => {
+        quien.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.9)' }], { duration: 250, fill: 'forwards' });
+        que.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
+        s.querySelectorAll('.halo').forEach(h => h.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
+        img.getAnimations().forEach(a => a.cancel());
+        // Salida: se agacha (anticipación), salta y cae para abajo
+        MOV.tramos(img, [
+          { transform: 'translate(-50%, 0) scale(1)', ms: 130, e: 'ease-out' },
+          { transform: 'translate(-50%, 0) scale(1.1, .86)', ms: 190, e: 'cubic-bezier(.2,.8,.4,1)' },
+          { transform: `translate(-50%, ${-sube * .12}px) scale(.92, 1.12)`, ms: 400, e: 'cubic-bezier(.5,0,.85,.4)' },
+          { transform: `translate(-50%, ${sube * 1.1}px) scale(.8, 1.2)` },
+        ], { delay: 100, fill: 'forwards' }).onfinish = () => { s.remove(); setTimeout(listo, 250); };
+        sombra.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 300, fill: 'forwards' });
+      }, dura);
+    });
+  }
+
+  // ---------------- de donde salen los seguidores ----------------
+  if (VISTA) {
+    // nada: la app manda los seguidores con postMessage
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.seguidor) encolar(e.data.seguidor); });
+  } else if (DEMO) {
+    // nada: con ?demo los seguidores son inventados (abajo)
+  } else if (DE_TWITCH) {
+    // El bot revisa Twitch y deja los nuevos en una cola numerada. Se pregunta
+    // cada 1,5 s: es local, no pesa, y no depende de una conexion abierta.
+    let desde = null;
+    async function preguntar() {
+      try {
+        const r = await fetch('/seguidor/cola' + (desde === null ? '' : '?desde=' + desde), { cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          // La primera vez solo se toma el numero: lo que paso antes de abrir OBS no se repite
+          if (desde !== null) j.items.forEach(it => encolar(it.nombre, it.foto));
+          desde = j.ultimo;
+        }
+      } catch { }
+      setTimeout(preguntar, 1500);
+    }
+    preguntar();
+  } else {
+    // TikTok: el servidor de overlays empuja los eventos por SSE
+    const es = new EventSource('/eventos');
+    es.onmessage = (m) => {
+      try {
+        const ev = JSON.parse(m.data);
+        if (ev.tipo === 'seguidor' && ev.usuario) encolar(ev.usuario.nombre || ev.usuario.arroba, ev.usuario.foto);
+        else if (ev.tipo === 'club-nivel' && ev.usuario && CFG.avisoClub) encolar(ev.usuario.nombre || ev.usuario.arroba, ev.usuario.foto, { nivel: ev.nivel, clubNombre: ev.clubNombre });   // 16 dic 2026 · 522
+      } catch { }
+    };
+  }
+
+  // 25 nov · ola 4 · seguidor de ejemplo: ?demo&una (UNO a los ~600 ms de cargar, sin repetir) y postMessage({tipo:'demo'}) (la app lo pide cuando quiere)
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.tipo === 'demo') encolar('sofi.plays'); });
+  if (params.has('demo') && params.has('club')) setTimeout(() => encolar('sofi.plays', null, { nivel: 12, clubNombre: 'Los Sofi' }), 600);   // 16 dic 2026 · #495: ?demo&club&avisoClub=1 = una subida de nivel de ejemplo (también con &estiloNivel=compacto)
+  else if (params.has('demo') && params.has('una')) setTimeout(() => encolar('sofi.plays'), 600);
+  else if (params.has('demo')) {
+    const gente = ['sofi.plays', 'el_tano22', 'nachoFN', 'valen_xd', 'kira.ttv', 'juancho_07', 'mili_gg', 'tomi.build'];
+    let vuelta = 0;   // 522: con avisoClub, cada tercer ejemplo es una subida de nivel en el club
+    const tirar = () => { if (CFG.avisoClub && ++vuelta % 3 === 0) encolar('sofi.plays', null, { nivel: 5, clubNombre: 'Los Sofi' }); else encolar(gente[Math.floor(Math.random() * gente.length)]); setTimeout(tirar, 6000); };
+    setTimeout(tirar, 800);
+  }
+  if (['portal', 'neon', 'notificacion', 'premium'].includes(CFG.estiloSeguidor)) precargarPortal();
+  if (CFG.estiloSeguidor === 'premium') cargarAnton();   // con ?estiloSeguidor=portal en el link, el primero no espera las fuentes
+  // 9 dic 2026 · tarjeta 402: muestra (galería). Vista sin eventos: el seguidor de ejemplo lo pide la galería con {skx:'ejemplo'} (o &ejemplo=1). Lo guardado entra por el postMessage {config} de arriba.
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado(ID);
+    SKXM.alEjemplo(() => encolar('sofi.plays'), 5600);
+    SKXM.pintado();
+  }
+</script>
+</body>
+</html>

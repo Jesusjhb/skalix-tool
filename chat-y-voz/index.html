@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Chat unido y lector de voz (borrador, 10 dic 2026). Hechos sacados solo de las páginas que ya existen en el sitio (llms.txt, inicio, descargar, overlays, multistream, privacidad, cambios).
+     ⛔ Sin nombres de personas ni de otras apps. ⛔ El doble directo «se activa a pedido»: nunca «gratis», «Pro» ni precio en esa frase.
+     ⛔ Kick: solo con «Skalix no está afiliado a Kick» y sin fechas. -->
+<title>Chat unido de Twitch y TikTok y lector de voz · Skalix Tool</title>
+<meta name="description" content="El chat de Twitch y TikTok unido, como overlay para OBS, y un bot que lo lee en voz alta. Voces de Google gratis; de IA, algunas gratis y otras con Pro.">
+<link rel="canonical" href="https://skalix.com.ar/chat-y-voz/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/chat-y-voz/">
+<meta property="og:title" content="Chat unido y lector de voz">
+<meta property="og:description" content="Chat de Twitch y TikTok unido para OBS y un bot que lee el chat en voz alta. Cómo se activa y cómo se pone en OBS.">
+<meta property="og:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Skalix Tool: app gratis para Windows para streamers de Twitch y TikTok.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta name="theme-color" content="#08060f">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://skalix.com.ar/chat-y-voz/#pagina",
+      "url": "https://skalix.com.ar/chat-y-voz/",
+      "name": "Chat unido y lector de voz",
+      "description": "El chat de Twitch y TikTok unido, como overlay para OBS, y un bot que lo lee en voz alta. Voces de Google gratis; de IA, algunas gratis y otras con Pro.",
+      "inLanguage": "es",
+      "datePublished": "2026-12-10",
+      "dateModified": "2026-12-21",
+      "isPartOf": {
+        "@id": "https://skalix.com.ar/#web"
+      },
+      "about": {
+        "@id": "https://skalix.com.ar/#app"
+      },
+      "primaryImageOfPage": "https://skalix.com.ar/img/og/inicio.jpg?v=3"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Skalix Tool",
+          "item": "https://skalix.com.ar/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Chat unido y lector de voz",
+          "item": "https://skalix.com.ar/chat-y-voz/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): fuentes servidas desde /fuentes. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/video-web.css">
+<link rel="stylesheet" href="/charla.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script src="/charla.js" defer></script>
+<script src="/recorrido.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* Chat unido y lector de voz. Lo común está en /estilo.css (mismas piezas que /aitum-vertical-obs/). */
+.hero { position: relative; padding: 88px 24px 0; overflow-x: clip; }
+.hero::after { content: ""; position: absolute; left: 50%; bottom: -120px; width: 1100px; max-width: 100vw; height: 320px; transform: translateX(-50%);
+               background: radial-gradient(closest-side, rgba(149, 0, 255, .22), transparent); pointer-events: none; z-index: -1; }
+.tarjeta { position: relative; max-width: 1344px; margin-inline: auto; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16);
+           display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 40px; align-items: center; padding: 64px 48px; }
+.texto { min-width: 0; }
+.hero h1 { margin: 28px 0 0; font: 600 clamp(36px, 4.2vw, 62px)/1.04 var(--display); letter-spacing: -.035em; color: var(--text-100); text-wrap: balance; }
+.bajada { margin: 24px 0 0; max-width: 48ch; font: 400 19px/1.5 var(--sans); color: var(--text-200); }
+.acciones { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+.hero .btn-1 { height: 56px; padding: 0 28px; font-size: 18px; }
+.escena { min-width: 0; display: grid; place-items: center; }
+.escena img { width: min(100%, 300px); height: auto; filter: drop-shadow(0 30px 60px rgba(149, 0, 255, .55)); }
+.falta { margin: 44px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.pieza { padding: 26px 26px 28px; }
+.ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: rgba(149, 0, 255, .12); border: 1px solid rgba(177, 68, 255, .38);
+      box-shadow: 0 0 22px -10px rgba(149, 0, 255, .9); }
+.ic svg { width: 26px; height: 26px; fill: none; stroke: var(--accent-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pieza h3 { margin: 18px 0 0; font: 600 20px/1.25 var(--sans); color: var(--text-100); }
+.pieza p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.pasos-m { list-style: none; margin: 40px auto 0; padding: 0; display: grid; gap: 16px; text-align: left; max-width: 1080px; }
+.paso { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 24px; align-items: start; padding: 24px 26px; }
+.paso > b { font: 600 34px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); }
+.paso h3 { margin: 0; font: 600 19px/1.3 var(--sans); color: var(--text-100); }
+.paso p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.ruta { display: inline-block; margin-top: 12px; padding: 7px 11px; border-radius: 8px; background: var(--bg-000); border: 1px solid var(--line-200);
+        font: 400 13px/1.45 var(--mono); color: var(--text-200); }
+.texto-largo { max-width: 1080px; margin: 28px auto 0; text-align: left; display: grid; gap: 16px; }
+.texto-largo p { margin: 0; font-size: 17px; line-height: 1.6; color: var(--text-200); max-width: 70ch; }
+.correo { display: inline-block; margin: 28px auto 0; font: 600 clamp(20px, 5.4vw, 34px)/1.2 var(--display); letter-spacing: -.02em; color: var(--text-100); overflow-wrap: anywhere; }
+.con-skalix { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+              padding: 22px 26px; border-radius: 14px; background: var(--accent-soft); border: 1px solid rgba(177, 68, 255, .38); text-align: left; }
+.con-skalix p { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--text-100); max-width: 62ch; }
+.nota { max-width: 1080px; margin: 24px auto 0; text-align: left; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.dos-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 980px) {
+  .tarjeta { grid-template-columns: minmax(0, 1fr); padding: 44px 24px 40px; gap: 28px; }
+  .escena img { width: min(60%, 200px); }
+  .falta, .dos-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .hero { padding: 84px 12px 0; }
+  .tarjeta { padding: 32px 18px 32px; border-radius: 18px; }
+  .hero h1 { font-size: clamp(30px, 8.6vw, 42px); }
+  .bajada { font-size: 17.5px; }
+  .hero .btn-1 { width: 100%; }
+  .paso { padding: 20px 18px; gap: 16px; grid-template-columns: 36px minmax(0, 1fr); }
+  .paso > b { font-size: 26px; }
+  .ruta { overflow-wrap: anywhere; }
+}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/. -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/video-web.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<header class="hero">
+  <div class="tarjeta">
+    <div class="texto">
+      <span class="insignia">Chat <i></i> Voz</span>
+      <h1>Chat unido y lector de voz</h1>
+      <p class="bajada">El chat de Twitch y el de TikTok en un solo lugar, y un bot que lo lee en voz alta mientras juegas.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="#obs">Ponerlo en OBS</a>
+        <a class="enlace" href="#voz">El bot de voz <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <div class="escena"><img src="/img/papoi-saludando.webp" width="300" height="300" alt="Papoi, la mascota de Skalix, saludando"></div>
+  </div>
+</header>
+
+<main id="contenido">
+  <section class="seccion" id="chat">
+    <div class="ancho centro">
+      <span class="ceja rev">Chat unido</span>
+      <h2 class="rev">Twitch y TikTok en un solo chat</h2>
+      <div class="texto-largo rev">
+        <p>El chat de Twitch y el de TikTok llegan al mismo lugar. Cada mensaje lleva el logo de su plataforma, y en el medio salen los seguidores, subs y regalos. Tiene la moderación de Twitch.</p>
+        <p>También hay un overlay de chat unificado para OBS: un panel de 440 × 760 que muestra los dos chats juntos en tu directo. Es de los overlays gratis.</p>
+      </div>
+      <figure class="vweb rev" data-vid="1" data-estado="quieto">
+        <div class="vweb-marco"><video muted loop playsinline preload="none" width="720" height="450" poster="/img/vid/1-chat-unido.webp" aria-label="El chat de Twitch y el de TikTok llegando juntos al mismo lugar"><source src="/img/vid/1-chat-unido.mp4" type="video/mp4"></video><button class="vweb-b" type="button" aria-label="Reproducir el video"><svg class="i-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8L19 12z"/></svg></button></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="seccion" id="obs">
+    <div class="ancho centro">
+      <span class="ceja rev">En OBS</span>
+      <h2 class="rev">Cómo poner el chat en tu directo</h2>
+      <ol class="pasos-m">
+        <li class="tarj paso rev"><b>1</b>
+          <div><h3>Abre Overlays en Skalix Tool</h3><p>Elige «Chat unificado» y toca Copiar. La app te dice el tamaño que va.</p></div>
+        </li>
+        <li class="tarj paso rev"><b>2</b>
+          <div><h3>Agrega una fuente en OBS</h3><p>En Fuentes toca +, elige Navegador y pega el link. Pon el tamaño que te dijo la app.</p><span class="ruta">Fuentes → + → Navegador → pegar el link</span></div>
+        </li>
+        <li class="tarj paso rev"><b>3</b>
+          <div><h3>Prueba que se vea</h3><p>Escribe un mensaje en tu chat y mira que salga. Si usas TikTok LIVE Studio, agrega una fuente Link con el mismo link.</p></div>
+        </li>
+      </ol>
+      <p class="nota rev">Más overlays y cómo ponerlos: <a class="enlace" href="/overlays-para-obs/">galería de overlays para OBS</a>. Con LIVE Studio: <a class="enlace" href="/tiktok-live-studio/">guía de TikTok LIVE Studio</a>.</p>
+    </div>
+  </section>
+
+  <section class="seccion" id="voz">
+    <div class="ancho centro">
+      <span class="ceja rev">Bot de voz</span>
+      <h2 class="rev">Un bot que lee el chat en voz alta</h2>
+      <div class="texto-largo rev">
+        <p>El bot lee los mensajes del chat mientras juegas, para que no tengas que mirar la pantalla. Funciona con el chat de Twitch y con el de TikTok. Si conectaste Twitch, el bot empieza a leer cuando abres OBS desde la app. Si transmites solo en TikTok, lee el chat de TikTok sin configurar nada más.</p>
+        <p>Tú eliges por dónde suena: por los parlantes de tu PC o por OBS. En «Automático» suena por los parlantes si no usas OBS, y por OBS si lo conectas.</p>
+      </div>
+      <figure class="vweb rev" data-vid="2" data-estado="quieto">
+        <div class="vweb-marco"><video muted loop playsinline preload="none" width="720" height="450" poster="/img/vid/2-bot-lee-el-chat.webp" aria-label="El bot de Skalix leyendo en voz alta un mensaje del chat"><source src="/img/vid/2-bot-lee-el-chat.mp4" type="video/mp4"></video><button class="vweb-b" type="button" aria-label="Reproducir el video"><svg class="i-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8L19 12z"/></svg></button></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="seccion" id="voces">
+    <div class="ancho centro">
+      <span class="ceja rev">Las voces</span>
+      <h2 class="rev">Qué voces puedes usar</h2>
+      <div class="falta">
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></span>
+          <h3>Voces gratis</h3><p>Las voces de Google son gratis. También hay voces de Windows, de Microsoft Edge y de TikTok.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>
+          <h3>Voces de IA</h3><p>Algunas voces de IA son gratis y el resto son de Skalix Pro. Las voces de IA tienen un tope de uso por día.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          <h3>A dónde va el texto</h3><p>Según la voz, el texto lo genera tu PC o lo procesa un servicio de afuera. Está explicado voz por voz en la <a class="enlace" href="/privacidad/">página de privacidad</a>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="activar">
+    <div class="ancho centro">
+      <span class="ceja rev">En la app</span>
+      <h2 class="rev">Cómo se activa</h2>
+      <ol class="pasos-m">
+        <li class="tarj paso rev"><b>1</b>
+          <div><h3>Conecta tu chat</h3><p>Conecta Twitch o TikTok en Skalix Tool. El bot lee el chat de las plataformas que tengas conectadas.</p></div>
+        </li>
+        <li class="tarj paso rev"><b>2</b>
+          <div><h3>Elige una voz</h3><p>Entra a la sección Voces, busca una voz y pruébala. Ahí también eliges por dónde suena.</p><span class="ruta">Skalix Tool → Voces</span></div>
+        </li>
+        <li class="tarj paso rev"><b>3</b>
+          <div><h3>Cuida lo que se lee</h3><p>En Voces › Avanzado está la pausa de voces mientras hablas, que viene encendida. Lo que se leyó queda guardado 48 horas en tu PC, por si hace falta revisarlo.</p><span class="ruta">Voces › Avanzado</span></div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="panel cierre rev">
+      <h2>¿Lo pruebas?</h2>
+      <p>Para Windows 10 y 11. Sin cuenta ni correo.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="/descargar/">Qué pasa después de descargar <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="letra-chica"><span class="ver">v1.9.167</span> · <span class="peso">269 MB</span> · Windows 10 y 11</p>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/aitum-vertical-obs/">Aitum Vertical en OBS</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD del inicio. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Versión y peso del instalador: salen del último release de GitHub.
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var v = String(j.tag_name).replace(/^v/i, '');
+      document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+      var exe = (j.assets || []).filter(function (a) { return a && a.name === 'SkalixTool-Instalador.exe'; })[0];
+      if (exe && exe.size > 0) {
+        var mb = Math.round(exe.size / 1048576);
+        document.querySelectorAll('.peso').forEach(function (e) { e.textContent = mb + ' MB'; });
+      }
+    })
+    .catch(function () { });
+
+  // Revelado al bajar, con red de seguridad: nunca texto invisible.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function todo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+    if (QUIETO || !('IntersectionObserver' in window)) { todo(); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('visto'); ojo.unobserve(x.target); } });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: .06 });
+    cajas.forEach(function (e) { ojo.observe(e); });
+    setTimeout(function () {
+      if (document.hidden) return;
+      var aLaVista = cajas.filter(function (e) { var r = e.getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; });
+      if (aLaVista.some(function (e) { return !e.classList.contains('visto'); })) { todo(); document.documentElement.classList.remove('anim'); }
+    }, 2500);
+  })();
+</script>
+
+</body>
+</html>

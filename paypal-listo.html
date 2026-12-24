@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Skalix · Suscripción</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { background: #0d0b14; color: #f3f0fa; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+  .tarjeta { max-width: 440px; width: 100%; background: #171324; border: 1px solid #2b2540; border-radius: 18px; padding: 36px 30px; text-align: center; }
+  .marca { font-weight: 700; letter-spacing: .04em; color: #9500FF; font-size: 15px; margin-bottom: 18px; }
+  h1 { font-size: 24px; margin: 0 0 12px; }
+  p { margin: 0; line-height: 1.55; color: #c9c3da; font-size: 16px; }
+</style>
+</head>
+<body>
+<main class="tarjeta">
+  <div class="marca">SKALIX</div>
+  <h1 id="titulo">No se cobró nada</h1>
+  <p id="texto">Puedes cerrar esta pestaña y volver a Skalix Tool cuando quieras.</p>
+</main>
+<script>
+  // Solo ?r=ok muestra el mensaje de éxito; cualquier otro valor se trata como cancelado.
+  if (new URLSearchParams(location.search).get('r') === 'ok') {
+    document.getElementById('titulo').textContent = 'Listo, tu suscripción quedó hecha';
+    document.getElementById('texto').textContent = 'Vuelve a Skalix Tool: tu Pro se activa solo en un minuto. Si ya tenías Pro pagado, el primer cobro llega el último día de ese Pro.';
+  }
+</script>
+</body>
+</html>

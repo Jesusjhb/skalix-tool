@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- TikTok LIVE Studio (15 nov 2026, pedido de Chucho tras la revisión de búsquedas: "tiktok live studio" 12.100/mes en México,
+     dificultad 20; "descargar tiktok live studio" 170). Guía de LIVE Studio; la comparación con OBS y el paso a paso de la PC
+     viven en /live-tiktok-desde-pc/ y /multistream-twitch-tiktok/: esta los enlaza, no los repite.
+     Fuentes oficiales (leídas el 15 nov 2026): FAQ de LIVE Studio (act. 19 ago 2026: Windows y macOS, tabla de requisitos,
+     prueba de 2 LIVE de 25 min en la primera semana, "no cambiamos tu alcance por usar LIVE Studio u OBS", silenciar en el chat),
+     Troubleshooting guide (act. 19 ago 2026: mínimo = cámara a 720p 30 fps, recomendado = 1080p 60 fps; captura de juego >
+     ventana > pantalla; las fuentes de navegador gastan recursos; cuadros perdidos = casi siempre la red), Install and start
+     (act. 4 mar 2026: Importar de otra herramienta / Configurar ahora) y Apply for LIVE access (acceso según antigüedad de la
+     cuenta, LIVE recientes y seguidores, cambia por país).
+     ⛔ Nunca decir que Skalix Tool da el acceso a LIVE. ⛔ No inventar nombres de botones en español: la app los traduce por país.
+     ⛔ Las alertas de regalos y varios overlays son de Skalix Pro. -->
+<title>TikTok LIVE Studio: qué es, cómo descargarlo y usarlo · Skalix Tool</title>
+<meta name="description" content="Qué es TikTok LIVE Studio, qué PC pide, cómo descargarlo y conseguir acceso, cómo configurarlo y qué hacer si se corta o no tienes acceso.">
+<link rel="canonical" href="https://skalix.com.ar/tiktok-live-studio/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/tiktok-live-studio/">
+<meta property="og:title" content="TikTok LIVE Studio, paso a paso">
+<meta property="og:description" content="Qué PC pide, cómo descargarlo y conseguir acceso, cómo sumar juegos y overlays, y qué hacer si se corta.">
+<meta property="og:image" content="https://skalix.com.ar/img/og/tiktok-live-studio.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TikTok LIVE Studio, paso a paso: un monitor con un directo vertical y su chat.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://skalix.com.ar/img/og/tiktok-live-studio.jpg?v=2">
+<meta name="theme-color" content="#08060f">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://skalix.com.ar/tiktok-live-studio/#pagina",
+      "url": "https://skalix.com.ar/tiktok-live-studio/",
+      "name": "TikTok LIVE Studio: qué es, cómo descargarlo y usarlo",
+      "inLanguage": "es",
+      "datePublished": "2026-11-15",
+      "dateModified": "2026-12-21",
+      "isPartOf": { "@id": "https://skalix.com.ar/#web" },
+      "primaryImageOfPage": "https://skalix.com.ar/img/ms/gameplay-tiktok.jpg"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Skalix Tool", "item": "https://skalix.com.ar/" },
+        { "@type": "ListItem", "position": 2, "name": "TikTok LIVE Studio", "item": "https://skalix.com.ar/tiktok-live-studio/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "¿Qué es TikTok LIVE Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Es el programa de TikTok para hacer LIVE desde la PC, para Windows y macOS. Hace cosas parecidas a OBS: juntas el juego, la cámara y otras fuentes, y transmites a TikTok entrando con tu cuenta, sin clave." } },
+        { "@type": "Question", "name": "¿Dónde se descarga TikTok LIVE Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Solo en la web de TikTok: tiktok.com/studio/download. No lo bajes de páginas de descargas." } },
+        { "@type": "Question", "name": "¿Qué PC necesito para TikTok LIVE Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "En Windows, lo mínimo es un Intel Core i3 de 9.ª generación o un AMD Ryzen 5 3000, una GeForce GTX 10 o una AMD Radeon, y 8 GB de memoria. Con eso tienes lo básico: cámara a 720p y 30 fps. Para 1080p a 60 fps, TikTok recomienda bastante más, por ejemplo una RTX 20 y 16 GB." } },
+        { "@type": "Question", "name": "¿Por qué no tengo acceso a LIVE Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "El acceso lo da TikTok según tu cuenta y tu país: mira cuánto tiene la cuenta, tus LIVE recientes y tus seguidores. Al entrar a LIVE Studio ves en gris lo que te falta. Si todavía no haces LIVE en el celular, lo más probable es que no tengas acceso." } },
+        { "@type": "Question", "name": "¿Por qué me quitaron el acceso a LIVE Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "El acceso empieza como una prueba. Para no perderlo, TikTok pide hacer al menos dos LIVE de 25 minutos durante la primera semana. Si se vence, puedes volver a pedirlo cuando cumplas los requisitos." } },
+        { "@type": "Question", "name": "¿TikTok muestra menos mi LIVE si uso OBS en vez de LIVE Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "TikTok dice que no cambia el alcance de tu LIVE por la herramienta que uses, sea LIVE Studio u OBS." } },
+        { "@type": "Question", "name": "¿Puedo poner los overlays de Skalix Tool en LIVE Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sí. En Skalix Tool tocas Copiar en el overlay y en LIVE Studio agregas una fuente Link (puede decir Enlace) con ese link. El chat, las alertas y el bot de voz funcionan igual." } }
+      ]
+    }
+  ]
+}
+</script>
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): fuentes servidas desde /fuentes. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/charla.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script src="/charla.js" defer></script>
+<script src="/recorrido.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* TikTok LIVE desde la PC. Lo común está en /estilo.css y las preguntas en /charla.css. */
+:root { --live: #ff4d6a; --tk: #fe2c55; }
+
+/* ---------- arriba: tarjeta dividida con el monitor ---------- */
+.hero { position: relative; padding: 88px 24px 0; overflow-x: clip; }
+.hero::after { content: ""; position: absolute; left: 50%; bottom: -120px; width: 1100px; height: 320px; transform: translateX(-50%);
+               background: radial-gradient(closest-side, rgba(149, 0, 255, .22), transparent); pointer-events: none; z-index: -1; }
+.tarjeta { position: relative; max-width: 1344px; margin-inline: auto; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16);
+           display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 40px; align-items: center; padding: 64px 48px; }
+.texto { min-width: 0; }
+.hero h1 { margin: 28px 0 0; font: 600 clamp(36px, 4.2vw, 62px)/1.04 var(--display); letter-spacing: -.035em; color: var(--text-100); text-wrap: balance; }
+.bajada { margin: 24px 0 0; max-width: 44ch; font: 400 19px/1.5 var(--sans); color: var(--text-200); }
+.acciones { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+.hero .btn-1 { height: 56px; padding: 0 28px; font-size: 18px; }
+
+.escena { position: relative; min-width: 0; padding: 8px 0 0; }
+.haz { position: absolute; left: 50%; bottom: calc(100% - 20px); width: 2px; height: 420px; transform: translateX(-50%);
+       background: linear-gradient(to bottom, rgba(196, 140, 255, .5), #d9b6ff 70%, #fff);
+       box-shadow: 0 0 10px 2px rgba(149, 0, 255, .7), 0 0 34px 8px rgba(149, 0, 255, .35); pointer-events: none; }
+/* el monitor: marco, pantalla, cuello y base */
+.monitor { position: relative; z-index: 1; width: min(100%, 600px); margin-inline: auto; aspect-ratio: 16 / 10.4; padding: 14px; border-radius: 20px;
+           background: linear-gradient(170deg, #241d33, #100c18 60%); border: 1px solid rgba(220, 190, 255, .24);
+           box-shadow: 0 50px 100px -40px rgba(149, 0, 255, .85), inset 0 1px 0 rgba(255, 255, 255, .1); }
+.pantalla { position: relative; height: 100%; border-radius: 9px; overflow: hidden; display: grid; place-items: center;
+            background: radial-gradient(ellipse at 50% 55%, #1c1033, #08060f 72%); border: 1px solid rgba(0, 0, 0, .6); }
+.pantalla::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, .05), transparent 40%); pointer-events: none; z-index: 3; }
+.cuello { width: 16%; height: 44px; margin: -2px auto 0; background: linear-gradient(to bottom, #1a1525, #0d0a14); border-inline: 1px solid rgba(220, 190, 255, .12); }
+.base { width: 42%; height: 12px; margin: 0 auto; border-radius: 8px; background: linear-gradient(#211a2e, #120e1a); border: 1px solid rgba(220, 190, 255, .18);
+        box-shadow: 0 14px 40px rgba(149, 0, 255, .55); }
+/* el directo vertical adentro del monitor */
+.lienzo { position: relative; height: 100%; aspect-ratio: 9 / 16; border-radius: 6px; overflow: hidden; background: #000; container-type: inline-size; }
+.lienzo .juego { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lienzo::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                 background: linear-gradient(to bottom, rgba(0, 0, 0, .55), transparent 24%, transparent 70%, rgba(0, 0, 0, .55)); }
+.lienzo .rotulo { position: absolute; z-index: 2; left: 6%; top: 4%; right: 6%; display: flex; align-items: center; justify-content: space-between; }
+.vivo { display: inline-flex; align-items: center; gap: 2.6cqi; height: 9cqi; padding: 0 4cqi; border-radius: 2.6cqi; background: #d81f43;
+        font: 700 4.6cqi/1 var(--sans); letter-spacing: .06em; color: #fff; white-space: nowrap; }
+.vivo::before { content: ""; width: 2.6cqi; height: 2.6cqi; border-radius: 50%; background: #fff; }
+.anim .vivo::before { animation: late 1.6s ease-in-out infinite; }
+@keyframes late { 50% { opacity: .25; } }
+.medida { font: 400 5cqi/1 var(--mono); color: rgba(255, 255, 255, .8); }
+/* el chat de vidrio, como los comentarios de un LIVE */
+.chat-vidrio { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 52%; padding: 0 5% 6%; display: flex; flex-direction: column; justify-content: flex-end;
+               -webkit-mask-image: linear-gradient(to top, #000 62%, transparent); mask-image: linear-gradient(to top, #000 62%, transparent); }
+.chat-vidrio::before { content: ""; position: absolute; inset: 0; z-index: -1;
+                       background: linear-gradient(to top, rgba(10, 8, 18, .62), rgba(10, 8, 18, .18) 70%, transparent);
+                       -webkit-backdrop-filter: blur(6px) saturate(130%); backdrop-filter: blur(6px) saturate(130%); }
+.chat-vidrio ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.6cqi; }
+.msj { display: flex; align-items: flex-start; gap: 3cqi; padding: 2.4cqi 3.4cqi; border-radius: 4.5cqi;
+       background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .16);
+       -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+       font: 500 5.4cqi/1.3 var(--sans); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.anim .msj { animation: sube 450ms var(--curva) both; }
+@keyframes sube { from { opacity: 0; transform: translateY(40%) scale(.96); } to { opacity: 1; transform: none; } }
+.msj .av { flex: none; width: 9.5cqi; height: 9.5cqi; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 4.8cqi; background: rgba(254, 44, 85, .45); }
+.msj b { display: block; font-weight: 700; color: #ff9cb0; }
+.msj.regalo { background: linear-gradient(90deg, rgba(255, 197, 61, .30), rgba(255, 255, 255, .08)); border-color: rgba(255, 197, 61, .45); }
+.msj.regalo em { font-style: normal; font-weight: 700; color: #ffd36b; }
+/* la alerta de regalos de verdad (overlay de la app), saliendo del monitor */
+/* la tarjeta de la alerta va centrada en su lienzo de 1000 × 340: la caja se corre a la derecha para que asome fuera del monitor */
+.alerta-sale { position: absolute; z-index: 4; right: -24%; top: 17%; width: 88%; aspect-ratio: 1000 / 340; pointer-events: none; --k: .6;
+               filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .55)); }
+.alerta-sale iframe { position: absolute; left: 0; top: 0; width: 1000px; height: 340px; border: 0; transform-origin: 0 0; transform: scale(var(--k)); background: transparent; }
+.pie-foto { margin: 18px 0 0; text-align: center; font-size: 13.5px; color: var(--text-300); }
+
+/* ---------- antes de empezar ---------- */
+.falta { margin: 44px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.pieza { padding: 26px 26px 28px; }
+.ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: rgba(149, 0, 255, .12); border: 1px solid rgba(177, 68, 255, .38);
+      box-shadow: 0 0 22px -10px rgba(149, 0, 255, .9); }
+.ic svg { width: 26px; height: 26px; fill: none; stroke: var(--accent-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pieza h3 { margin: 18px 0 0; font: 600 20px/1.25 var(--sans); color: var(--text-100); }
+.pieza p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+
+/* ---------- dos caminos ---------- */
+.caminos { margin-top: 44px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; text-align: left; }
+.camino { padding: 34px 32px 30px; display: flex; flex-direction: column; }
+.camino h3 { margin: 0; font: 600 clamp(26px, 2.6vw, 36px)/1.1 var(--display); letter-spacing: -.025em; color: var(--text-100); }
+.camino > p { margin: 12px 0 0; font-size: 16.5px; line-height: 1.55; color: var(--text-200); max-width: 46ch; }
+.camino .ui { margin-top: 26px; height: 230px; }
+/* las dos ventanitas del mismo alto, así las listas de abajo quedan parejas */
+.camino .ui-cuerpo { height: calc(100% - 28px); }
+.camino .ui-ancho { aspect-ratio: auto; }
+.camino .ui-mini { aspect-ratio: auto; height: 150px; }
+.puntos { list-style: none; margin: 24px 0 0; padding: 0; display: grid; }
+.puntos li { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--line-100); font-size: 16px; color: var(--text-100); }
+.puntos li:first-child { border-top: 0; }
+.puntos i { position: relative; flex: none; width: 26px; height: 26px; border-radius: 8px; }
+.puntos .si i { background: var(--accent); box-shadow: 0 0 14px rgba(149, 0, 255, .6); }
+.puntos .si i::after { content: ""; position: absolute; left: 9px; top: 5px; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+.puntos .no i { background: var(--bg-300); border: 1px solid var(--line-200); }
+.puntos .no i::after { content: ""; position: absolute; left: 7px; right: 7px; top: 11px; height: 2px; border-radius: 2px; background: var(--text-300); }
+.puntos .no { color: var(--text-200); }
+.camino .enlace { margin-top: 22px; }
+
+/* las ventanitas (mismo dibujo que en multistream) */
+.ui { position: relative; border-radius: 12px; background: #0d0a15; border: 1px solid var(--line-200); overflow: hidden;
+      font: 500 12.5px/1.3 var(--sans); color: var(--text-200); box-shadow: var(--shadow-raised); }
+.ui-barra { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: var(--bg-100); border-bottom: 1px solid var(--line-100);
+            font: 500 11.5px/1 var(--sans); color: var(--text-300); }
+.ui-barra i { width: 8px; height: 8px; border-radius: 50%; background: var(--bg-400); }
+.ui-barra span { margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-cuerpo { padding: 12px; display: grid; gap: 8px; }
+.ui-lado { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
+.ui-nav { padding: 8px 6px; border-right: 1px solid var(--line-100); display: grid; gap: 2px; align-content: start; }
+.ui-nav span { padding: 6px 8px; border-radius: 6px; font-size: 11.5px; color: var(--text-300); }
+.ui-nav span.si { background: var(--accent-soft); color: var(--text-100); }
+.ui-fila { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px; }
+.ui-fila > span:first-child { color: var(--text-300); font-size: 11.5px; }
+.ui-valor { height: 26px; padding: 0 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-radius: 7px;
+            background: var(--bg-000); border: 1px solid var(--line-200); font: 400 11.5px/1 var(--mono); color: var(--text-100); white-space: nowrap; overflow: hidden; }
+.ui-valor em { font-style: normal; color: var(--text-300); }
+.ui-boton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 7px; justify-self: start;
+            background: var(--bg-300); border: 1px solid var(--line-200); font: 600 11.5px/1 var(--sans); color: var(--text-100); white-space: nowrap; }
+.ui-boton.a { background: var(--accent); border-color: transparent; color: #fff; }
+.ui-panel { border-radius: 8px; border: 1px solid var(--line-100); background: var(--bg-100); padding: 8px; display: grid; gap: 6px; align-content: start; }
+.ui-panel > span { font-size: 11px; color: var(--text-300); }
+.ui-panel .raya { height: 8px; border-radius: 4px; background: var(--bg-300); }
+.ui-panel .raya.c { width: 64%; }
+.ui-tres { display: grid; grid-template-columns: 1fr 1fr 0.9fr; gap: 8px; }
+.ui-studio { display: grid; grid-template-columns: .8fr 1.6fr .9fr; gap: 8px; }
+.ui-mini { aspect-ratio: 9 / 16; border-radius: 6px; background: #000 center / cover no-repeat; }
+.ui-ancho { aspect-ratio: 16 / 10; border-radius: 6px; background: #000 center / cover no-repeat; }
+.ui-dos { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: start; }
+.ui-lista { display: grid; gap: 6px; }
+.ui-lista .ui-boton { justify-self: stretch; justify-content: flex-start; }
+.ui-cab { display: flex; align-items: center; justify-content: space-between; font: 600 12px/1 var(--sans); color: var(--text-100); }
+.ui-rec { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--bg-300); border: 1px solid var(--line-200); }
+.ui-rec::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--live); }
+.ui-mini-alerta { display: grid; place-items: center; gap: 4px; padding: 8px 6px; border-radius: 8px; background: rgba(149, 0, 255, .14); border: 1px solid var(--accent-line);
+                  font: 600 10.5px/1.2 var(--sans); color: var(--text-100); text-align: center; }
+.ui-mini-alerta svg { width: 22px; height: 22px; fill: none; stroke: var(--accent-text); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* lo que hay que tocar */
+.foco { position: relative; outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 7px;
+        box-shadow: 0 0 0 6px rgba(149, 0, 255, .16), 0 0 22px rgba(149, 0, 255, .55); }
+.anim .foco { animation: foco 2.4s var(--curva) infinite; }
+@keyframes foco { 0%, 100% { box-shadow: 0 0 0 4px rgba(149, 0, 255, .12), 0 0 16px rgba(149, 0, 255, .35); }
+                  50% { box-shadow: 0 0 0 8px rgba(149, 0, 255, .22), 0 0 30px rgba(149, 0, 255, .7); } }
+.ui-rec.foco { border-radius: 50%; }
+
+/* ---------- paso a paso con pestañas ---------- */
+.pestanas { margin: 36px auto 0; display: inline-flex; gap: 4px; padding: 5px; border-radius: 999px; background: var(--bg-200); border: 1px solid var(--line-200); }
+.pestanas button { height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: transparent; cursor: pointer;
+                   font: 600 15px/1 var(--sans); color: var(--text-200); transition: background-color 200ms var(--curva), color 200ms var(--curva); }
+.pestanas button:hover { color: var(--text-100); }
+.pestanas button[aria-selected="true"] { background: var(--accent); color: #fff; box-shadow: var(--glow-accent); }
+.pasos-m { list-style: none; margin: 32px auto 0; padding: 0; display: grid; gap: 16px; text-align: left; max-width: 1080px; }
+.pasos-m[hidden] { display: none; }
+.anim .pasos-m.cambia { animation: aparece 450ms var(--curva) both; }
+@keyframes aparece { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.paso { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 360px); gap: 24px; align-items: center; padding: 24px 26px; }
+.paso > b { align-self: start; font: 600 34px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); }
+.paso h3 { margin: 0; font: 600 19px/1.3 var(--sans); color: var(--text-100); }
+.paso p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.ruta { display: inline-block; margin-top: 12px; padding: 7px 11px; border-radius: 8px; background: var(--bg-000); border: 1px solid var(--line-200);
+        font: 400 13px/1.45 var(--mono); color: var(--text-200); }
+.con-skalix { max-width: 1080px; margin: 18px auto 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+              padding: 18px 24px; border-radius: 14px; background: var(--accent-soft); border: 1px solid rgba(177, 68, 255, .38); text-align: left; }
+.con-skalix p { margin: 0; font-size: 15.5px; line-height: 1.5; color: var(--text-100); max-width: 62ch; }
+.con-skalix[hidden] { display: none; }
+
+/* ---------- lo que suma Skalix Tool ---------- */
+.mosaico { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; gap: 20px; text-align: left; }
+.bloque { position: relative; padding: 26px 26px 26px; display: flex; flex-direction: column; overflow: hidden; }
+.bloque.grande { grid-row: span 2; padding: 32px 32px 0; }
+.bloque.ancha { grid-column: span 2; }   /* 9 dic: sin el contador de cofres quedan 3 tarjetas chicas; la del bot cierra la fila */
+.bloque h3 { margin: 0; font: 600 20px/1.25 var(--sans); color: var(--text-100); }
+.bloque.grande h3 { font: 600 clamp(26px, 2.6vw, 36px)/1.1 var(--display); letter-spacing: -.025em; }
+.bloque p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--text-200); }
+.bloque .enlace { margin-top: 14px; font-size: 14.5px; }
+.pro { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-left: 8px; vertical-align: 3px; border-radius: 999px;
+       background: var(--accent-soft); border: 1px solid var(--accent-line); font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.bloque .ic { margin-bottom: 18px; }
+/* el chat unido, dibujado */
+.chat-unido { margin: 26px 0 0; flex: 1; display: flex; flex-direction: column; border-radius: 14px 14px 0 0; border: 1px solid var(--accent-line); border-bottom: 0;
+              background: #0d0a15; box-shadow: 0 0 40px -16px rgba(149, 0, 255, .8); overflow: hidden; min-height: 300px; }
+.chat-unido .ui-barra { flex: none; }
+.chat-unido ol { list-style: none; margin: 0; padding: 14px 16px 18px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; flex: 1; overflow: hidden;
+                 -webkit-mask-image: linear-gradient(to top, #000 75%, transparent); mask-image: linear-gradient(to top, #000 75%, transparent); }
+.chat-unido li { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--text-100); }
+.anim .chat-unido li { animation: sube 450ms var(--curva) both; }
+.chat-unido .tag { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 6px; font: 700 11.5px/1 var(--sans); color: #fff; }
+.tag.tk { background: #d81f43; } .tag.tw { background: #9146ff; }
+.chat-unido b { font-weight: 600; color: var(--text-200); }
+.chat-unido li.regalo span:last-child { color: #ffd36b; }
+/* íconos animados de las chicas */
+.anim .bloque .ic svg { animation: late-ic 3.2s var(--curva) infinite; }
+.bloque:nth-child(3) .ic svg { animation-delay: .8s; } .bloque:nth-child(4) .ic svg { animation-delay: 1.6s; }
+@keyframes late-ic { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-3px) scale(1.08); } 90% { transform: none; } }
+.ondas { margin-top: auto; padding-top: 18px; display: flex; align-items: center; gap: 4px; height: 52px; }
+.ondas i { width: 5px; border-radius: 3px; background: linear-gradient(to top, var(--accent), #c99bff); height: 30%; }
+.anim .ondas i { animation: onda 1.1s ease-in-out infinite; }
+.ondas i:nth-child(2n) { animation-delay: .15s; } .ondas i:nth-child(3n) { animation-delay: .3s; } .ondas i:nth-child(5n) { animation-delay: .45s; }
+@keyframes onda { 50% { height: 100%; } }
+.regalo-dib { margin-top: auto; padding-top: 18px; }
+.regalo-dib { display: flex; align-items: center; gap: 12px; }
+.regalo-dib span { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; font-size: 26px;
+                   background: rgba(255, 197, 61, .12); border: 1px solid rgba(255, 197, 61, .5); box-shadow: 0 0 20px -6px rgba(255, 197, 61, .7); }
+.anim .regalo-dib span { animation: late-ic 3.2s var(--curva) infinite .4s; }
+.regalo-dib div { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; background: linear-gradient(90deg, rgba(255, 197, 61, .18), rgba(255, 255, 255, .04));
+                  border: 1px solid rgba(255, 197, 61, .4); font-size: 12.5px; line-height: 1.35; color: var(--text-200); }
+.regalo-dib b { display: block; font-size: 14px; color: #ffd36b; }
+
+/* ---------- lo que se rompe ---------- */
+.trampas { margin-top: 44px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.trampa { padding: 26px 24px 28px; }
+.icono { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: rgba(255, 77, 106, .10); border: 1px solid rgba(255, 77, 106, .40);
+         box-shadow: 0 0 22px -8px rgba(255, 77, 106, .7); }
+.icono svg { width: 28px; height: 28px; fill: none; stroke: #ff6b80; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible;
+             animation: sacude 3.6s var(--curva) infinite; }
+.trampa:nth-child(2) .icono svg { animation-delay: .9s; } .trampa:nth-child(3) .icono svg { animation-delay: 1.8s; } .trampa:nth-child(4) .icono svg { animation-delay: 2.7s; }
+@keyframes sacude { 0%, 22%, 100% { transform: none; } 5% { transform: rotate(-12deg) scale(1.1); } 11% { transform: rotate(9deg) scale(1.05); } 17% { transform: rotate(-4deg); } }
+.trampa h3 { margin: 18px 0 0; font: 600 18px/1.3 var(--sans); color: var(--text-100); }
+.trampa p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--text-200); }
+
+/* ---------- y desde el celular ---------- */
+.celular { position: relative; max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center;
+           padding: 28px 36px; text-align: left; overflow: visible; }
+.celular h2 { margin: 0 !important; font-size: clamp(24px, 2.6vw, 34px) !important; }
+.celular p { margin: 10px 0 0; font-size: 16.5px; line-height: 1.55; color: var(--text-200); max-width: 58ch; }
+.tel { position: relative; width: 104px; aspect-ratio: 9 / 18.5; margin: -56px 8px -40px 0; border-radius: 20px; padding: 5px; transform: rotate(8deg);
+       background: linear-gradient(160deg, #2a2238, #120e1a); border: 1px solid rgba(220, 190, 255, .3); box-shadow: 0 24px 50px -16px rgba(149, 0, 255, .8); }
+.tel span { position: relative; display: block; height: 100%; border-radius: 15px; background: #000 url(/img/ms/gameplay-tiktok.jpg) center / cover no-repeat; overflow: hidden; }
+.tel .vivo { position: absolute; left: 8px; top: 9px; height: 15px; padding: 0 6px; gap: 4px; border-radius: 4px; font-size: 8px; }
+.tel .vivo::before { width: 4px; height: 4px; }
+
+@media (max-width: 1080px) {
+  .trampas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mosaico { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bloque.grande { grid-column: 1 / -1; grid-row: auto; }
+  .chat-unido { min-height: 260px; }
+}
+@media (max-width: 980px) {
+  .tarjeta { grid-template-columns: minmax(0, 1fr); padding: 44px 24px 40px; gap: 36px; }
+  .haz { display: none; }
+  .falta { grid-template-columns: minmax(0, 1fr); }
+  .caminos { grid-template-columns: minmax(0, 1fr); }
+  .paso { grid-template-columns: 44px minmax(0, 1fr); }
+  .paso .ui { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .hero { padding: 84px 12px 0; }
+  .tarjeta { padding: 32px 18px 32px; border-radius: 18px; }
+  .hero h1 { font-size: clamp(32px, 9.4vw, 44px); }
+  .bajada { font-size: 17.5px; }
+  .hero .btn-1 { width: 100%; }
+  .monitor { padding: 9px; border-radius: 14px; aspect-ratio: 4 / 3.6; }   /* más alto: el directo vertical se ve más grande */
+  .alerta-sale { right: -14%; top: 14%; width: 92%; }
+  .camino { padding: 26px 20px 24px; }
+  .pestanas { display: flex; width: 100%; }
+  .pestanas button { flex: 1; padding: 0 10px; font-size: 14px; }
+  .paso { padding: 20px 18px; gap: 16px; }
+  .paso > b { font-size: 28px; }
+  .mosaico, .trampas { grid-template-columns: minmax(0, 1fr); }
+  .bloque.ancha { grid-column: auto; }
+  .bloque.grande { padding: 26px 22px 0; }
+  .celular { grid-template-columns: minmax(0, 1fr); padding: 26px 22px; }
+  .tel { position: absolute; right: 14px; top: -40px; width: 64px; margin: 0; }
+  .celular h2 { padding-right: 70px; }
+  .ui-studio { grid-template-columns: .7fr 1.5fr; }
+  .ui-studio .ui-panel:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icono svg, .anim .bloque .ic svg, .anim .ondas i, .anim .foco { animation: none; }
+}
+/* ---------- guía de LIVE Studio (15 nov 2026): tabla de requisitos y 4 tarjetas por fila ---------- */
+.falta.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.req { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px; text-align: left; align-items: start; }
+.req .tarj { padding: 24px 24px 18px; min-width: 0; }
+.req h3 { margin: 0 0 12px; font: 600 20px/1.25 var(--sans); color: var(--text-100); }
+.tabla { overflow-x: auto; }
+.tabla table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; min-width: 520px; }
+.tabla table.mac { min-width: 320px; }
+.tabla th { text-align: left; padding: 0 10px 10px; font: 500 12px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-300); }
+.tabla td { padding: 12px 10px; border-top: 1px solid var(--line-100); color: var(--text-200); vertical-align: top; }
+.tabla td:first-child { padding-left: 0; color: var(--text-100); font-weight: 600; white-space: nowrap; }
+.req-nota { margin: 16px auto 0; max-width: 70ch; font-size: 14px; line-height: 1.55; color: var(--text-300); }
+a.ruta { color: var(--accent-text); text-decoration: none; }
+a.ruta:hover { color: var(--text-100); }
+@media (max-width: 1080px) { .falta.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } .req { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .falta.cuatro { grid-template-columns: minmax(0, 1fr); } .req .tarj { padding: 20px 18px 14px; } }
+/* en el celular cada nivel es un bloque con sus datos (sin deslizar de costado) */
+@media (max-width: 640px) {
+  .tabla table, .tabla table.mac { min-width: 0; }
+  .tabla thead { display: none; }
+  .tabla tr, .tabla td { display: block; }
+  .tabla tr { padding: 14px 0 8px; border-top: 1px solid var(--line-100); }
+  .tabla tbody tr:first-child { border-top: 0; padding-top: 4px; }
+  .tabla td { padding: 4px 0; border: 0; }
+  .tabla td:first-child { padding: 0 0 6px; font: 600 15px/1.3 var(--sans); color: var(--accent-text); }
+  .tabla td[data-l]::before { content: attr(data-l); display: block; font: 500 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-300); }
+}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las 8 páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/ (corren
+     dentro de OBS y gastarían el cupo de eventos). -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<header class="hero">
+  <div class="tarjeta">
+    <div class="texto">
+      <span class="insignia">TikTok <i></i> Windows y macOS <i></i> Guía</span>
+      <h1>TikTok LIVE Studio, paso a paso</h1>
+      <p class="bajada">Qué es, qué PC pide, cómo descargarlo y conseguir acceso, y cómo salir en vivo con tu juego y tus overlays.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="#descargar">Cómo descargarlo</a>
+        <a class="enlace" href="#requisitos">Qué PC pide <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+
+    <div class="escena" role="img" aria-label="Un monitor con un directo vertical de TikTok en vivo, con chat de vidrio, y una alerta de regalo saliendo de la pantalla">
+      <span class="haz" aria-hidden="true"></span>
+      <div class="monitor" aria-hidden="true">
+        <div class="pantalla">
+          <div class="lienzo">
+            <video class="juego" src="/img/ms/gameplay-tiktok.mp4" poster="/img/ms/gameplay-tiktok.jpg" muted loop playsinline preload="none"></video>
+            <span class="rotulo"><span class="vivo">EN VIVO</span><span class="medida">9:16</span></span>
+            <div class="chat-vidrio"><ol id="chatVivo"></ol></div>
+          </div>
+        </div>
+      </div>
+      <div class="cuello" aria-hidden="true"></div>
+      <div class="base" aria-hidden="true"></div>
+      <div class="alerta-sale" aria-hidden="true"><iframe class="overlay" data-src="/overlays/alertas.html?vista" width="1000" height="340" scrolling="no" tabindex="-1" title="Alerta de regalos con datos de ejemplo"></iframe></div>
+      <p class="pie-foto">Gameplay de SkalixFN, alerta de regalos de Skalix Pro y chat de ejemplo</p>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <section class="seccion" id="que-es">
+    <div class="ancho centro">
+      <span class="ceja rev">Qué es</span>
+      <h2 class="rev">El programa de TikTok para hacer LIVE desde la PC</h2>
+      <div class="falta">
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+          <h3>Lo hace TikTok</h3><p>Hace cosas parecidas a OBS: juntas el juego, la cámara y otras fuentes en una escena, y sales en vivo.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+          <h3>Sin clave</h3><p>Entras con tu cuenta de TikTok y transmites directo. No hay que copiar una clave en cada directo.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4zM2 19h20"/></svg></span>
+          <h3>Windows y macOS</h3><p>Hay versión para las dos. Lo que puedes hacer depende de qué tan potente es tu PC.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="requisitos">
+    <div class="ancho centro">
+      <span class="ceja rev">Requisitos</span>
+      <h2 class="rev">Qué PC pide</h2>
+      <p class="intro rev">Son los datos de TikTok. Con lo mínimo tienes lo básico: cámara a 720p y 30 fps. Para jugar en 1080p a 60 fps hace falta bastante más.</p>
+      <div class="req">
+        <div class="tarj rev">
+          <h3>Windows</h3>
+          <div class="tabla">
+            <table>
+              <thead><tr><th>Nivel</th><th>Procesador</th><th>Gráfica</th><th>Memoria</th></tr></thead>
+              <tbody>
+                <tr><td>Mínimo</td><td data-l="Procesador">Intel Core i3 de 9.ª gen o AMD Ryzen 5 3000</td><td data-l="Gráfica">NVIDIA GeForce GTX 10 o AMD Radeon</td><td data-l="Memoria">8 GB</td></tr>
+                <tr><td>Intermedio</td><td data-l="Procesador">Intel Core i5 de 11.ª gen o AMD Ryzen 5 6000</td><td data-l="Gráfica">NVIDIA GeForce RTX 20 o AMD Radeon RX 5000</td><td data-l="Memoria">16 GB</td></tr>
+                <tr><td>Avanzado</td><td data-l="Procesador">Intel Core i7 de 12.ª gen o AMD Ryzen 5 7000</td><td data-l="Gráfica">NVIDIA GeForce RTX 30 o AMD Radeon RX 6000</td><td data-l="Memoria">16 GB</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="tarj rev">
+          <h3>macOS</h3>
+          <div class="tabla">
+            <table class="mac">
+              <thead><tr><th>Nivel</th><th>Procesador</th><th>Memoria</th></tr></thead>
+              <tbody>
+                <tr><td>Mínimo</td><td data-l="Procesador">Apple M1, o iMac o Mac mini con Intel i7 o i9 de 2019 en adelante</td><td data-l="Memoria">8 GB con Apple M1, 16 GB con Intel</td></tr>
+                <tr><td>Recomendado</td><td data-l="Procesador">Apple M2 Pro o superior</td><td data-l="Memoria">16 GB</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <p class="req-nota rev">Fuente: la ayuda de TikTok LIVE Studio (actualizada en agosto de 2026). Si tu PC es para jugar, el diagnóstico de Skalix Tool mide tu tarjeta y tu internet antes de salir.</p>
+    </div>
+  </section>
+
+  <section class="seccion" id="descargar">
+    <div class="ancho centro">
+      <span class="ceja rev">Paso a paso</span>
+      <h2 class="rev">Cómo descargarlo y conseguir acceso</h2>
+      <ol class="pasos-m">
+        <li class="tarj paso rev"><b>1</b>
+          <div><h3>Bájalo de la web de TikTok</h3><p>Solo de tiktok.com/studio/download, nunca de páginas de descargas. Después abres el instalador.</p>
+            <a class="ruta" href="https://www.tiktok.com/studio/download" rel="noopener">tiktok.com/studio/download</a></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>tiktok.com/studio/download</span></div>
+            <div class="ui-cuerpo"><span class="ui-boton a foco">Descargar</span></div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>2</b>
+          <div><h3>Entra con tu cuenta</h3><p>La misma cuenta con la que vas a salir en vivo. Si no tienes, te registras desde ahí.</p></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>TikTok LIVE Studio</span></div>
+            <div class="ui-cuerpo">
+              <div class="ui-fila"><span>Cuenta</span><span class="ui-valor">@tu_usuario</span></div>
+              <span class="ui-boton a foco">Iniciar sesión</span>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>3</b>
+          <div><h3>Pide el acceso a LIVE</h3><p>Si tu cuenta cumple, aparece el botón para obtener acceso. Si no, ves en gris lo que falta. Cambia según el país.</p></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Acceso a LIVE</span></div>
+            <div class="ui-cuerpo">
+              <div class="ui-fila"><span>Cuenta</span><span class="ui-valor">✓ cumple</span></div>
+              <div class="ui-fila"><span>Seguidores</span><span class="ui-valor">✓ cumple</span></div>
+              <span class="ui-boton a foco">Obtener acceso</span>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>4</b>
+          <div><h3>Configúralo</h3><p>Si vienes de otro programa, como OBS, puedes importar parte de tu configuración. Si no, el asistente te pregunta qué vas a transmitir y arma el micrófono, la cámara y la calidad.</p></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Primeros pasos</span></div>
+            <div class="ui-cuerpo">
+              <div class="ui-lista"><span class="ui-boton">Importar de otra herramienta</span><span class="ui-boton foco">Configurar ahora</span></div>
+            </div>
+          </div>
+        </li>
+      </ol>
+      <div class="con-skalix rev">
+        <p>El acceso empieza como una prueba: para no perderlo, TikTok pide al menos dos LIVE de 25 minutos durante la primera semana.</p>
+        <a class="enlace" href="/como-hacer-live-en-tiktok/#requisitos">Lo que pide TikTok para hacer LIVE <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="fuentes">
+    <div class="ancho centro">
+      <span class="ceja rev">Fuentes</span>
+      <h2 class="rev">Qué mostrar en tu LIVE</h2>
+      <p class="intro rev">Cada cosa que se ve es una fuente. Para un juego, TikTok recomienda probar en este orden.</p>
+      <div class="falta cuatro">
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/></svg></span>
+          <h3>Captura de juego</h3><p>La mejor opción para juegos. Si se ve negro o a saltos, prueba la siguiente.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></span>
+          <h3>Captura de ventana</h3><p>Muestra una sola ventana, aunque tengas otras abiertas encima.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+          <h3>Captura de pantalla</h3><p>Muestra la pantalla entera. Funciona casi siempre, pero se ve todo lo que abras.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+          <h3>Link</h3><p>Para overlays como los de Skalix. Cada link abierto gasta recursos: usa solo los que necesites.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="overlays">
+    <div class="ancho centro">
+      <span class="ceja rev">Overlays</span>
+      <h2 class="rev">Cómo poner los overlays de Skalix</h2>
+      <ol class="pasos-m">
+        <li class="tarj paso rev"><b>1</b>
+          <div><h3>Copia el link en Skalix Tool</h3><p>En Overlays eliges el que quieras y tocas Copiar.</p></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Skalix Tool · Overlays</span></div>
+            <div class="ui-cuerpo">
+              <div class="ui-fila"><span>Alertas</span><span class="ui-valor">tool.skalix.com.ar/o/… <em>copiar</em></span></div>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>2</b>
+          <div><h3>Agrega una fuente Link en LIVE Studio</h3><p>En Fuentes tocas Agregar fuente, eliges Link (puede decir Enlace) y pegas el link.</p>
+            <span class="ruta">Fuentes → Agregar fuente → Link</span></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Agregar fuente</span></div>
+            <div class="ui-cuerpo ui-dos">
+              <div class="ui-lista">
+                <div class="ui-fila"><span>Tipo</span><span class="ui-valor">Link <em>▾</em></span></div>
+                <div class="ui-fila"><span>Link</span><span class="ui-valor foco">tool.skalix.com.ar/o/…</span></div>
+              </div>
+              <span class="ui-mini-alerta"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>¡Regalo!</span>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>3</b>
+          <div><h3>Sal en vivo</h3><p>Skalix Tool se conecta solo a tu directo con tu usuario de TikTok para leer el chat y los regalos.</p></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>TikTok LIVE Studio</span></div>
+            <div class="ui-cuerpo"><span class="ui-boton a foco">● Salir en vivo</span></div>
+          </div>
+        </li>
+      </ol>
+      <div class="con-skalix rev">
+        <p>Los overlays son los mismos de OBS. Algunos son gratis y otros de Skalix Pro.</p>
+        <a class="enlace" href="/overlays-para-obs/">Ver los overlays <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="problemas">
+    <div class="ancho centro">
+      <span class="ceja rev">Problemas comunes</span>
+      <h2 class="rev">Lo que más falla</h2>
+      <div class="trampas">
+        <div class="tarj trampa rev"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/></svg></span>
+          <h3>Se corta o pierde cuadros</h3><p>Casi siempre es la red. Corta las descargas, baja la calidad o pasa de 1080p a 720p.</p></div>
+        <div class="tarj trampa rev"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M3 3l18 18"/></svg></span>
+          <h3>El juego se ve negro o a saltos</h3><p>Prueba otra captura (ventana o pantalla) o cambia el modo gráfico del juego, por ejemplo de Vulkan a DirectX 12.</p></div>
+        <div class="tarj trampa rev"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path d="M3 3l18 18"/></svg></span>
+          <h3>No se oye el micrófono</h3><p>En el mezclador de audio, revisa que esté elegido y con volumen. Si sigue, desconéctalo y vuelve a agregarlo.</p></div>
+        <div class="tarj trampa rev"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          <h3>Perdiste el acceso</h3><p>Si la prueba venció, vuelves a pedirlo cuando cumplas los requisitos de tu país.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="obs">
+    <div class="ancho centro">
+      <span class="ceja rev">LIVE Studio u OBS</span>
+      <h2 class="rev">Cuál te conviene</h2>
+      <p class="intro rev">TikTok dice que no cambia el alcance de tu LIVE por la herramienta que uses.</p>
+      <div class="caminos">
+        <div class="tarj camino rev">
+          <h3>TikTok LIVE Studio</h3>
+          <p>Para empezar o si solo transmites en TikTok.</p>
+          <ul class="puntos">
+            <li class="si"><i></i>Entras con tu cuenta, sin clave</li>
+            <li class="si"><i></i>Lo arma un asistente</li>
+            <li class="no"><i></i>Solo sale a TikTok</li>
+          </ul>
+          <a class="enlace" href="/live-tiktok-desde-pc/#pasos">LIVE desde la PC, paso a paso <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="tarj camino rev">
+          <h3>OBS + tu clave</h3>
+          <p>Si quieres salir en TikTok y Twitch a la vez, con Aitum Vertical.</p>
+          <ul class="puntos">
+            <li class="si"><i></i>TikTok y Twitch al mismo tiempo</li>
+            <li class="si"><i></i>Más control de escenas</li>
+            <li class="no"><i></i>La clave cambia en cada directo</li>
+          </ul>
+          <a class="enlace" href="/multistream-twitch-tiktok/">Multistream con OBS <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="suma">
+    <div class="ancho centro">
+      <span class="ceja rev">Skalix Tool</span>
+      <h2 class="rev">Lo que suma a LIVE Studio</h2>
+      <p class="intro rev">Skalix Tool es una app gratis para Windows. Se conecta a tu directo con tu usuario de TikTok.</p>
+      <div class="mosaico">
+        <div class="tarj bloque grande rev">
+          <h3>Chat de TikTok y Twitch juntos</h3>
+          <p>Los dos chats en un solo lugar, con la moderación de Twitch, y un panel de chat para OBS.</p>
+          <div class="chat-unido" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Chat en vivo</span></div>
+            <ol id="chatUnido"></ol>
+          </div>
+        </div>
+        <div class="tarj bloque rev">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span>
+          <h3>Alertas de regalos<span class="pro">Pro</span></h3>
+          <p>Cada regalo de TikTok aparece en pantalla, y los grandes se notan más.</p>
+          <div class="regalo-dib" aria-hidden="true"><span>🦁</span><div><b>el_tano22</b>envió León · 29.999 monedas</div></div>
+        </div>
+        <div class="tarj bloque rev">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4 4 8l8 4 8-4-8-4"/><path d="m4 12 8 4 8-4"/><path d="m4 16 8 4 8-4"/></svg></span>
+          <h3>Overlays</h3>
+          <p>Para LIVE Studio y OBS. Algunos son gratis y otros de Skalix Pro.</p>
+          <a class="enlace" href="/overlays-para-obs/">Ver los overlays <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="tarj bloque ancha rev">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12z"/></svg></span>
+          <h3>Bot que lee el chat</h3>
+          <p>Lee los mensajes en voz alta mientras juegas. Solo lo escuchas tú.</p>
+          <div class="ondas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Preguntas: el MISMO texto que el FAQPage del head. /charla.js las arma como charla con Papoi. -->
+  <section class="seccion" id="preguntas">
+    <div class="ancho dos-col">
+      <div>
+        <span class="ceja rev">Preguntas</span>
+        <h2 class="rev">Lo que más se pregunta</h2>
+        <p class="papoi-responde rev"><img src="/img/papoi-saludando.webp" width="224" height="224" alt="" loading="lazy">Toca una pregunta y te responde Papoi.</p>
+      </div>
+      <div class="preguntas rev" data-charla>
+        <details><summary>¿Qué es TikTok LIVE Studio?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Es el programa de TikTok para hacer LIVE desde la PC, para Windows y macOS. Hace cosas parecidas a OBS: juntas el juego, la cámara y otras fuentes, y transmites a TikTok entrando con tu cuenta, sin clave.</p></details>
+        <details><summary>¿Dónde se descarga TikTok LIVE Studio?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Solo en la web de TikTok: tiktok.com/studio/download. No lo bajes de páginas de descargas.</p></details>
+        <details><summary>¿Qué PC necesito para TikTok LIVE Studio?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>En Windows, lo mínimo es un Intel Core i3 de 9.ª generación o un AMD Ryzen 5 3000, una GeForce GTX 10 o una AMD Radeon, y 8 GB de memoria. Con eso tienes lo básico: cámara a 720p y 30 fps. Para 1080p a 60 fps, TikTok recomienda bastante más, por ejemplo una RTX 20 y 16 GB.</p></details>
+        <details><summary>¿Por qué no tengo acceso a LIVE Studio?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>El acceso lo da TikTok según tu cuenta y tu país: mira cuánto tiene la cuenta, tus LIVE recientes y tus seguidores. Al entrar a LIVE Studio ves en gris lo que te falta. Si todavía no haces LIVE en el celular, lo más probable es que no tengas acceso.</p></details>
+        <details><summary>¿Por qué me quitaron el acceso a LIVE Studio?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>El acceso empieza como una prueba. Para no perderlo, TikTok pide hacer al menos dos LIVE de 25 minutos durante la primera semana. Si se vence, puedes volver a pedirlo cuando cumplas los requisitos.</p></details>
+        <details><summary>¿TikTok muestra menos mi LIVE si uso OBS en vez de LIVE Studio?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>TikTok dice que no cambia el alcance de tu LIVE por la herramienta que uses, sea LIVE Studio u OBS.</p></details>
+        <details><summary>¿Puedo poner los overlays de Skalix Tool en LIVE Studio?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. En Skalix Tool tocas Copiar en el overlay y en LIVE Studio agregas una fuente Link (puede decir Enlace) con ese link. El chat, las alertas y el bot de voz funcionan igual.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="panel cierre rev">
+      <img src="/img/papoi-saludando.webp" width="160" height="160" loading="lazy" alt="Papoi, la mascota de Skalix, saludando" style="position: relative; width: 120px; height: auto; margin: 0 auto 10px; display: block">
+      <h2>¿Le sumas Skalix a tu LIVE Studio?</h2>
+      <p>Gratis, para Windows 10 y 11. Sin cuenta ni correo.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="/descargar/">Qué pasa después de descargar <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="letra-chica"><span class="ver">v1.9.167</span> · <span class="peso">269 MB</span> · Windows 10 y 11</p>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/kick-y-youtube/">Kick y YouTube (pronto)</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD del inicio. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ORIGEN = location.origin;
+
+  // Versión y peso del instalador: salen del último release de GitHub.
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var v = String(j.tag_name).replace(/^v/i, '');
+      document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+      var exe = (j.assets || []).filter(function (a) { return a && a.name === 'SkalixTool-Instalador.exe'; })[0];
+      if (exe && exe.size > 0) {
+        var mb = Math.round(exe.size / 1048576);
+        document.querySelectorAll('.peso').forEach(function (e) { e.textContent = mb + ' MB'; });
+      }
+    })
+    .catch(function () { });
+
+  // Escala un overlay de tamaño fijo al ancho de su caja.
+  function escalar(caja, ancho) { caja.style.setProperty('--k', caja.clientWidth / ancho); }
+  function mandar(f, m) { try { f.contentWindow.postMessage(m, ORIGEN); } catch (e) { } }
+
+  // ---- Arriba: el gameplay y la alerta de regalos corren solo mientras se ven ----
+  (function () {
+    var escena = document.querySelector('.escena');
+    var video = escena && escena.querySelector('video');
+    var caja = escena && escena.querySelector('.alerta-sale');
+    var f = caja && caja.querySelector('iframe');
+    if (!escena) return;
+    var reloj = null, cargado = false;
+    var D = [
+      { usuario: { nombre: 'el_tano22' }, regalo: { nombre: 'León' }, cantidad: 1, monedas: 29999 },
+      { usuario: { nombre: 'sofi.plays' }, regalo: { nombre: 'Rosa' }, cantidad: 5, monedas: 5 },
+      { usuario: { nombre: 'capitan_rex' }, regalo: { nombre: 'Corgi' }, cantidad: 1, monedas: 299 },
+      { usuario: { nombre: 'mili_gg' }, regalo: { nombre: 'Perfume' }, cantidad: 1, monedas: 20 }
+    ];
+    var i = 0;
+    function regalo() { mandar(f, { regalo: D[i] }); i = (i + 1) % D.length; }
+    if (caja) {
+      escalar(caja, 1000);
+      if ('ResizeObserver' in window) new ResizeObserver(function () { escalar(caja, 1000); }).observe(caja);
+      f.addEventListener('load', function () { cargado = true; setTimeout(regalo, 400); });
+    }
+    function prender() {
+      if (video && !QUIETO) { var p = video.play(); if (p && p.catch) p.catch(function () { }); }
+      if (f && !f.src) f.src = f.getAttribute('data-src');
+      if (!reloj && f) reloj = setInterval(function () { if (!document.hidden && cargado) regalo(); }, QUIETO ? 9000 : 3400);
+    }
+    function apagar() { if (video) video.pause(); clearInterval(reloj); reloj = null; }
+    if (!('IntersectionObserver' in window)) { prender(); return; }
+    new IntersectionObserver(function (e) { e[0].isIntersecting ? prender() : apagar(); }, { threshold: .15 }).observe(escena);
+  })();
+
+  // ---- El chat de vidrio del vertical: mensajes del modo demo del chat unificado ----
+  (function () {
+    var ol = document.getElementById('chatVivo');
+    if (!ol) return;
+    var M = [
+      ['V', 'valen_xd', 'jajaja buenísimo'],
+      ['S', 'sofi.plays', '¡qué jugada!'],
+      ['E', 'el_tano22', 'mandó ', 'Rosa ×5'],
+      ['N', 'nachoFN', 'saludos desde Mendoza'],
+      ['M', 'mili_gg', '¿qué sensibilidad usas?'],
+      ['C', 'capitan_rex', 'vamos que se gana']
+    ];
+    var i = 0, MAX = 4;
+    function poner(m) {
+      var li = document.createElement('li');
+      li.className = 'msj' + (m[3] ? ' regalo' : '');
+      var av = document.createElement('span'); av.className = 'av'; av.textContent = m[0];
+      var t = document.createElement('span');
+      var b = document.createElement('b'); b.textContent = m[1];
+      t.appendChild(b); t.appendChild(document.createTextNode(m[2]));
+      if (m[3]) { var em = document.createElement('em'); em.textContent = m[3]; t.appendChild(em); }
+      li.appendChild(av); li.appendChild(t); ol.appendChild(li);
+      while (ol.children.length > MAX) ol.removeChild(ol.firstChild);
+    }
+    for (; i < 3; i++) poner(M[i]);
+    if (QUIETO) return;
+    setInterval(function () { if (!document.hidden) { poner(M[i % M.length]); i++; } }, 2100);
+  })();
+
+  // ---- El chat unido del mosaico: TikTok y Twitch mezclados ----
+  (function () {
+    var ol = document.getElementById('chatUnido');
+    if (!ol) return;
+    var M = [
+      ['tk', 'sofi.plays', 'qué buena partida'],
+      ['tw', 'kira.ttv', 'ese movimiento'],
+      ['tk', 'el_tano22', 'mandó León ×1', true],
+      ['tw', 'juancho_07', 'se viene la victoria'],
+      ['tk', 'nachoFN', 'saludos desde Mendoza'],
+      ['tw', 'r0jas_', 'gg'],
+      ['tk', 'mili_gg', '¿qué sensibilidad usas?']
+    ];
+    var i = 0, MAX = 6;
+    function poner(m) {
+      var li = document.createElement('li');
+      if (m[3]) li.className = 'regalo';
+      var tag = document.createElement('span'); tag.className = 'tag ' + m[0]; tag.textContent = m[0] === 'tk' ? 'TikTok' : 'Twitch';
+      var b = document.createElement('b'); b.textContent = m[1] + ':';
+      var t = document.createElement('span'); t.textContent = m[2];
+      li.appendChild(tag); li.appendChild(b); li.appendChild(t); ol.appendChild(li);
+      while (ol.children.length > MAX) ol.removeChild(ol.firstChild);
+    }
+    for (; i < 5; i++) poner(M[i]);
+    if (QUIETO) return;
+    setInterval(function () { if (!document.hidden) { poner(M[i % M.length]); i++; } }, 2600);
+  })();
+
+
+  // ---- Las pestañas del paso a paso (y los "Ver los pasos" de cada camino) ----
+  (function () {
+    var tabs = { studio: document.getElementById('tab-studio'), obs: document.getElementById('tab-obs') };
+    var paneles = { studio: document.getElementById('pasos-studio'), obs: document.getElementById('pasos-obs') };
+    var extra = document.getElementById('con-skalix');
+    if (!tabs.studio || !tabs.obs) return;
+    function elegir(k, foco) {
+      Object.keys(tabs).forEach(function (n) {
+        var si = n === k;
+        tabs[n].setAttribute('aria-selected', String(si));
+        tabs[n].tabIndex = si ? 0 : -1;
+        paneles[n].hidden = !si;
+        if (si) {
+          paneles[n].classList.remove('cambia'); void paneles[n].offsetWidth; paneles[n].classList.add('cambia');
+          paneles[n].querySelectorAll('.rev').forEach(function (e) { e.classList.add('visto'); });
+        }
+      });
+      if (extra) { extra.hidden = k !== 'obs'; extra.classList.add('visto'); }
+      if (foco) tabs[k].focus();
+    }
+    tabs.studio.addEventListener('click', function () { elegir('studio'); });
+    tabs.obs.addEventListener('click', function () { elegir('obs'); });
+    document.querySelector('.pestanas').addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      elegir(tabs.studio.getAttribute('aria-selected') === 'true' ? 'obs' : 'studio', true);
+    });
+    document.querySelectorAll('[data-ver]').forEach(function (a) {
+      a.addEventListener('click', function () { elegir(a.getAttribute('data-ver')); });
+    });
+  })();
+
+  // Revelado al bajar, con red de seguridad: nunca texto invisible.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function todo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+    if (QUIETO || !('IntersectionObserver' in window)) { todo(); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('visto'); ojo.unobserve(x.target); } });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: .06 });
+    cajas.forEach(function (e) { ojo.observe(e); });
+    setTimeout(function () {
+      if (document.hidden) return;
+      var aLaVista = cajas.filter(function (e) { var r = e.getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; });
+      if (aLaVista.some(function (e) { return !e.classList.contains('visto'); })) { todo(); document.documentElement.classList.remove('anim'); }
+    }, 2500);
+  })();
+</script>
+
+</body>
+</html>

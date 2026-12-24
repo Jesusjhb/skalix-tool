@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Ranking de puntos · Skalix</title>
+<style>
+  /* Fuente de navegador de 440 x 560. El top de Puntos de tu comunidad de
+     TikTok (Skalix Tool › Puntos), que se actualiza solo cada 10 segundos.
+     Cuando alguien sube de puesto, su fila se desliza a su lugar nuevo.
+       ?n=5          cuantos mostrar (1 a 10)
+       ?fondo=verde  fondo verde, para usarlo sin OBS (captura de ventana)
+       ?demo         un ranking de ejemplo, para acomodarlo
+     24 nov (ola 2): ajustes del editor (config-overlays.js, clave «ranking»), o en la URL:
+       ?tabla=       puntos (de fábrica) | regaladores | likes
+       ?estilo=      lista (de fábrica, el de siempre) | podio | tabla
+     Todo vive en un lienzo de 440 x 560 que se escala a la fuente. Con ?demo=vacio se ve el estado sin datos. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #F4F2F8; }
+  body.verde { background: #00ff00; }
+  .caja { position: absolute; left: 20px; right: 20px; top: 20px; padding: 18px 18px 14px; border-radius: 22px;
+    background: linear-gradient(180deg, rgba(20,17,27,.92), rgba(9,8,13,.92)); border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 24px 48px -16px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06); }
+  .cab { display: flex; align-items: center; gap: 10px; margin: 0 4px 14px; }
+  .cab i { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,197,61,.14); color: #FFC53D; }
+  .cab i svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .cab b { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .cab span { margin-left: auto; font: 600 11px "Cascadia Mono", Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; color: #FE2C55; }
+  .lista { position: relative; display: grid; gap: 8px; }
+  .fila { display: grid; grid-template-columns: 30px 42px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 12px 9px 8px;
+    border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.05); will-change: transform; }
+  .fila.p1 { background: linear-gradient(90deg, rgba(255,197,61,.2), rgba(255,197,61,.04)); border-color: rgba(255,197,61,.35); }
+  .pos { text-align: center; font: 800 17px "Segoe UI Variable Display", system-ui; color: #8E889A; font-variant-numeric: tabular-nums; }
+  .p1 .pos { color: #FFC53D; } .p2 .pos { color: #C9CDD6; } .p3 .pos { color: #D08A55; }
+  .av { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #15121B; display: grid; place-items: center;
+    font-weight: 700; color: #A19BAD; border: 2px solid rgba(255,255,255,.08); }
+  .p1 .av { border-color: #FFC53D; }
+  .quien { min-width: 0; }
+  .quien b { display: block; font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quien span { font: 600 11px "Cascadia Mono", Consolas, monospace; color: #C79BFF; }
+  .pts { text-align: right; font: 800 18px "Segoe UI Variable Display", system-ui; font-variant-numeric: tabular-nums; }
+  .p1 .pts { color: #FFC53D; }
+  .pts small { display: block; font: 600 10px "Cascadia Mono", Consolas, monospace; letter-spacing: .1em; text-transform: uppercase; color: #8E889A; }
+  .vacio { padding: 18px 8px 10px; text-align: center; font-size: 14px; color: #A19BAD; line-height: 1.5; }
+  @media (prefers-reduced-motion: reduce) { .fila { transition: none !important; } }
+  /* 24 nov (ola 2) · lienzo, estilos podio y tabla. La lista de siempre no cambia. */
+  @font-face { font-family: SkxG; src: url(fuentes/Geist-latin.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: SkxM; src: url(fuentes/GeistMono-latin.woff2) format('woff2'); font-weight: 100 900; }
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 440px; height: 560px; transform: translate(-50%, -50%) scale(var(--k, 1)); }
+  body.es-lista .alt, body:not(.es-lista) .lista { display: none; }
+  body:not(.es-lista) .cab b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: SkxG, "Segoe UI", system-ui, sans-serif; font-size: 18px; letter-spacing: .02em; }
+  body:not(.es-lista) .cab span { font: 600 12px SkxM, Consolas, monospace; letter-spacing: .12em; color: #A19BAD; }
+  .alt { position: relative; }
+  #escena { position: relative; width: 100%; }
+  .paso { position: absolute; width: 116px; box-sizing: border-box; border-radius: 14px 14px 5px 5px; border: 1px solid rgba(255,255,255,.1);
+    background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)); box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+    display: flex; justify-content: center; padding-top: 6px; font: 800 44px/1 SkxG, "Segoe UI", system-ui, sans-serif; color: #C9D1D9; }
+  .paso.s1 { left: 124px; top: 144px; height: 118px; color: #FFC53D; border-color: rgba(255,197,61,.4); background: linear-gradient(180deg, rgba(255,197,61,.22), rgba(255,197,61,.04)); }
+  .paso.s2 { left: 0; top: 176px; height: 86px; color: #C9D1D9; border-color: rgba(201,209,217,.3); background: linear-gradient(180deg, rgba(201,209,217,.16), rgba(201,209,217,.03)); }
+  .paso.s3 { left: 248px; top: 200px; height: 62px; color: #D08A4E; border-color: rgba(208,138,78,.35); background: linear-gradient(180deg, rgba(208,138,78,.18), rgba(208,138,78,.03)); }
+  .paso.vac { opacity: .35; }
+  body.es-tabla .paso { display: none; }
+  .it { position: absolute; left: 0; top: 0; z-index: 1; transform-origin: 50% 100%; will-change: transform; transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s ease; font-family: SkxG, "Segoe UI", system-ui, sans-serif; }
+  .it .nm { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; color: #F4F2F8; }
+  .it .vl { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .it .av2 { border-radius: 50%; object-fit: cover; background: #15121B; display: grid; place-items: center; font-weight: 700; color: #C9C3D4; box-sizing: border-box; width: 100%; height: 100%; }
+  .it.pers { width: 116px; height: 118px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .it.pers .ps { display: none; }
+  .it.pers .avw { width: 68px; height: 68px; flex: none; border-radius: 50%; border: 3px solid var(--aro, #C9D1D9); box-shadow: 0 0 0 4px rgba(255,255,255,.04); box-sizing: border-box; }
+  .it.pers .av2 { font-size: 26px; }
+  .it.pers .nm { width: 112px; margin-top: 6px; font-size: 15px; line-height: 20px; }
+  .it.pers .vl { margin-top: 0; font-size: 19px; line-height: 24px; color: #F4F2F8; }
+  .it.pc1 { --aro: #FFC53D; } .it.pc1 .vl { color: #FFC53D; } .it.pc2 { --aro: #C9D1D9; } .it.pc3 { --aro: #D08A4E; }
+  .it.fino { width: 100%; height: 40px; display: grid; grid-template-columns: 26px 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 12px 0 8px; box-sizing: border-box;
+    border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+  .it.fino .ps, .it.tab .ps { font: 700 14px SkxM, Consolas, monospace; color: #8E889A; text-align: center; }
+  .it.fino .avw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.1); box-sizing: border-box; }
+  .it.fino .av2 { font-size: 12px; } .it.fino .vl { font-size: 15px; color: #F4F2F8; }
+  .it.tab { width: 100%; height: 56px; display: grid; grid-template-columns: 30px 38px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 14px 0 8px; box-sizing: border-box;
+    border-radius: 12px; border: 1px solid transparent; border-bottom-color: rgba(255,255,255,.08); }
+  .it.tab .ps { font-size: 17px; }
+  .it.tab .avw { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(255,255,255,.1); box-sizing: border-box; }
+  .it.tab .av2 { font-size: 15px; } .it.tab .nm { font-size: 16px; } .it.tab .vl { font-size: 18px; text-align: right; color: #F4F2F8; }
+  .it.tab.t1 { background: rgba(255,197,61,.14); border-color: rgba(255,197,61,.3); }
+  .it.tab.t1 .ps, .it.tab.t1 .vl { color: #FFC53D; } .it.tab.t1 .avw { border-color: #FFC53D; }
+  @media (prefers-reduced-motion: reduce) { .it { transition: none !important; } }
+  /* 24 nov (ola 2 · ranking2) · likes «de likes» y regaladores «de monedas»: ícono + color del número, corona del 1.º y rótulo con ícono.
+     Todo estático. Los puntos no llevan nada de esto (sin clase tb-* en el body). */
+  body.tb-likes { --vc: #ff3b5c; } body.tb-regaladores { --vc: #FFC53D; }
+  .ic { flex: none; width: .95em; height: .95em; display: block; }
+  .vl em, .pts em { font-style: normal; }
+  body.tb-likes .pts span, body.tb-regaladores .pts span { display: inline-flex; align-items: center; gap: .3em; color: var(--vc); }
+  body.tb-likes .it .vl, body.tb-regaladores .it .vl, body.tb-likes .it.pc1 .vl, body.tb-regaladores .it.pc1 .vl, body.tb-likes .it.tab.t1 .vl, body.tb-regaladores .it.tab.t1 .vl { color: var(--vc); display: inline-flex; align-items: center; gap: .3em; }
+  body.tb-likes .it.pers .vl, body.tb-regaladores .it.pers .vl { max-width: 112px; overflow: hidden; }
+  body.tb-likes .it.tab .vl, body.tb-regaladores .it.tab .vl { justify-content: flex-end; }
+  body.tb-likes .cab i { background: rgba(255,59,92,.14); }
+  .cab i svg.ic { width: 19px; height: 19px; }
+  body.tb-likes.es-lista .cab span { color: #ff3b5c; } body.tb-regaladores.es-lista .cab span { color: #FFC53D; }
+  .co { display: none; position: absolute; pointer-events: none; z-index: 2; width: 22px; height: 16px; transform: rotate(14deg); }
+  .co svg { display: block; width: 100%; height: 100%; }
+  body.tb-likes .fila.p1 .co, body.tb-regaladores .fila.p1 .co { display: block; left: 76px; top: -1px; width: 28px; height: 20px; }
+  body.tb-likes .it.pc1 .co, body.tb-regaladores .it.pc1 .co { display: block; left: 50%; top: -17px; width: 28px; height: 20px; margin-left: -14px; transform: none; }
+  body.tb-likes .it.tab.t1 .co, body.tb-regaladores .it.tab.t1 .co { display: block; left: 76px; top: 1px; width: 20px; height: 15px; }
+  .fila { position: relative; }
+  /* 10 dic 2026 · 297: color / color2 / fondo / sinfondo / letra personalizables (config «ranking»). Todo cuelga de clases que el JS pone en el body SOLO si hay clave: sin ellas, nada de esto se aplica. */
+  @font-face { font-family: SkxU; src: url(fuentes/Unbounded-latin.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url(fuentes/lilita-one-latin.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  /* color = el dorado de acento (1.er puesto, ícono del encabezado, escalón 1) */
+  body.r-c .cab i { background: var(--rc-14); color: var(--rc); }
+  body.r-c .fila.p1 { background: linear-gradient(90deg, var(--rc-2), var(--rc-04)); border-color: var(--rc-35); }
+  body.r-c .p1 .pos, body.r-c .p1 .pts { color: var(--rc); }
+  body.r-c .p1 .av { border-color: var(--rc); }
+  body.r-c .paso.s1 { color: var(--rc); border-color: var(--rc-4); background: linear-gradient(180deg, var(--rc-22), var(--rc-04)); }
+  body.r-c .it.pc1 { --aro: var(--rc); }
+  body.r-c:not(.tb-likes) .it.pc1 .vl { color: var(--rc); }
+  body.r-c .it.tab.t1 { background: var(--rc-14); border-color: var(--rc-3); }
+  body.r-c .it.tab.t1 .ps, body.r-c:not(.tb-likes) .it.tab.t1 .vl { color: var(--rc); }
+  body.r-c .it.tab.t1 .avw { border-color: var(--rc); }
+  body.r-c.tb-regaladores { --vc: var(--rc); }
+  body.r-c.tb-regaladores.es-lista .cab span { color: var(--rc); }
+  /* color2 = el rótulo de la unidad (arriba a la derecha) y el «nivel N» de la lista */
+  body.r-c2 .cab #unidad, body.r-c2 .quien span { color: var(--rc2); }
+  /* fondo = la caja (conserva su .92 de opacidad) · sinfondo = sin caja, texto con sombra suave */
+  body.r-f .caja { background: var(--rf); }
+  body.r-sin .caja { background: none; border-color: transparent; box-shadow: none; text-shadow: 0 1px 3px rgba(0,0,0,.75), 0 0 10px rgba(0,0,0,.5); }
+  /* letra: Pop = la de fábrica (sin clase). Car = la del Carrusel de regalos (blanca con borde oscuro; los colores de acento se respetan) */
+  body.r-l, body.r-l * { font-family: var(--rl) !important; }
+  body.r-car * { font-weight: 400 !important; -webkit-text-stroke: .12em #14001f; paint-order: stroke fill; text-shadow: 0 .06em 0 #14001f; }
+  body.r-car .cab b, body.r-car .quien b, body.r-car .it .nm { color: #fff; }
+  body.r-car.r-sin .caja { text-shadow: 0 .06em 0 #14001f, 0 1px 3px rgba(0,0,0,.75), 0 0 10px rgba(0,0,0,.5); }
+</style>
+</head>
+<body class="es-lista">
+  <div id="lienzo">
+  <div class="caja">
+    <div class="cab"><i><svg viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></i>
+      <b id="titulo">Top</b><span id="unidad">TikTok</span></div>
+    <div class="lista" id="lista"></div>
+    <div class="alt" id="alt"><div id="escena"><div class="paso s1">1</div><div class="paso s2">2</div><div class="paso s3">3</div></div>
+      <div class="vacio" id="vacioAlt" style="display:none"></div></div>
+  </div>
+  </div>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+  /* 19 nov (auditoría): inicial segura. charAt(0) partía los emojis («🔥Chucho» → «�»). Primero busca una letra o número; si no hay, el primer emoji ENTERO. */ const inicialDe = (x) => { const s = String(x || '').trim(); if (!s) return '?'; const l = s.match(/[\p{L}\p{N}]/u); if (l) return l[0].toLocaleUpperCase('es'); try { return [...new Intl.Segmenter('es', { granularity: 'grapheme' }).segment(s)][0].segment; } catch (e) { return Array.from(s)[0]; } };
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const N = Math.max(1, Math.min(10, Number(P.get('n')) || 5));
+  const DEMO = (P.has('demo') || P.has('vista')) && !P.has('remoto');
+  const fmt = (n) => Number(n).toLocaleString('es');
+  const lista = document.getElementById('lista');
+  // 24 nov (ola 2) · el lienzo de 440 × 560 se escala a la fuente (las fuentes viejas de pantalla completa quedan a tamaño real)
+  function ajustarLienzo() {
+    const w = innerWidth, h = innerHeight; let k = Math.min(w / 440, h / 560);
+    if ((w >= 1600 && h >= 900) || (h >= 1600 && w >= 900)) k = Math.min(k, 1);
+    document.getElementById('lienzo').style.setProperty('--k', k > 0 ? k : 1);
+  }
+  addEventListener('resize', ajustarLienzo); ajustarLienzo();
+  const REMOTO = P.has('remoto');
+  // 24 nov (ola 2) · tabla (puntos | regaladores | likes) y estilo (lista | podio | tabla). La URL manda sobre el editor.
+  const TABLAS = ['puntos', 'regaladores', 'likes'], ESTILOS = ['lista', 'podio', 'tabla'];
+  const URL_T = TABLAS.includes(P.get('tabla')) ? P.get('tabla') : null, URL_E = ESTILOS.includes(P.get('estilo')) ? P.get('estilo') : null;
+  const cfg = { tabla: URL_T || 'puntos', estilo: URL_E || 'lista' };
+  let ultimo = null;
+  const mapaAlt = new Map(), escena = document.getElementById('escena'), alt = document.getElementById('alt');
+  const tituloEl = document.getElementById('titulo'), unidadEl = document.getElementById('unidad'), vacioAlt = document.getElementById('vacioAlt');
+  const fmtN = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');   // exacto, con punto de miles (toLocaleString('es') no separa los de 4 cifras)
+  // 24 nov (ola 2 · ranking2) · íconos propios en SVG (todos con relleno y trazo explícitos, para que no los pise el estilo del encabezado)
+  const ICO = {
+    likes: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 21.2S3.6 16 2 10.6C1 7.1 3.3 4 6.7 4c2 0 3.7 1.1 5.3 3.2C13.6 5.1 15.3 4 17.3 4 20.7 4 23 7.1 22 10.6 20.4 16 12 21.2 12 21.2z" fill="#ff3b5c" stroke="none"/><path d="M6.4 7.2c-1.3.2-2.1 1.5-1.7 3" fill="none" stroke="#ffd0d8" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>',
+    regaladores: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.2" fill="#FFC53D" stroke="#9A6A0E" stroke-width="1.4"/><circle cx="12" cy="12" r="6.4" fill="none" stroke="#9A6A0E" stroke-width="1.8"/><path d="M12 8.2v7.6" fill="none" stroke="#9A6A0E" stroke-width="2.2" stroke-linecap="round"/></svg>' };
+  const CORONA = '<svg viewBox="0 0 28 20"><path d="M3 17.2 1.6 5.2l6.6 5.2L14 2l5.8 8.4 6.6-5.2L25 17.2z" fill="#FFC53D" stroke="#4A3208" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.4 14.4h21.2" stroke="#4A3208" stroke-width="1.3" opacity=".55"/><path d="M8.2 10.4 14 2l5.8 8.4" fill="none" stroke="#FFE69A" stroke-width="1.1" stroke-linejoin="round" opacity=".7"/></svg>';
+  const TROFEO = document.querySelector('.cab i').innerHTML;
+  // marca la tabla en el body (colores) y cambia el ícono del encabezado; puntos = como siempre
+  function marcarTabla() {
+    const t = cfg.tabla; document.body.classList.toggle('tb-likes', t === 'likes'); document.body.classList.toggle('tb-regaladores', t === 'regaladores');
+    const i = document.querySelector('.cab i'), nuevo = t === 'puntos' ? TROFEO : ICO[t];
+    if (i.dataset.t !== t) { i.dataset.t = t; i.innerHTML = nuevo; }
+  }
+  // el número exacto (nunca abreviado), con su ícono delante si no son puntos
+  function valorEn(el, txt) { if (cfg.tabla === 'puntos') el.textContent = txt; else el.innerHTML = ICO[cfg.tabla] + '<em>' + txt + '</em>'; }
+  const VACIO = { regaladores: 'Todavía no hay regalos en este directo', likes: 'Todavía no hay likes en este directo' };
+  function aplicarModo() {
+    document.body.classList.remove('es-lista', 'es-podio', 'es-tabla'); document.body.classList.add('es-' + cfg.estilo);
+    lista.innerHTML = ''; mapaAlt.forEach((o) => o.el.remove()); mapaAlt.clear();
+  }
+  aplicarModo();
+  // Pasa lo que llegue (puntos, o monedas / likes por persona, o d.tablas[tabla] con { k, nombre, foto, valor }) a filas { k, nombre, foto, valor }.
+  function normalizar(d) {
+    const t = cfg.tabla;
+    if (t === 'puntos') return { nombre: d.nombre || 'Puntos', filas: (d.filas || []).map((f) => ({ ...f, valor: f.valor != null ? f.valor : f.puntos, puntos: f.puntos != null ? f.puntos : f.valor })) };
+    // la respuesta es de OTRA tabla (servidor de hoy: ignora ?tabla y manda puntos) y no trae tablas[t] → vacío, nunca los puntos como si fueran monedas
+    if (d.tabla && d.tabla !== t && !(d.tablas && d.tablas[t])) return { nombre: t === 'regaladores' ? 'Regaladores' : 'Likes', filas: [] };
+    const campo = t === 'regaladores' ? 'monedas' : 'likes';
+    const crudas = (d.tablas && d.tablas[t]) || d.filas || [];
+    const filas = crudas.map((f) => ({ k: f.k != null ? f.k : (f.id != null ? f.id : f.nombre), nombre: f.nombre || f.arroba || '?', foto: f.foto || null, valor: Number(f.valor != null ? f.valor : f[campo]) || 0 }))
+      .filter((f) => f.valor > 0).sort((a, b) => b.valor - a.valor).map((f) => ({ ...f, puntos: f.valor, nivel: null }));
+    return { nombre: t === 'regaladores' ? 'Regaladores' : 'Likes', filas };
+  }
+  function ajustar(el, max, min) {
+    let s = max; el.style.fontSize = s + 'px';
+    while (el.scrollWidth > el.clientWidth + 0.5 && s > min) { s -= 0.5; el.style.fontSize = s + 'px'; }
+  }
+  const TAM = { pers: [15, 12, 19, 12], fino: [14, 12, 15, 12], tab: [16, 12, 18, 12] };
+  function ajustarEl(el) { const m = TAM[el.dataset.tipo]; ajustar(el.querySelector('.nm'), m[0], m[1]); ajustar(el.querySelector('.vl'), m[2], m[3]); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mapaAlt.forEach((o) => ajustarEl(o.el)));
+  function avatarAlt(p) {
+    const c = document.createElement('div'); c.className = 'av2'; c.textContent = inicialDe(p.nombre);
+    if (!p.foto) return c;
+    const img = document.createElement('img'); img.className = 'av2'; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = p.foto;
+    img.onerror = () => img.replaceWith(c);
+    return img;
+  }
+  const SH = 262;   // alto del podio; abajo, los puestos 4 y 5
+  function destino(i, tipo) {
+    if (tipo === 'pers') return { x: [124, 0, 248][i], y: SH - [118, 86, 62][i] - 118 - 6, s: i === 0 ? 1.08 : 1 };
+    if (tipo === 'fino') return { x: 0, y: SH + 12 + (i - 3) * 46, s: 1 };
+    return { x: 0, y: i * 64, s: 1 };
+  }
+  const colocar = (el, d) => { el.style.transform = 'translate(' + d.x + 'px,' + d.y + 'px) scale(' + d.s + ')'; };
+  function retirar(o) { o.el.style.opacity = '0'; setTimeout(() => o.el.remove(), 320); }
+  function pintarAlt(d) {
+    tituloEl.textContent = 'TOP ' + String(cfg.tabla === 'puntos' ? (d.nombre || 'Puntos') : d.nombre).toLocaleUpperCase('es');
+    unidadEl.textContent = { puntos: 'PUNTOS', regaladores: 'MONEDAS', likes: 'LIKES' }[cfg.tabla];
+    const filas = d.filas.slice(0, Math.min(N, 5));
+    if (!filas.length) {
+      mapaAlt.forEach((o) => o.el.remove()); mapaAlt.clear(); escena.style.display = 'none';
+      vacioAlt.textContent = ''; vacioAlt.style.display = '';
+      const l1 = document.createElement('div'); l1.textContent = VACIO[cfg.tabla] || ('Todavía nadie suma ' + String(d.nombre || 'puntos').toLowerCase() + '.'); vacioAlt.appendChild(l1);
+      if (!VACIO[cfg.tabla]) { const l2 = document.createElement('div'); l2.textContent = 'Chatea, regala o comparte para aparecer aquí.'; vacioAlt.appendChild(l2); }
+      return;
+    }
+    vacioAlt.style.display = 'none'; escena.style.display = '';
+    const podio = cfg.estilo === 'podio';
+    escena.style.height = (podio ? (filas.length > 3 ? SH + 12 + (filas.length - 3) * 46 - 6 : SH) : filas.length * 64 - 8) + 'px';
+    escena.querySelectorAll('.paso').forEach((s, i) => s.classList.toggle('vac', i >= filas.length));
+    const vivos = new Set();
+    filas.forEach((p, i) => {
+      const tipo = podio ? (i < 3 ? 'pers' : 'fino') : 'tab', k = String(p.k); vivos.add(k);
+      let o = mapaAlt.get(k);
+      if (o && o.tipo !== tipo) { retirar(o); mapaAlt.delete(k); o = null; }
+      const nuevo = !o;
+      if (nuevo) {
+        const el = document.createElement('div');
+        el.innerHTML = '<i class="ps"></i><div class="avw"></div><b class="nm"></b><span class="vl"></span><i class="co">' + CORONA + '</i>';
+        el.dataset.tipo = tipo; o = { el, tipo, foto: undefined }; mapaAlt.set(k, o);
+        el.style.transition = 'none'; el.style.opacity = '0'; colocar(el, destino(i, tipo)); escena.appendChild(el);
+      }
+      const el = o.el;
+      el.className = 'it ' + tipo + (tipo === 'pers' ? ' pc' + (i + 1) : (tipo === 'tab' && i === 0 ? ' t1' : ''));
+      if (nuevo) el.style.transition = 'none';
+      el.querySelector('.ps').textContent = i + 1;
+      el.querySelector('.nm').textContent = p.nombre; el.querySelector('.nm').title = p.nombre;
+      valorEn(el.querySelector('.vl'), fmtN(p.valor));
+      if (o.foto !== (p.foto || '')) { o.foto = p.foto || ''; el.querySelector('.avw').replaceChildren(avatarAlt(p)); }
+      colocar(el, destino(i, tipo));
+      ajustarEl(el);
+      if (nuevo) { el.getBoundingClientRect(); el.style.transition = ''; el.style.opacity = '1'; }
+    });
+    mapaAlt.forEach((o, k) => { if (!vivos.has(k)) { retirar(o); mapaAlt.delete(k); } });
+  }
+  // 10 dic 2026 · 297: color / color2 / fondo / sinfondo / letra, en vivo y sin recargar. Sin la clave (o inválida) = como siempre.
+  const rkColor = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const rkRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(',');
+  const RK_LETRAS = { Gst: 'SkxG, "Geist", "Segoe UI", system-ui, sans-serif', Unb: 'SkxU, SkxG, "Geist", "Segoe UI", system-ui, sans-serif', Car: '"Lilita One", SkxG, "Segoe UI", system-ui, sans-serif' };
+  let rkPuesto = '';
+  function aplicarEstilo(r) {
+    const color = rkColor(r.color), color2 = rkColor(r.color2), fondo = rkColor(r.fondo), sin = r.sinfondo === true || r.sinfondo === 1 || r.sinfondo === '1' || r.sinfondo === 'true';
+    const letra = r.letra === 'Gst' || r.letra === 'Unb' || r.letra === 'Car' ? r.letra : 'Pop';
+    const k = [color, color2, fondo, sin ? 1 : 0, letra].join('|'); if (k === rkPuesto) return; rkPuesto = k;
+    const B = document.body, v = (n, x) => { if (x) B.style.setProperty(n, x); else B.style.removeProperty(n); };
+    v('--rc', color); [['04', .04], ['14', .14], ['2', .2], ['22', .22], ['3', .3], ['35', .35], ['4', .4]].forEach(([n, a]) => v('--rc-' + n, color && 'rgba(' + rkRgb(color) + ',' + a + ')'));
+    v('--rc2', color2); v('--rf', fondo && !sin ? 'rgba(' + rkRgb(fondo) + ',.92)' : ''); v('--rl', RK_LETRAS[letra] || '');
+    B.classList.toggle('r-c', !!color); B.classList.toggle('r-c2', !!color2); B.classList.toggle('r-f', !!fondo && !sin); B.classList.toggle('r-sin', sin);
+    B.classList.toggle('r-l', letra !== 'Pop'); B.classList.toggle('r-car', letra === 'Car');
+    mapaAlt.forEach((o) => ajustarEl(o.el));   // otra letra mide distinto: los nombres y números se vuelven a ajustar
+    if (letra !== 'Pop' && document.fonts && document.fonts.load) document.fonts.load(letra === 'Car' ? '400 20px "Lilita One"' : letra === 'Unb' ? '700 20px SkxU' : '700 20px SkxG').then(() => mapaAlt.forEach((o) => ajustarEl(o.el)), () => { });
+  }
+  function tomarCfg(c) {
+    const r = c && c.ranking; if (!r) return;
+    aplicarEstilo(r);
+    const t = URL_T || (TABLAS.includes(r.tablaRanking) ? r.tablaRanking : 'puntos');
+    const e = URL_E || (ESTILOS.includes(r.estiloRanking) ? r.estiloRanking : 'lista');
+    if (t === cfg.tabla && e === cfg.estilo) return;
+    const cambioEst = e !== cfg.estilo, cambioTab = t !== cfg.tabla;
+    cfg.tabla = t; cfg.estilo = e;
+    if (cambioEst) aplicarModo();
+    if (cambioTab && !DEMO && !REMOTO) leer(); else if (ultimo) pintar(ultimo);
+  }
+
+  const EJEMPLO = { nombre: 'Puntos', filas: [
+    // 8 nov: nombres inventados (antes había usuarios reales de un directo, y la vista previa sale en videos)
+    { k: 'sofi', nombre: 'sofi.plays', puntos: 8240, nivel: 10 }, { k: 'tano', nombre: 'el_tano22', puntos: 7120, nivel: 9 },
+    { k: 'nacho', nombre: 'NachoFN', puntos: 2780, nivel: 6 }, { k: 'valen', nombre: 'valen_xd', puntos: 1390, nivel: 4 },
+    { k: 'kira', nombre: 'kira.ttv', puntos: 810, nivel: 3 }, { k: 'juancho', nombre: 'juancho_07', puntos: 640, nivel: 3 },
+    { k: 'mati', nombre: 'mati.gg', puntos: 510, nivel: 3 }, { k: 'lu', nombre: 'lu_cofres', puntos: 460, nivel: 3 },
+    { k: 'tomi', nombre: 'tomi_drop', puntos: 450, nivel: 3 }, { k: 'ana', nombre: 'ana.zb', puntos: 300, nivel: 2 } ] };
+  // 24 nov (ola 2): lo mismo para las tablas de regaladores (monedas) y likes
+  { const M = { tano: 3400, nacho: 1980, sofi: 1250, valen: 870, kira: 540, juancho: 300 }, L = { kira: 2310, sofi: 1904, valen: 1450, tano: 1220, nacho: 977, lu: 410 };
+    EJEMPLO.filas.forEach((f) => { f.monedas = M[f.k] || 0; f.likes = L[f.k] || 0; }); }
+
+  function fila(p) {
+    const el = document.createElement('div');
+    el.className = 'fila'; el.dataset.k = p.k;
+    el.innerHTML = '<div class="pos"></div><div class="av-c"></div><div class="quien"><b></b><span></span></div><div class="pts"><span></span><small></small></div><i class="co">' + CORONA + '</i>';
+    const c = el.querySelector('.av-c');
+    if (p.foto) {
+      const img = document.createElement('img'); img.className = 'av'; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = p.foto;
+      img.onerror = () => { const s = document.createElement('div'); s.className = 'av'; s.textContent = inicialDe(p.nombre); img.replaceWith(s); };
+      c.replaceWith(img);
+    } else { const s = document.createElement('div'); s.className = 'av'; s.textContent = inicialDe(p.nombre); c.replaceWith(s); }
+    return el;
+  }
+
+  // FLIP: cada fila recuerda donde estaba y se desliza a su lugar nuevo.
+  function pintar(d) { ultimo = d; marcarTabla(); const x = normalizar(d); if (cfg.estilo === 'lista') pintarLista(x); else pintarAlt(x); }
+  const F = (n) => (cfg.tabla === 'puntos' ? fmt(n) : fmtN(n));   // la lista de puntos queda igual que siempre
+  function pintarLista(d) {
+    document.getElementById('titulo').textContent = 'Top ' + (d.nombre || 'Puntos');
+    unidadEl.textContent = { puntos: 'TikTok', regaladores: 'MONEDAS', likes: 'LIKES' }[cfg.tabla];
+    const filas = (d.filas || []).slice(0, N);
+    if (!filas.length && cfg.tabla !== 'puntos') { lista.innerHTML = '<div class="vacio">' + VACIO[cfg.tabla] + '</div>'; return; }
+    if (!filas.length) { lista.innerHTML = '<div class="vacio">Todavía nadie suma ' + (d.nombre || 'puntos').toLowerCase() + '.<br>Chatea, regala o comparte para aparecer aquí.</div>'; return; }
+    const antes = new Map([...lista.querySelectorAll('.fila')].map(el => [el.dataset.k, el.getBoundingClientRect().top]));
+    const existentes = new Map([...lista.querySelectorAll('.fila')].map(el => [el.dataset.k, el]));
+    lista.querySelectorAll('.vacio').forEach(x => x.remove());
+    filas.forEach((p, i) => {
+      const el = existentes.get(p.k) || fila(p);
+      existentes.delete(p.k);
+      el.className = 'fila' + (i < 3 ? ' p' + (i + 1) : '');
+      el.querySelector('.pos').textContent = i + 1;
+      el.querySelector('.quien b').textContent = p.nombre;
+      el.querySelector('.quien span').textContent = p.nivel != null ? 'nivel ' + p.nivel : '';
+      valorEn(el.querySelector('.pts span'), F(p.puntos));
+      // 19 nov (auditoría): la etiqueta larga («PAPOINTS LEGENDARIOS») ocupaba el ancho y dejaba ~10 letras al nombre; el título de arriba ya dice cuál es, así que acá va corta
+      el.querySelector('.pts small').textContent = { puntos: 'pts', regaladores: 'monedas', likes: 'likes' }[cfg.tabla];
+      el.querySelector('.pts small').title = d.nombre || 'Puntos';
+      lista.appendChild(el);
+    });
+    existentes.forEach(el => el.remove());
+    lista.querySelectorAll('.fila').forEach(el => {
+      const a = antes.get(el.dataset.k), b = el.getBoundingClientRect().top;
+      if (a == null) { el.animate([{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' }); return; }
+      if (a !== b) el.animate([{ transform: `translateY(${a - b}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.16,1,.3,1)' });
+    });
+  }
+
+  // Datos reales: puntos de /ranking; regaladores y likes piden /ranking?tabla= (si el motor aún no la entiende, regaladores cae a /resumen › topRegalos)
+  const leer = () => {
+    const tb = cfg.tabla, n = tb === 'puntos' ? N : 10;
+    return fetch('/ranking?n=' + n + (tb === 'puntos' ? '' : '&tabla=' + tb), { cache: 'no-store' }).then(r => r.json())
+      .then((d) => {
+        if (tb === 'regaladores' && d.tabla !== 'regaladores' && !(d.tablas && d.tablas.regaladores) && !(d.filas || []).some(f => f.monedas != null))
+          return fetch('/resumen', { cache: 'no-store' }).then(r => r.json()).then(r => ({ nombre: d.nombre, filas: [], tablas: { regaladores: (r.topRegalos || []).map(x => ({ k: x.id, nombre: x.nombre, foto: x.foto, valor: x.monedas })) } }));
+        if (tb !== 'puntos' && d.tabla == null && !(d.tablas && d.tablas[tb])) d = { ...d, tabla: 'puntos' };   // servidor de hoy: lo que vino son puntos
+        return d;
+      }).then(pintar).catch(() => { });
+  };
+  if (REMOTO) {
+    addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data) return; if (e.data.config) tomarCfg(e.data.config); if (e.data.ranking) pintar(e.data.ranking); });
+  } else if (DEMO) {
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarCfg(e.data.config); });
+    if (P.get('demo') === 'vacio') pintar({ nombre: 'Puntos', filas: [] }); else pintar(EJEMPLO);
+    // En la vista previa, cada tanto alguien sube un puesto.
+    if (P.get('demo') !== 'vacio' && !SKXM.on) setInterval(() => {   // 9 dic 2026 · tarjeta 402: en muestra nadie sube de puesto solo
+      const campo = { puntos: 'puntos', regaladores: 'monedas', likes: 'likes' }[cfg.tabla];
+      const f = EJEMPLO.filas, i = 1 + Math.floor(Math.random() * Math.min(N, f.length) - 1);
+      f.sort((a, b) => (b[campo] || 0) - (a[campo] || 0));
+      if (i > 0) { [f[i - 1][campo], f[i][campo]] = [f[i][campo] + 50, f[i - 1][campo]]; f.sort((a, b) => (b[campo] || 0) - (a[campo] || 0)); }
+      pintar(EJEMPLO);
+    }, 4000);
+  } else {
+    leer(); setInterval(leer, 10000);
+    const leerCfg = () => fetch('/config-overlay?o=ranking', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(tomarCfg).catch(() => { });
+    leerCfg(); setInterval(leerCfg, 5000);
+  }
+  // 9 dic 2026 · tarjeta 402: muestra (galería): ya entra por la rama DEMO (EJEMPLO, sin red). No reacciona a eventos: solo avisa «listo». Lo guardado entra por el postMessage {config} (tomarCfg).
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado('ranking');
+    SKXM.pintado();
+  }
+</script>
+</body>
+</html>

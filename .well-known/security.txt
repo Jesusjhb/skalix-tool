@@ -1,0 +1,4 @@
+Contact: mailto:contacto@skalix.com.ar
+Expires: 2027-12-21T00:00:00.000Z
+Preferred-Languages: es, en
+Canonical: https://skalix.com.ar/.well-known/security.txt

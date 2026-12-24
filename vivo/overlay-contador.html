@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Contador de seguidores</title>
+<!-- 25 nov 2026 · «Contador de seguidores». Chucho eligió «las 3» del diseño de ChatGPT (contador-seguidores.png).
+     estiloContador: 'barra' (A, de fábrica: insignia que sale del borde) | 'tarjeta' (B) | 'cifra' (C, número gigante sin caja) · Pro  |  'oscuro' | 'claro' | 'texto' · Free (25 nov, Chucho: «Los Free»: simples, sin arte).
+     platContador: 'tiktok' (de fábrica) | 'twitch'.   piel: 'skalix' (de fábrica) | 'ciudad' | 'battle' | 'bloques' | 'shooter' (pieles.css: cambian COLORES, nunca el diseño).
+     inicialesContador (hasta 3 letras; vacío = las del nombre de GET /yo/estado) y fotoContador (https; manda sobre las iniciales).
+     ?estilo=, ?plat=, ?piel= mandan sobre la config.
+     Tamaños recomendados (ancho × alto): barra 1008 × 278 (×0,8 = 806 × 222)   tarjeta 388 × 398   cifra 788 × 394   oscuro 1008 × 278   claro 1008 × 278   texto 1008 × 278.
+     · Sin Pro: barra, tarjeta y cifra se DIBUJAN como «oscuro» (GET /pro/estado → {pro}; solo en OBS local; 404/error/null = se respeta lo elegido). La config no se toca. Se escala a TODO EL ANCHO de la ventana; el alto lo pone el contenido, anclado arriba.
+     · Datos locales: GET /seguidores/estado → { actualizado, tiktok:{total|null, nuevos}, twitch:{total|null, nuevos}, youtube:null, kick:null }.
+       EventSource('/seguidores/eventos?avisos=1') → { tipo:'seguidores', estado }.  GET /yo/estado → { twitch:{usuario,nombre,foto}, tiktok:{…} } (solo para las iniciales; si no existe se queda con «SK»).
+       `nuevos` = seguidores nuevos EN ESTE DIRECTO (no «hoy»).
+     · Dos casos con el mismo nivel de diseño:
+         CON total   → cifra grande = total (12.847), etiqueta «SEGUIDORES», chip «+23 en este directo».
+         SIN total   → (TikTok a veces no lo trae) cifra grande = «+23», etiqueta «NUEVOS SEGUIDORES», chip «EN ESTE DIRECTO».
+     · Al subir, la cifra cuenta en ≤ 600 ms (hasta 6 setTimeout escalonados + un golpecito de transform) y queda quieta. Liviano / sin movimiento: salta directo.
+     · Online (o.html): postMessage { seguidores: estado } y { config: { contador: {…} } } y { yo: {…} }; con uno de ellos no se pide nada más por red.
+     · ?vista = ejemplo QUIETO, CERO red (?total=0 para el caso sin total, ?n=<cifra>, ?nuevos=<n>, ?iniciales=, ?foto=img/… solo en vista). ?vista&demo = bucle que sube. ?remoto = sin red ni ejemplo. ?fondo=verde para pruebas.
+     · Estados: sin estado = lienzo transparente · con total · sin total · cifras de 1 a 8 dígitos (si no entra, la letra se achica) · foto o iniciales.
+     · 25 nov (ola 7) · 3 estilos NUEVOS con arco, Pro: 'arco' (semicírculo en tarjeta) | 'aro' (aro entero, sin tarjeta) | 'arco-fila' (horizontal con arco chico). Muestran el % grande, «753 / 1.000», SEGUIDORES y el chip «+23 en directo».
+       objetivoContador (número; 0 = sin objetivo → solo la cifra, sin %). Al llegar: arco lleno, «100%» y «¡Objetivo cumplido!», con UNA animación de festejo (2 vueltas de transform/opacity, ≤ 1,2 s) que queda quieta.
+       fondoContador: 'tarjeta' (de fábrica) | 'transparente' (sin tarjeta: arco, números y etiquetas con sombra suave); vale para arco y arco-fila; el aro siempre va sin tarjeta. ?caja=tarjeta|transparente, ?objetivo=N mandan sobre la config.
+       Sin total (TikTok a veces no lo trae) no hay %: se muestra «+N» y «NUEVOS SEGUIDORES». El arco sube con el conteo corto (≤ 600 ms) y queda quieto; sin animaciones infinitas.
+       Tamaños recomendados: arco 468 × 458   aro 444 × 444   arco-fila 748 × 262.
+     · Rendimiento: en reposo 0 rAF, 0 animaciones infinitas, 0 filtros animados (los drop-shadow son estáticos). Solo transform y opacity. _comun.js (opcional) da SKX.liviano. -->
+<!-- 16 dic 2026 · #250 · el contador suma 2 estilos GRATIS y una opción:
+     · 'vertical' (plataforma arriba, cifra grande, etiqueta abajo; 368 × 408) y 'meta' (barra de meta: etiqueta, «1.234 / 2.000» con el texto editable y una barra que se llena; 648 × 238).
+       La meta de 'meta' es objetivoContador (0 = una meta redonda automática por encima de tus seguidores; sin total cuenta los nuevos de este directo). Texto de la barra: txtMeta con {n} {meta} {pct} {faltan} (vacío = «{n} / {meta}»).
+       Personalizables (solo con estos 2): color (acento), color2 (detalle), fondo, sinfondo, letra (Pop | Gst | Unb | Car), txtTitulo (arriba del vertical; vacío = TIKTOK / TWITCH), txtEtiqueta (vacío = SEGUIDORES).
+     · digitosGiran (de fábrica sí): al cambiar la cifra cada dígito rueda como odómetro (cifras exactas con punto de miles). Respeta «Menos movimiento» y liviano. Los 9 estilos de siempre no cambian.
+     · En la vista: ?estilo=vertical|meta, ?objetivo=N, ?giro=0|1, ?titulo=, ?etiqueta=, ?texto=, ?n=<cifra>; con ?vista&demo la cifra sube sola.  -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Poppins", "Geist", "Segoe UI", system-ui, sans-serif; font-weight: 800; color: var(--p-texto); }
+  #lienzo { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; padding: 24px; pointer-events: none; }
+  #lienzo:empty { display: none; }
+  :root { --oro-g: linear-gradient(180deg, var(--p-oro-claro) 0%, var(--p-oro) 52%, rgba(var(--p-oro-rgb), .78) 100%);
+          --lila-g: linear-gradient(180deg, #ffffff 0%, #f1e8ff 45%, var(--p-acento-claro) 100%); }
+
+  /* ── bloque que entra: opacidad + un poco de subida, y queda quieto ── */
+  .cnt { position: relative; opacity: 0; transform: translateY(10px); transition: opacity .4s ease-out, transform .4s ease-out; }
+  .cnt.ok { opacity: 1; transform: none; }
+  body.liviano .cnt { transition: none; opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .cnt { transition: none; opacity: 1; transform: none; } }
+
+  /* ── cifra grande: degradé en el texto. La sombra va en el contenedor (.gw) porque text-shadow se vería a través del relleno transparente ── */
+  .gw { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; transform: skewX(-7deg); }   /* itálica falsa: Poppins 800 no trae cursiva */
+  .gw.lila { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)) drop-shadow(0 0 14px rgba(var(--p-acento-rgb), .6)); }
+  .gw.oro { filter: drop-shadow(0 4px 0 rgba(60, 20, 0, .45)) drop-shadow(0 0 22px rgba(var(--p-oro-rgb), .55)); }
+  .gi { display: inline-block; line-height: 1; transform-origin: 50% 55%; transition: transform .22s ease-out; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
+    padding: 0 .08em; }
+  .lila .gi { background-image: var(--lila-g); }
+  .oro .gi { background-image: var(--oro-g); }
+  body.liviano .gi { transition: none; }
+
+  /* ── cartelito dorado inclinado «SEGUIDORES» ── */
+  .tag { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box; white-space: nowrap; transform: skewX(-14deg); border-radius: 5px; color: #1d0b3a; letter-spacing: .01em;
+    background: linear-gradient(180deg, var(--p-oro-claro) 0%, var(--p-oro) 55%, rgba(var(--p-oro-rgb), .8) 100%);
+    box-shadow: 0 0 0 2px rgba(255, 244, 205, .55) inset, 0 0 14px rgba(var(--p-oro-rgb), .55), 0 3px 8px rgba(0, 0, 0, .4); }
+  .tag span { display: block; }
+  .tag.pil { transform: none; border-radius: 16px; color: var(--p-oro-claro); background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .96), var(--p-panel-2));
+    box-shadow: 0 0 0 2px rgba(var(--p-oro-rgb), .65) inset, 0 0 12px rgba(var(--p-borde-rgb), .55), 0 0 24px rgba(var(--p-borde-rgb), .25); }
+  .tag.pil::before, .tag.pil::after { content: ''; position: absolute; top: 50%; width: 70px; height: 3px; margin-top: -1.5px; }
+  .tag.pil::before { right: 100%; margin-right: 8px; background: linear-gradient(90deg, rgba(var(--p-acento-2-rgb), 0), rgba(var(--p-acento-2-rgb), .9)); }
+  .tag.pil::after { left: 100%; margin-left: 8px; background: linear-gradient(270deg, rgba(var(--p-acento-2-rgb), 0), rgba(var(--p-acento-2-rgb), .9)); }
+  .rayas { position: absolute; width: 34px; height: 34px; }
+  .rayas i { position: absolute; top: 0; width: 5px; height: 100%; background: var(--oro-g); transform: skewX(-24deg); border-radius: 2px; box-shadow: 0 0 8px rgba(var(--p-oro-rgb), .6); }
+
+  /* ── chip «↑ +23 en este directo» ── */
+  .chip { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box; white-space: nowrap; border-radius: 15px; border: 2.5px solid var(--p-oro); color: var(--p-oro-claro); font-weight: 600;
+    background: linear-gradient(180deg, rgba(var(--p-acento-rgb), .3), rgba(var(--p-acento-rgb), 0) 80%), var(--p-panel-2);
+    box-shadow: inset 0 0 12px rgba(var(--p-oro-rgb), .22), 0 0 10px rgba(var(--p-oro-rgb), .3); overflow: hidden; }
+  .chip svg { flex: none; width: 22px; height: 26px; margin-right: 8px; fill: var(--p-oro); filter: drop-shadow(0 0 4px rgba(var(--p-oro-rgb), .7)); }
+  .chip .ct { display: inline-block; transform-origin: 0 50%; }
+  .chip b { font-weight: 800; color: var(--p-texto); }
+  .chip.suelto { border: 0; background: none; box-shadow: none; overflow: visible; }
+  .chip.suelto::before, .chip.suelto::after { content: ''; flex: 1 1 0; height: 3px; min-width: 20px; }
+  .chip.suelto::before { margin-right: 16px; background: linear-gradient(90deg, rgba(var(--p-oro-rgb), 0), var(--p-oro)); }
+  .chip.suelto::after { margin-left: 16px; background: linear-gradient(270deg, rgba(var(--p-oro-rgb), 0), var(--p-oro)); }
+
+  /* ── panel con aro dorado→violeta y esquinas cortadas (el diseño de ChatGPT) ── */
+  .pn { position: absolute; filter: drop-shadow(0 0 10px rgba(var(--p-borde-rgb), .55)) drop-shadow(0 0 26px rgba(var(--p-borde-rgb), .25)); }
+  .pn::before, .pn::after { content: ''; position: absolute; clip-path: var(--cp); }
+  .pn::before { inset: 0; background: linear-gradient(120deg, var(--p-oro) 0%, var(--p-acento-2) 22%, var(--p-acento) 64%, var(--p-oro) 100%); }
+  .pn::after { inset: 3px; background: radial-gradient(90% 120% at 30% 0%, rgba(var(--p-acento-rgb), .32), transparent 62%), linear-gradient(180deg, var(--p-panel-1) 0%, var(--p-panel-2) 100%); }
+  .linea { position: absolute; height: 3px; background: linear-gradient(90deg, rgba(var(--p-acento-2-rgb), 0), var(--p-acento-2) 25%, var(--p-acento-claro) 50%, var(--p-acento-2) 75%, rgba(var(--p-acento-2-rgb), 0)); box-shadow: 0 0 10px rgba(var(--p-acento-rgb), .8); }
+
+  /* ── insignia (escudo con corona y laureles; el arte es SVG propio) ── */
+  .esc { position: absolute; }
+  .esc svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)) drop-shadow(0 0 12px rgba(var(--p-oro-rgb), .3)); }
+  .esc text { font-family: "Poppins", "Geist", system-ui, sans-serif; font-weight: 800; }
+
+  /* ───── A · barra ───── */
+  .A { width: 960px; height: 230px; }
+  .A .pn { left: 100px; top: 52px; width: 860px; height: 150px; --cp: polygon(0 0, calc(100% - 38px) 0, 100% 34px, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%); }
+  .A .esc { left: 0; top: 0; width: 184px; height: 230px; }
+  .A .tag { left: 250px; top: 12px; height: 52px; padding: 0 40px; font-size: 31px; }
+  .A .rayas { left: 0; top: 16px; }
+  .A .gw { left: 208px; top: 64px; width: 500px; height: 132px; font-size: 124px; }
+  .A .sep { position: absolute; left: 726px; top: 82px; width: 2px; height: 100px; background: linear-gradient(180deg, rgba(var(--p-oro-rgb), 0), rgba(var(--p-oro-rgb), .85) 40%, rgba(var(--p-oro-rgb), 0)); }
+  .A .chip { left: 746px; top: 106px; width: 204px; height: 54px; font-size: 19px; padding: 0 10px; }
+  .A .linea { left: 200px; top: 198px; width: 700px; }
+
+  /* ───── B · tarjeta ───── */
+  .B { width: 340px; height: 350px; }
+  .B .pn { left: 0; top: 0; width: 340px; height: 350px; --cp: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 26px 100%, 0 calc(100% - 26px), 0 26px); }
+  .B .pn::after { background: radial-gradient(60% 40% at 50% 22%, rgba(var(--p-acento-2-rgb), .5), transparent 70%), linear-gradient(180deg, var(--p-panel-1) 0%, var(--p-panel-2) 100%); }
+  .B .esc { left: 107px; top: 14px; width: 126px; height: 164px; }
+  .B .tag { left: 42px; top: 168px; width: 256px; height: 38px; font-size: 22px; padding: 0 12px; box-sizing: border-box; }
+  .B .gw { left: 22px; top: 208px; width: 296px; height: 84px; font-size: 76px; }
+  .B .chip { left: 52px; top: 296px; width: 236px; height: 42px; font-size: 17px; padding: 0 10px; border-radius: 12px; }
+
+  /* ───── C · cifra gigante ───── */
+  .C { width: 740px; height: 346px; }
+  .C .cor { position: absolute; left: 321px; top: 0; width: 98px; height: 60px; }
+  .C .cor svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 10px rgba(var(--p-oro-rgb), .6)); }
+  .C .tag { left: 200px; top: 66px; width: 340px; height: 52px; font-size: 28px; padding: 0 14px; box-sizing: border-box; }
+  .C .gw { left: 20px; top: 122px; width: 700px; height: 168px; font-size: 168px; }
+  .C .orb { position: absolute; left: 50px; top: 232px; width: 640px; height: 76px; border-radius: 50%; box-sizing: border-box; border: 3px solid rgba(var(--p-acento-2-rgb), .9);
+    box-shadow: 0 0 14px rgba(var(--p-acento-rgb), .9), inset 0 0 22px rgba(var(--p-acento-rgb), .55); }
+  .C .orb.b { left: 80px; top: 240px; width: 580px; height: 60px; border-width: 2px; opacity: .45; }
+  .C .chip { left: 40px; top: 306px; width: 660px; height: 38px; font-size: 24px; }
+  .C .chip svg { width: 18px; height: 22px; }
+
+  /* ───── Free simples (25 nov): oscuro | claro | texto. Mismo contenido que los Pro (foto o iniciales, SEGUIDORES, cifra, «+N en este directo»), sin arte. Colores con --p-*. ───── */
+  .sx { width: 960px; height: 230px; font-family: "Geist", "Segoe UI", system-ui, sans-serif; font-weight: 600; }
+  .sx .plc { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; box-sizing: border-box; }
+  .sx .fila { position: absolute; inset: 0; display: flex; align-items: center; gap: 36px; padding: 0 44px; box-sizing: border-box; }
+  .sx .fo { position: relative; flex: none; width: 150px; height: 150px; border-radius: 50%; background: linear-gradient(160deg, var(--p-acento-2), var(--p-acento-osc)); }
+  .sx .fo .ftc { display: none; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .sx .fo .inic { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 800 64px "Poppins", "Geist", sans-serif; color: #fff; }
+  .sx .col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .sx .lab { font: 600 26px/1.25 "Geist", "Segoe UI", system-ui, sans-serif; letter-spacing: .14em; white-space: nowrap; }
+  .sx .gw { position: relative; display: block; height: auto; font-family: "Poppins", "Geist", sans-serif; font-weight: 800; font-size: 112px; line-height: 1; white-space: nowrap; transform: none; filter: none; }
+  .sx .gi { padding: 0; transform-origin: 0 50%; background: none; -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: currentColor; color: inherit; }
+  .sx .ry { display: none; width: 120px; height: 5px; margin-top: 6px; border-radius: 5px; background: var(--p-acento); box-shadow: 0 0 18px rgba(var(--p-acento-rgb), .8); }
+  .sx .ch2 { flex: none; max-width: 260px; box-sizing: border-box; padding: 16px 22px; border-radius: 12px; text-align: center; white-space: nowrap; }
+  .sx .ch2 .n { display: block; font: 800 30px/1.1 "Poppins", "Geist", sans-serif; }
+  .sx .ch2 .l { display: block; font: 600 18px/1.25 "Geist", "Segoe UI", system-ui, sans-serif; }
+  .sx .ch2 .l.mayus { font-weight: 800; font-size: 20px; letter-spacing: .06em; }
+  /* oscuro */
+  .s-oscuro .plc { background: linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2)); border: 2px solid rgba(var(--p-acento-rgb), .55);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 12px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07); }
+  .s-oscuro .plc::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% 0%, rgba(var(--p-acento-rgb), .28), transparent 60%); }
+  .s-oscuro .fo { box-shadow: 0 0 0 4px var(--p-panel-1), 0 0 0 7px var(--p-acento); }
+  .s-oscuro .lab, .s-oscuro .ch2 .l { color: var(--p-texto-2); } .s-oscuro .gw { color: var(--p-texto); }
+  .s-oscuro .ch2 { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); } .s-oscuro .ch2 .n { color: var(--p-acento-claro); }
+  /* claro */
+  .s-claro .plc { background: #fff; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+  .s-claro .plc::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--p-acento); }
+  .s-claro .fo { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--p-acento); }
+  .s-claro .lab, .s-claro .ch2 .l { color: #5d566c; } .s-claro .gw { color: #16121f; }
+  .s-claro .ch2 { background: #f2eef9; } .s-claro .ch2 .n { color: var(--p-acento); }
+  /* texto: sin fondo, cifra blanca con sombra y una raya de color */
+  .s-texto .plc { display: none; }
+  .s-texto .fo { box-shadow: 0 0 0 5px var(--p-acento), 0 6px 24px rgba(0,0,0,.8); }
+  .s-texto .lab, .s-texto .gw, .s-texto .ch2 { text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 4px 18px rgba(0,0,0,.85); }
+  .s-texto .lab { color: rgba(255,255,255,.85); } .s-texto .gw { color: #fff; } .s-texto .ry { display: block; }
+  .s-texto .ch2 .n { color: var(--p-acento-claro); } .s-texto .ch2 .l { color: rgba(255,255,255,.85); }
+  /* ───── 25 nov (ola 7): estilos con arco · arco | aro | arco-fila. Prefijo .ar; los 6 de arriba no se tocan. ───── */
+  .ar { font-family: "Poppins", "Geist", "Segoe UI", system-ui, sans-serif; font-weight: 800; color: var(--p-texto); }
+  .ar > * { position: absolute; }
+  .ar .fx { display: inline-block; white-space: nowrap; transform-origin: 50% 50%; }
+  .ar .pn2 { inset: 0; border-radius: 36px; box-sizing: border-box; border: 2px solid rgba(var(--p-borde-rgb), .8); overflow: hidden;
+    background: radial-gradient(80% 60% at 20% 0%, rgba(var(--p-acento-rgb), .45), transparent 70%), linear-gradient(165deg, rgba(var(--p-acento-rgb), .3) 0%, rgba(var(--p-panel-rgb), .94) 42%, var(--p-panel-2) 100%);
+    box-shadow: 0 0 2px rgba(255, 255, 255, .7), 0 0 14px rgba(var(--p-borde-rgb), .7), 0 0 34px rgba(var(--p-borde-rgb), .35), inset 0 0 18px rgba(var(--p-acento-rgb), .4), inset 0 2px 0 rgba(255, 255, 255, .22); }
+  .ar .pn2::after { content: ''; position: absolute; right: 0; bottom: 0; width: 38%; height: 30%; background: linear-gradient(135deg, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, .13) 55%, rgba(255, 255, 255, 0) 100%); }
+  .ar .ti { text-align: center; font: 800 28px/1.2 "Poppins", "Geist", sans-serif; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+  .ar svg.arc { overflow: visible; filter: drop-shadow(0 0 12px rgba(var(--p-borde-rgb), .8)) drop-shadow(0 0 26px rgba(var(--p-borde-rgb), .35)); }
+  .ar svg.arc .pista { fill: none; stroke: rgba(255, 255, 255, .13); stroke-linecap: round; }
+  .ar svg.arc .prog { fill: none; stroke-linecap: round; }
+  .ar.sobj svg.arc .prog { opacity: .5; }
+  .ar .pc, .ar .nm, .ar .lb, .ar .ch { display: flex; align-items: center; justify-content: center; text-align: center; }
+  .ar .pc { background: none; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)) drop-shadow(0 0 12px rgba(255, 47, 185, .5)); }
+  .ar .pc .fx { background-image: linear-gradient(180deg, #ff9be8 0%, #ff4fc9 55%, #ff2fb2 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; padding: 0 .06em; }
+  .ar .nm { color: var(--p-oro-claro); }   /* sin text-shadow: la cifra es un degradé en el texto y la sombra se vería a través del relleno; va como drop-shadow */
+  .ar .nm .fx { background-image: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .4)); padding: 0 .04em; }
+  .ar .lb { color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
+  .ar .ch { box-sizing: border-box; border-radius: 999px; border: 2.5px solid var(--p-oro); color: var(--p-oro-claro); font-weight: 600; font-family: "Poppins", "Geist", sans-serif;
+    background: linear-gradient(180deg, rgba(var(--p-acento-rgb), .3), rgba(var(--p-acento-rgb), 0) 80%), var(--p-panel-2); box-shadow: inset 0 0 10px rgba(var(--p-oro-rgb), .22), 0 0 10px rgba(var(--p-oro-rgb), .3); }
+  .ar .ch b { font-weight: 800; color: var(--p-oro-claro); }
+  .ar.ok-cumplido .ch { font-weight: 800; background: linear-gradient(180deg, rgba(var(--p-oro-rgb), .32), rgba(var(--p-oro-rgb), .08)), var(--p-panel-2); }
+  .ar.tr .ti, .ar.tr .lb { text-shadow: 0 2px 4px rgba(0, 0, 0, .75), 0 0 14px rgba(0, 0, 0, .55); }
+  .ar.tr .nm .fx, .ar.tr .lb .fx { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .7)) drop-shadow(0 0 10px rgba(0, 0, 0, .5)); }
+  .ar.tr .pc { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .7)) drop-shadow(0 0 12px rgba(255, 47, 185, .5)); }
+  .ar.tr svg.arc .pista { stroke: rgba(255, 255, 255, .2); }
+  .ar.tr svg.arc { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6)) drop-shadow(0 0 12px rgba(var(--p-borde-rgb), .7)); }
+  .ar .halo { border-radius: 50%; border: 4px solid var(--p-oro); opacity: 0; box-shadow: 0 0 22px rgba(var(--p-oro-rgb), .8); pointer-events: none; }
+  /* festejo: UNO solo, termina quieto (opacity 0 / transform none). Solo transform y opacity. */
+  .ar.fest { animation: arPulso .9s ease-out 1; }
+  .ar.fest .halo { animation: arHalo 1.2s ease-out 1; }
+  @keyframes arPulso { 0% { transform: scale(1); } 35% { transform: scale(1.06); } 100% { transform: scale(1); } }
+  @keyframes arHalo { 0% { opacity: .95; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.14); } }
+  body.liviano .ar.fest, body.liviano .ar.fest .halo { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .ar.fest, .ar.fest .halo { animation: none; } }
+
+  /* arco · tarjeta de 420 × 410 */
+  .ar-arco { width: 420px; height: 410px; }
+  .ar-arco .ti { left: 0; top: 22px; width: 420px; }
+  .ar-arco svg.arc { left: 0; top: 62px; width: 420px; height: 230px; }
+  .ar-arco .pc { left: 80px; top: 166px; width: 260px; height: 98px; font-size: 92px; line-height: 1; }
+  .ar-arco .nm { left: 20px; top: 268px; width: 380px; height: 46px; font-size: 40px; }
+  .ar-arco .lb { left: 20px; top: 312px; width: 380px; height: 38px; font-size: 32px; }
+  .ar-arco .ch { left: 90px; top: 356px; width: 240px; height: 44px; font-size: 21px; }
+  .ar-arco.sobj .lb { top: 270px; } .ar-arco.sobj .ch { top: 318px; }
+  .ar-arco .halo { left: -6px; top: -6px; right: -6px; bottom: -6px; border-radius: 42px; }
+  .ar-arco.tr .halo { display: none; }
+  /* aro · círculo de 396 sin tarjeta */
+  .ar-aro { width: 396px; height: 396px; }
+  .ar-aro svg.arc { left: 0; top: 0; width: 396px; height: 396px; }
+  .ar-aro .pc { left: 68px; top: 78px; width: 260px; height: 92px; font-size: 88px; line-height: 1; }
+  .ar-aro .nm { left: 64px; top: 172px; width: 268px; height: 40px; font-size: 36px; }
+  .ar-aro .lb { left: 64px; top: 210px; width: 268px; height: 36px; font-size: 30px; }
+  .ar-aro .ch { left: 80px; top: 254px; width: 236px; height: 40px; font-size: 20px; }
+  .ar-aro.sobj .lb { top: 172px; } .ar-aro.sobj .ch { top: 222px; }
+  .ar-aro .halo { left: -4px; top: -4px; right: -4px; bottom: -4px; }
+  /* arco-fila · tarjeta horizontal de 700 × 214 */
+  .ar-fila { width: 700px; height: 214px; }
+  .ar-fila .pn2 { border-radius: 32px; }
+  .ar-fila svg.arc { left: 34px; top: 40px; width: 220px; height: 130px; }
+  .ar-fila .pc { left: 62px; top: 112px; width: 164px; height: 52px; font-size: 46px; line-height: 1; }
+  .ar-fila .sep { left: 282px; top: 38px; width: 2px; height: 138px; background: linear-gradient(180deg, rgba(var(--p-acento-2-rgb), 0), rgba(var(--p-acento-2-rgb), .8) 40%, rgba(var(--p-acento-2-rgb), 0)); }
+  .ar-fila .ti { left: 312px; top: 26px; width: 360px; text-align: left; font-size: 26px; display: flex; }
+  .ar-fila .nm { left: 312px; top: 58px; width: 360px; height: 70px; font-size: 58px; justify-content: flex-start; }
+  .ar-fila .nm .fx { transform-origin: 0 50%; }
+  .ar-fila .lb { left: 312px; top: 136px; width: 190px; height: 44px; font-size: 30px; justify-content: flex-start; }
+  .ar-fila .lb .fx { transform-origin: 0 50%; }
+  .ar-fila .ch { left: 508px; top: 138px; width: 168px; height: 40px; font-size: 18px; }
+  .ar-fila.sobj .sep, .ar-fila.sobj svg.arc, .ar-fila.sobj .pc { display: none; }
+  .ar-fila.sobj .ti, .ar-fila.sobj .nm, .ar-fila.sobj .lb { left: 44px; }
+  .ar-fila.sobj .ch { left: 240px; }
+  .ar-fila .halo { display: none; }
+  /* ───── 16 dic 2026 · #250: estilos nuevos «vertical» y «meta» (gratis) + dígitos que giran. Prefijo .nv / .od; los de arriba no se tocan.
+     Personalización (color, color2, fondo, sinfondo, letra) por variables en #lienzo, solo con estos 2 estilos. ───── */
+  @font-face { font-family: "Unbounded"; src: url("fuentes/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url("fuentes/lilita-one-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  .nv { font-family: var(--nv-f, "Poppins", "Geist", "Segoe UI", system-ui, sans-serif); font-weight: 800; color: var(--p-texto); }
+  .nv > * { position: absolute; }
+  .nv .plc { inset: 0; box-sizing: border-box; border-radius: 30px; border: 2px solid rgba(var(--p-acento-rgb), .65);
+    background: radial-gradient(90% 60% at 50% 0%, rgba(var(--p-acento-rgb), .3), transparent 72%), var(--nv-fondo, linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2)));
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 12px 40px rgba(0, 0, 0, .5), 0 0 26px rgba(var(--p-acento-rgb), .28), inset 0 1px 0 rgba(255, 255, 255, .08); }
+  .nv.sf .plc { display: none; }
+  .nv .fx { display: inline-block; white-space: nowrap; transform-origin: 50% 50%; }
+  /* odómetro: cada dígito es una ventana de 1,1 em con una tira 0-9-0 que sube; el ancho de la ventana es el del dígito más ancho (todas iguales, la cifra no baila) */
+  .od { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; height: 1.1em; line-height: 1.1em; transform-origin: 50% 50%; color: var(--p-texto); }
+  .od-c { display: inline-block; position: relative; height: 1.1em; overflow: hidden; }
+  .od-t { display: block; transition: transform .75s cubic-bezier(.22, .9, .28, 1); }
+  .od-d { display: block; height: 1.1em; line-height: 1.1em; text-align: center; padding: 0 .015em; }
+  .od-s { display: inline-block; height: 1.1em; line-height: 1.1em; white-space: pre; }
+  body.liviano .od-t, body.liviano .nv .rell { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { .od-t, .nv .rell { transition: none !important; } }
+  .nv.sinanim .od-t, .nv.sinanim .rell { transition: none !important; }
+  /* vertical · 320 × 360 */
+  .nv-vert { width: 320px; height: 360px; }
+  .nv-vert .arr { left: 50%; top: 30px; transform: translateX(-50%); max-width: 280px; box-sizing: border-box; padding: 7px 26px; border-radius: 999px; font-size: 24px; line-height: 1.2; letter-spacing: .16em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--nv-c2, var(--p-acento-claro)); background: rgba(var(--p-acento-rgb), .2); border: 2px solid rgba(var(--p-acento-rgb), .75); }
+  .nv-vert .cif { left: 16px; right: 16px; top: 92px; height: 150px; display: flex; align-items: center; justify-content: center; font-size: 118px; }
+  .nv-vert .od { filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .35)) drop-shadow(0 0 16px rgba(var(--p-acento-rgb), .55)); }
+  .nv-vert .eti { left: 16px; right: 16px; top: 264px; text-align: center; font-size: 28px; line-height: 1.2; letter-spacing: .16em; color: var(--nv-c2, var(--p-texto-2)); }
+  .nv-vert .ry { left: 50%; top: 316px; width: 96px; height: 5px; margin-left: -48px; border-radius: 5px; background: var(--p-acento); box-shadow: 0 0 16px rgba(var(--p-acento-rgb), .8); }
+  .nv-vert.sf .arr { background: rgba(0, 0, 0, .35); }
+  .nv-vert.sf .eti, .nv-vert.sf .arr { text-shadow: 0 2px 4px rgba(0, 0, 0, .75), 0 0 14px rgba(0, 0, 0, .55); }
+  .nv-vert.sf .od { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .75)) drop-shadow(0 0 12px rgba(0, 0, 0, .5)); }
+  /* meta · 600 × 190 */
+  .nv-meta { width: 600px; height: 190px; }
+  .nv-meta .eti { left: 34px; right: 34px; top: 22px; font-size: 24px; line-height: 1.2; letter-spacing: .16em; text-align: left; color: var(--nv-c2, var(--p-texto-2)); }
+  .nv-meta .eti .fx { transform-origin: 0 50%; }
+  .nv-meta .txt { left: 34px; right: 34px; top: 52px; height: 78px; display: flex; align-items: center; font-size: 60px; }
+  .nv-meta .txt .fx { display: inline-flex; align-items: center; transform-origin: 0 50%; }
+  .nv-meta .lt, .nv-meta .tk { display: inline-block; height: 1.1em; line-height: 1.1em; white-space: pre; color: var(--p-texto-2); }
+  .nv-meta .bar { left: 34px; right: 34px; top: 142px; height: 24px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, .13); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
+  .nv-meta .rell { position: absolute; inset: 0; border-radius: 999px; clip-path: inset(0 100% 0 0 round 12px); transition: clip-path .85s cubic-bezier(.22, .9, .28, 1);
+    background: linear-gradient(90deg, var(--p-acento-2), var(--p-acento) 55%, var(--p-acento-claro)); }
+  .nv-meta.cumple .rell { background: linear-gradient(90deg, var(--p-oro), var(--p-oro-claro)); }
+  .nv-meta.sf .eti, .nv-meta.sf .txt .lt, .nv-meta.sf .txt .tk { text-shadow: 0 2px 4px rgba(0, 0, 0, .75), 0 0 14px rgba(0, 0, 0, .55); }
+  .nv-meta.sf .od { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .75)) drop-shadow(0 0 12px rgba(0, 0, 0, .5)); }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script>
+(function () {
+  'use strict';
+  const ID = 'contador';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU, REMOTO = P.has('remoto');   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista (sin bucle)
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+
+  // _comun.js es opcional (SKX.liviano). Sin él se lee ?liviano=1.
+  const LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV) || sinMov.matches;
+  const origenOk = (o) => { if (o === location.origin) return true; try { const u = new URL(o); return /(^|\.)skalix\.localhost$/.test(u.hostname) && u.port === location.port && u.protocol === location.protocol; } catch (e) { return false; } };
+
+  // tamaño de diseño (ancho × alto en «unidades de imagen», con 24 u de margen para el brillo)
+  const DIS = { barra: [1008, 278], tarjeta: [388, 398], cifra: [788, 394], oscuro: [1008, 278], claro: [1008, 278], texto: [1008, 278], arco: [468, 458], aro: [444, 444], 'arco-fila': [748, 262], vertical: [368, 408], meta: [648, 238] };   // 16 dic 2026 · #250: + vertical y meta
+  const DISP = { barra: 490, tarjeta: 290, cifra: 690, oscuro: 460, claro: 460, texto: 460 };   // los simples miden el ancho real de su columna (ver ajustarCifra)
+  const NUEVOS = ['vertical', 'meta'];   // 16 dic 2026 · #250: dibujan con pintarNuevo() (odómetro)
+  const ARCOS = ['arco', 'aro', 'arco-fila'];   // 25 nov (ola 7): dibujan con pintarArco(), sin la cifra gigante de los otros
+  const SIMPLES = ['oscuro', 'claro', 'texto'];          // ancho disponible para la cifra grande (si no entra, la letra se achica)
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { estiloContador: 'barra', platContador: 'tiktok', inicialesContador: '', fotoContador: '', objetivoContador: 0, fondoContador: 'tarjeta', piel: 'skalix' };
+  const pielActual = () => { const q = P.get('piel'); return PIELES.indexOf(q) >= 0 ? q : (PIELES.indexOf(CFG.piel) >= 0 ? CFG.piel : 'skalix'); };
+  const aplicarPiel = () => document.documentElement.setAttribute('data-piel', pielActual());
+  aplicarPiel();
+  // 25 nov · Pro (Chucho: barra, tarjeta y cifra son Pro; oscuro, claro y texto son Free). El servidor ya no deja GUARDARLOS sin Pro; este es el respaldo al DIBUJAR:
+  // una config vieja o un link con ?estilo= no muestran un estilo Pro a quien no lo tiene. Se guarda lo elegido y se calcula lo que se dibuja (patrón de overlay-encuesta).
+  // El plan (GET RUTA_PLAN → { pro }) se pide al abrir y cada 60 s, solo en OBS local (ni ?vista ni ?demo ni online). Sin dato (404, error, null) se respeta lo elegido.
+  const RUTA_PLAN = '/pro/estado';
+  const SOLO_PRO = ['barra', 'tarjeta', 'cifra', 'arco', 'aro', 'arco-fila'];
+  let SIN_PRO = false, planTimer = 0, entrada = VISTA || DEMO || REMOTO;   // entrada: en OBS local se espera config y plan (tope 1,5 s) antes del primer dibujo
+  const estiloElegido = () => { const q = P.get('estilo'); return DIS[q] ? q : (DIS[CFG.estiloContador] ? CFG.estiloContador : 'barra'); };
+  const estiloActual = () => { const e = estiloElegido(); return (SIN_PRO && SOLO_PRO.indexOf(e) >= 0) ? 'oscuro' : e; };   // lo que se dibuja
+  const platActual = () => { const q = P.get('plat'); return (q === 'tiktok' || q === 'twitch') ? q : (CFG.platContador === 'twitch' ? 'twitch' : 'tiktok'); };
+
+  const objetivoActual = () => { const q = P.get('objetivo'); const n = q != null ? Number(q) : Number(CFG.objetivoContador); return isFinite(n) && n > 0 ? Math.min(1e9, Math.round(n)) : 0; };
+  const sinTarjeta = (e) => e === 'aro' || (P.get('caja') ? P.get('caja') === 'transparente' : CFG.fondoContador === 'transparente');   // el aro siempre va sin tarjeta
+  const lienzo = document.getElementById('lienzo');
+  const miles = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+
+  let estado = null, yo = null, nodo = null, refs = null, shown = null, modoVisto = '', estilo = 'barra', pasos = [], enLinea = false, es = null, cfgTimer = 0, yoTimer = 0, yoNo = false;
+
+  // ---- insignia: escudo con corona y laureles (SVG propio) ----
+  const GR = 'g' + Math.floor(Math.random() * 1e6);
+  function laureles() {
+    let s = '';
+    for (let i = 0; i < 7; i++) {
+      const th = (122 + i * 19) * Math.PI / 180, x = 100 + 86 * Math.cos(th), y = 150 + 86 * Math.sin(th), rot = 122 + i * 19 + 90 - 28;
+      const hoja = (xx, rr, op) => '<ellipse cx="' + xx.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="16" ry="6.4" transform="rotate(' + rr.toFixed(1) + ' ' + xx.toFixed(1) + ' ' + y.toFixed(1) + ')" fill="url(#' + GR + 'o)" opacity="' + op + '"/>';
+      s += hoja(x, rot, 1) + hoja(200 - x, 180 - rot, 1);
+    }
+    return s;
+  }
+  function escudo(sinCorona) {
+    const forma = 'M100 40L168 54V120Q168 186 100 228Q32 186 32 120V54Z';
+    const dentro = 'M100 50L158 62V120Q158 178 100 216Q42 178 42 120V62Z';
+    return '<svg viewBox="0 0 200 250" xmlns="http://www.w3.org/2000/svg"><defs>' +
+      '<linearGradient id="' + GR + 'o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-oro-claro)"/><stop offset=".55" style="stop-color:var(--p-oro)"/><stop offset="1" stop-color="#b8780f"/></linearGradient>' +
+      '<linearGradient id="' + GR + 'v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-acento-2)" stop-opacity=".55"/><stop offset=".5" style="stop-color:var(--p-panel-1)"/><stop offset="1" style="stop-color:var(--p-panel-2)"/></linearGradient>' +
+      '<clipPath id="' + GR + 'c"><path d="' + dentro + '"/></clipPath></defs>' +
+      laureles() +
+      '<path d="' + forma + '" fill="url(#' + GR + 'o)"/>' +
+      '<path d="' + dentro + '" fill="url(#' + GR + 'v)" stroke="#6b3d00" stroke-width="1.5" stroke-opacity=".5"/>' +
+      '<path d="M100 58L150 68V120Q150 168 100 204Q50 168 50 120V68Z" fill="none" style="stroke:var(--p-oro)" stroke-width="1.4" stroke-opacity=".45"/>' +
+      '<image class="ft" clip-path="url(#' + GR + 'c)" x="42" y="50" width="116" height="168" preserveAspectRatio="xMidYMid slice" visibility="hidden"/>' +
+      '<text class="ini" x="100" y="141" text-anchor="middle" font-size="64" fill="url(#' + GR + 'o)" stroke="#5a3200" stroke-width="1.2" stroke-opacity=".55">SK</text>' +
+      '<path d="M100 186l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="url(#' + GR + 'o)"/>' +
+      '<path d="M68 36L62 6 82 20 100 -6 118 20 138 6 132 36Z" fill="url(#' + GR + 'o)" stroke="#6b3d00" stroke-width="1.2" stroke-opacity=".5"/>' +
+      '<rect x="68" y="32" width="64" height="9" rx="2" fill="url(#' + GR + 'o)" stroke="#6b3d00" stroke-width="1" stroke-opacity=".5"/>' +
+      '<circle cx="62" cy="6" r="4.5" style="fill:var(--p-oro-claro)"/><circle cx="100" cy="-6" r="5" style="fill:var(--p-oro-claro)"/><circle cx="138" cy="6" r="4.5" style="fill:var(--p-oro-claro)"/>' +
+      '</svg>';
+  }
+  function corona() {
+    return '<svg viewBox="0 0 114 70" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="' + GR + 'q" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-oro-claro)"/><stop offset=".6" style="stop-color:var(--p-oro)"/><stop offset="1" stop-color="#b8780f"/></linearGradient></defs>' +
+      '<path d="M12 58L4 16 30 36 57 4 84 36 110 16 102 58Z" fill="url(#' + GR + 'q)" stroke="#6b3d00" stroke-width="1.5" stroke-opacity=".5"/>' +
+      '<rect x="12" y="54" width="90" height="12" rx="3" fill="url(#' + GR + 'q)" stroke="#6b3d00" stroke-width="1.2" stroke-opacity=".5"/>' +
+      '<circle cx="4" cy="14" r="5" style="fill:var(--p-oro-claro)"/><circle cx="57" cy="3" r="5.5" style="fill:var(--p-oro-claro)"/><circle cx="110" cy="14" r="5" style="fill:var(--p-oro-claro)"/>' +
+      '<path d="M57 30l6 8-6 8-6-8z" style="fill:var(--p-acento-2)" opacity=".9"/></svg>';
+  }
+  const FLECHA = '<svg viewBox="0 0 24 28"><path d="M12 1.5L22.5 13.5H15.4V26.5H8.6V13.5H1.5Z"/></svg>';
+
+  // ---- iniciales y foto de la insignia ----
+  function iniciales() {
+    const c = String(CFG.inicialesContador || '').trim().slice(0, 3).toUpperCase();
+    if (c) return c;
+    if (P.get('iniciales')) return P.get('iniciales').slice(0, 3).toUpperCase();
+    const y = yo && yo[platActual()];
+    const nom = y && (y.nombre || y.usuario);
+    if (nom) {
+      const pal = String(nom).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+      if (pal.length >= 2) return (pal[0][0] + pal[1][0]).toUpperCase();
+      if (pal.length === 1) return pal[0].slice(0, 2).toUpperCase();
+    }
+    return 'SK';
+  }
+  const fotoOk = (u) => typeof u === 'string' && (/^https:\/\/\S+$/.test(u) || (VISTA && /^img\/[\w\-./]+$/.test(u)));
+  function fotoActual() { const u = (VISTA && P.get('foto')) || CFG.fotoContador; return fotoOk(u) ? u : ''; }
+  function pintarInsignia() {
+    if (!nodo) return;
+    nodo.querySelectorAll('.fo').forEach((e) => {   // simples: círculo con foto o iniciales
+      const t = e.querySelector('.inic'), im = e.querySelector('.ftc'), f = fotoActual(), ini = iniciales();
+      t.textContent = ini; t.style.fontSize = (ini.length >= 3 ? 50 : ini.length === 2 ? 64 : 76) + 'px';
+      if (!im.onerror) { im.referrerPolicy = 'no-referrer'; im.onerror = () => { im.style.display = 'none'; t.style.display = 'flex'; }; }   // si la foto no carga, quedan las iniciales
+      if (f) { if (im.getAttribute('src') !== f) im.src = f; im.style.display = 'block'; t.style.display = 'none'; }
+      else { im.removeAttribute('src'); im.style.display = 'none'; t.style.display = 'flex'; }
+    });
+    nodo.querySelectorAll('.esc').forEach((e) => {
+      const t = e.querySelector('.ini'), im = e.querySelector('.ft'), f = fotoActual(), ini = iniciales();
+      t.textContent = ini;
+      t.setAttribute('font-size', ini.length >= 3 ? 46 : ini.length === 2 ? 64 : 80);
+      if (f) { im.setAttribute('href', f); im.setAttribute('visibility', 'visible'); t.setAttribute('visibility', 'hidden'); }
+      else { im.removeAttribute('href'); im.setAttribute('visibility', 'hidden'); t.setAttribute('visibility', 'visible'); }
+    });
+  }
+
+  // ---- los tres estilos ----
+  function caja(cls, html) { const n = el('div', 'cnt ' + cls); n.innerHTML = html; return n; }
+  const GRANDE = (cl) => '<div class="gw ' + cl + '"><span class="gi"></span></div>';
+  const TAG = (cl) => '<div class="tag' + (cl ? ' ' + cl : '') + '"><span class="tt"></span></div>';
+  const CHIP = (cl) => '<div class="chip' + (cl ? ' ' + cl : '') + '">' + FLECHA + '<span class="ct"></span></div>';
+  const SX_HTML = '<div class="plc"></div><div class="fila"><div class="fo"><img class="ftc" alt=""><span class="inic">SK</span></div>' +
+    '<div class="col"><div class="lab"><span class="tt"></span></div><div class="gw"><span class="gi"></span></div><div class="ry"></div></div><div class="ch2"><span class="ct"></span></div></div>';
+  const ESTILOS = {
+    barra: () => caja('A', '<div class="pn"></div><div class="linea"></div>' + TAG() + '<div class="rayas" style="display:none"></div>' + GRANDE('lila') + '<div class="sep"></div>' + CHIP() + '<div class="esc">' + escudo() + '</div>'),
+    tarjeta: () => caja('B', '<div class="pn"></div><div class="esc">' + escudo() + '</div>' + TAG() + GRANDE('lila') + CHIP()),
+    oscuro: () => caja('sx s-oscuro', SX_HTML), claro: () => caja('sx s-claro', SX_HTML), texto: () => caja('sx s-texto', SX_HTML),
+    cifra: () => caja('C', '<div class="orb"></div><div class="orb b"></div><div class="cor">' + corona() + '</div>' + TAG('pil') + GRANDE('oro') + CHIP('suelto')),
+    arco: () => caja('ar ar-arco' + (sinTarjeta('arco') ? ' tr' : ''), ARC_HTML('arco', sinTarjeta('arco'))),
+    aro: () => caja('ar ar-aro tr', ARC_HTML('aro', true)),
+    'arco-fila': () => caja('ar ar-fila' + (sinTarjeta('arco-fila') ? ' tr' : ''), ARC_HTML('arco-fila', sinTarjeta('arco-fila'))),
+    vertical: () => caja('nv nv-vert', '<div class="plc"></div><div class="arr"></div><div class="cif"><span class="od"></span></div><div class="eti"><span class="fx"></span></div><div class="ry"></div>'),   // 16 dic 2026 · #250
+    meta: () => caja('nv nv-meta', '<div class="plc"></div><div class="eti"><span class="fx"></span></div><div class="txt"><span class="fx"></span></div><div class="bar"><i class="rell"></i></div>'),
+  };
+  // 25 nov (ola 7) · arcos. Cada estilo trae su geometría: el arco se dibuja con un trazo de pathLength 100 (sin animar CSS: se mueve con el conteo, no con una transición).
+  const ARC_G = { arco: { w: 420, h: 230, d: 'M60 190A150 150 0 0 1 360 190', sw: 38 }, aro: { w: 396, h: 396, d: 'M198 20A178 178 0 1 0 198 376A178 178 0 1 0 198 20', sw: 36 }, 'arco-fila': { w: 220, h: 130, d: 'M26 100A84 84 0 0 1 194 100', sw: 28 } };   // el aro empieza arriba y gira hacia la izquierda, como la imagen
+  function ARC_HTML(e, tr) {
+    const g = ARC_G[e], t = '<span class="fx"></span>';
+    return (tr ? '' : '<div class="pn2"></div>') + '<div class="halo"></div>' +
+      (e === 'aro' ? '' : '<div class="ti"><span class="fx">Contador de seguidores</span></div>') + (e === 'arco-fila' ? '<div class="sep"></div>' : '') +
+      '<svg class="arc" viewBox="0 0 ' + g.w + ' ' + g.h + '" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="' + GR + 'p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--p-acento-2)"/><stop offset="1" style="stop-color:var(--p-acento)"/></linearGradient></defs>' +
+      '<path class="pista" d="' + g.d + '" stroke-width="' + g.sw + '"/><path class="prog" d="' + g.d + '" pathLength="100" stroke="url(#' + GR + 'p)" stroke-width="' + g.sw + '" stroke-dasharray="100" stroke-dashoffset="100"/></svg>' +
+      '<div class="pc">' + t + '</div><div class="nm">' + t + '</div><div class="lb">' + t + '</div><div class="ch">' + t + '</div>';
+  }
+  // ───── 16 dic 2026 · #250: estilos nuevos «vertical» y «meta» (gratis) + dígitos que giran (odómetro) ─────
+  // vertical = plataforma arriba, cifra grande, etiqueta abajo. meta = etiqueta, «1.234 / 2.000» (texto editable) y una barra que se llena.
+  // objetivoContador = la meta (0 = una redonda automática por encima de los seguidores). Sin total (TikTok a veces no lo trae) la meta cuenta los nuevos de este directo.
+  // digitosGiran (de fábrica sí): al cambiar la cifra, cada dígito rueda; con «Menos movimiento» (o liviano) la cifra cambia de golpe. Solo estos 2 estilos lo usan.
+  const HEX = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const RGBc = (hex) => [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(', ');
+  const MEZ = (hex, t, base) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(i, 2), 16) * (1 - t) + base * t).toString(16).padStart(2, '0')).join('');
+  const TXTL = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+  const LETRAS = { Gst: '"Geist", "Segoe UI", system-ui, sans-serif', Unb: '"Unbounded", "Geist", system-ui, sans-serif', Car: '"Lilita One", "Geist", "Segoe UI", sans-serif' };
+  const PERS = { color: '', color2: '', fondo: '', sin: false, letra: 'Pop', titulo: '', etiqueta: '', meta: '', giro: true };
+  const persSig = () => JSON.stringify(PERS);
+  function leerPers(m) {
+    if ('color' in m) PERS.color = HEX(m.color);
+    if ('color2' in m) PERS.color2 = HEX(m.color2);
+    if ('fondo' in m) PERS.fondo = HEX(m.fondo);
+    if ('sinfondo' in m) PERS.sin = m.sinfondo === true || m.sinfondo === 'true' || m.sinfondo === 1 || m.sinfondo === '1';
+    if ('letra' in m) PERS.letra = (m.letra === 'Gst' || m.letra === 'Unb' || m.letra === 'Car') ? m.letra : 'Pop';
+    if ('txtTitulo' in m) PERS.titulo = TXTL(m.txtTitulo, 24);
+    if ('txtEtiqueta' in m) PERS.etiqueta = TXTL(m.txtEtiqueta, 12);
+    if ('txtMeta' in m) PERS.meta = TXTL(m.txtMeta, 24);
+    if ('digitosGiran' in m) PERS.giro = !(m.digitosGiran === false || m.digitosGiran === 0 || m.digitosGiran === 'false' || m.digitosGiran === '0');
+  }
+  // en la vista (?vista / ?demo / ?muestra) el link manda sobre la config: ?giro=0|1, ?titulo=, ?etiqueta=, ?texto=
+  const urlQ = (k, def) => (((VISTA || DEMO) && P.has(k)) ? P.get(k) : def);
+  const giroOn = () => { const q = (VISTA || DEMO) ? P.get('giro') : null; return q === '0' || q === 'false' ? false : q === '1' || q === 'true' ? true : PERS.giro; };
+  const giraYa = () => giroOn() && !liviano() && !document.hidden;
+  function aplicarPers() {   // variables solo en #lienzo y solo con estos 2 estilos: los demás quedan exactamente como estaban
+    const nuevo = NUEVOS.indexOf(estilo) >= 0, st = lienzo.style, v = (k, x) => { if (nuevo && x) st.setProperty(k, x); else st.removeProperty(k); };
+    v('--p-acento', PERS.color); v('--p-acento-rgb', PERS.color && RGBc(PERS.color)); v('--p-acento-claro', PERS.color && MEZ(PERS.color, .4, 255)); v('--p-acento-2', PERS.color && MEZ(PERS.color, .22, 255));
+    v('--p-oro', PERS.color2); v('--p-oro-rgb', PERS.color2 && RGBc(PERS.color2)); v('--p-oro-claro', PERS.color2 && MEZ(PERS.color2, .4, 255));
+    v('--nv-c2', PERS.color2); v('--nv-fondo', PERS.fondo); v('--nv-f', LETRAS[PERS.letra]);
+    if (nodo) { nodo.classList.toggle('sf', nuevo && PERS.sin); nodo.classList.toggle('sinanim', !giroOn()); }
+    if (nuevo && LETRAS[PERS.letra] && document.fonts && document.fonts.load) document.fonts.load('800 32px ' + (PERS.letra === 'Unb' ? '"Unbounded"' : PERS.letra === 'Car' ? '"Lilita One"' : '"Geist"')).then(() => { if (nodo && refs && refs.nuevo) pintar(); }, () => { });
+  }
+  // odómetro: host = <span class="od">; poner('12.847', subiendo) hace rodar solo los dígitos que cambiaron. Si cambia la forma (un dígito más o menos) se rearma de golpe.
+  function odometro(host) {
+    let celdas = [], patron = '', actual = null;
+    const patronDe = (t) => t.replace(/\d/g, '0');
+    const pos = (tira, p, anim, demora) => { tira.style.transition = anim ? '' : 'none'; tira.style.transitionDelay = anim && demora ? demora + 'ms' : ''; tira.style.transform = 'translateY(' + (-p * 1.1).toFixed(2) + 'em)'; if (!anim) void tira.offsetWidth; };
+    function armar(t) {
+      host.textContent = ''; celdas = [];
+      for (const ch of t) {
+        if (/\d/.test(ch)) {
+          const col = el('span', 'od-c'), tira = el('span', 'od-t');
+          for (let i = 0; i <= 10; i++) tira.appendChild(el('span', 'od-d', String(i % 10)));   // 0-9 y otro 0 al final: de 9 a 0 la tira sigue subiendo
+          col.appendChild(tira); host.appendChild(col);
+          celdas.push({ tira: tira, d: Number(ch), tm: 0 }); pos(tira, Number(ch), false);
+        } else host.appendChild(el('span', 'od-s', ch));
+      }
+      patron = patronDe(t);
+    }
+    return {
+      poner(t, subiendo) {
+        host.setAttribute('aria-label', t);
+        if (t === actual) return;
+        const giro = giraYa();
+        if (patronDe(t) !== patron || actual == null) { armar(t); actual = t; return; }
+        const nd = [...t].filter((c) => /\d/.test(c)).map(Number);
+        celdas.forEach((c, i) => {
+          const d = nd[i];
+          if (d === c.d) return;
+          clearTimeout(c.tm); if (c.pend) { pos(c.tira, 0, false); c.pend = false; }   // si estaba en el 0 de abajo esperando volver arriba, vuelve ya (se ve igual)
+          if (!giro) { pos(c.tira, d, false); c.d = d; return; }
+          const vuelta = subiendo && d < c.d;   // 9 → 0 sigue subiendo: va al 0 de abajo y vuelve al de arriba sin animar
+          const demora = (celdas.length - 1 - i) * 35;
+          pos(c.tira, vuelta ? 10 : d, true, demora);
+          if (vuelta) { c.pend = true; c.tm = setTimeout(() => { c.pend = false; pos(c.tira, d, false); }, 900 + demora); }
+          c.d = d;
+        });
+        actual = t;
+      },
+    };
+  }
+  const fitNv = (e, max) => { e.style.transform = 'none'; const w = e.offsetWidth; e.style.transform = w > max ? 'scale(' + (max / w) + ')' : 'none'; };
+  function metaAuto(n) { for (const p of [100, 250, 500, 1000, 2000, 2500, 5000, 10000, 15000, 20000, 25000, 50000, 100000, 250000, 500000, 1000000]) if (p > n) return p; return Math.ceil((n + 1) / 1000000) * 1000000; }
+  const TOK = /(\{n\}|\{meta\}|\{pct\}|\{faltan\})/;
+  function armarLinea(tpl) {   // «{n} / {meta}»: {n} es el odómetro; el resto, texto que se actualiza
+    const r = refs; r.txt.textContent = ''; r.odo = null; r.tk = [];
+    tpl.split(TOK).forEach((p) => {
+      if (!p) return;
+      if (p === '{n}') { const h = el('span', 'od'); r.txt.appendChild(h); r.odo = odometro(h); r.odoHost = h; }
+      else if (TOK.test(p)) { const s2 = el('span', 'tk'); s2.dataset.t = p; r.txt.appendChild(s2); r.tk.push(s2); }
+      else r.txt.appendChild(el('span', 'lt', p));
+    });
+    r.tpl = tpl;
+  }
+  function pintarNuevo(v) {
+    const r = refs, subiendo = shown != null && v.modo === modoVisto && v.valor > shown, primera = shown == null;
+    const texto = textoGrande(v, v.valor);
+    const etiq = TXTL(urlQ('etiqueta', PERS.etiqueta), 12) || (v.modo === 'total' ? 'SEGUIDORES' : 'NUEVOS SEGUIDORES');
+    r.eti.firstChild.textContent = etiq;
+    if (estilo === 'vertical') {
+      r.arr.textContent = TXTL(urlQ('titulo', PERS.titulo), 24) || (platActual() === 'twitch' ? 'TWITCH' : 'TIKTOK');
+      r.odo.poner(texto, subiendo); fitNv(r.odoHost, 288); fitNv(r.eti.firstChild, 288);
+    } else {
+      const meta = objetivoActual() || metaAuto(v.valor), pct = Math.min(100, v.valor / meta * 100);
+      const tpl = TXTL(urlQ('texto', PERS.meta), 24) || '{n} / {meta}';
+      if (r.tpl !== tpl) armarLinea(tpl);
+      r.tk.forEach((e) => { const t = e.dataset.t; e.textContent = t === '{meta}' ? miles(meta) : t === '{pct}' ? Math.floor(pct) + '%' : miles(Math.max(0, meta - v.valor)); });
+      if (r.odo) r.odo.poner(texto, subiendo);
+      fitNv(r.txt, 532); fitNv(r.eti.firstChild, 532);
+      nodo.classList.toggle('cumple', v.valor >= meta);
+      if (primera) { r.rell.style.transition = 'none'; }
+      r.rell.style.clipPath = 'inset(0 ' + (100 - pct).toFixed(2) + '% 0 0 round 12px)';
+      if (primera) { void r.rell.offsetWidth; r.rell.style.transition = ''; }
+    }
+    shown = v.valor; modoVisto = v.modo;
+  }
+  // las tres «rayitas //» que siguen al cartel en la barra
+  function adornoBarra(n) {
+    const tag = n.querySelector('.tag'), r = n.querySelector('.rayas');
+    if (!tag || !r) return;
+    r.style.display = 'block'; r.style.left = (tag.offsetLeft + tag.offsetWidth + 14) + 'px'; r.style.top = (tag.offsetTop + 6) + 'px'; r.style.width = '30px'; r.style.height = '40px';
+    r.innerHTML = '<i style="left:2px"></i><i style="left:16px"></i>';
+  }
+
+  // ---- qué se ve: con total o solo con los nuevos ----
+  function vistaDe(e) {
+    if (!e) return null;
+    const d = e[platActual()] && typeof e[platActual()] === 'object' ? e[platActual()] : null;
+    const nuevos = Math.max(0, Math.round(Number(d && d.nuevos) || 0));
+    const total = d && d.total != null && isFinite(Number(d.total)) ? Math.max(0, Math.round(Number(d.total))) : null;
+    return total != null ? { modo: 'total', valor: total, nuevos: nuevos } : { modo: 'nuevos', valor: nuevos, nuevos: nuevos };
+  }
+  const textoGrande = (v, valor) => (v.modo === 'total' ? miles(valor) : '+' + miles(valor));
+
+  // la cifra grande: si no entra en su caja, se achica (siempre se mide con el texto FINAL, así no salta mientras cuenta)
+  function ajustarCifra(texto) {
+    const gi = refs.gi; gi.style.transition = 'none';
+    gi.textContent = texto; gi.style.transform = 'none';
+    const disp = refs.col ? refs.col.clientWidth : DISP[estilo];   // simples: lo que sobra en la fila junto a la foto y al chip
+    const w = gi.offsetWidth, k = w > disp ? disp / w : 1;
+    refs.k = k; gi.style.transform = 'scale(' + k + ')';
+    void gi.offsetWidth; gi.style.transition = '';
+  }
+  function ajustarChip() {
+    if (refs.col) return;   // simples: el chip mide lo que mide su texto
+    const ct = refs.ct, ch = refs.chip; ct.style.transform = 'none';
+    const lib = ch.clientWidth - parseFloat(getComputedStyle(ch).paddingLeft) * 2 - 34, w = ct.offsetWidth;
+    ct.style.transform = w > lib ? 'scale(' + (lib / w) + ')' : 'none';
+    if (w > lib) ct.style.transformOrigin = '0 50%';
+  }
+  function parar() { pasos.forEach(clearTimeout); pasos = []; }
+  // conteo corto: hasta 6 pasos escalonados, el último a 540 ms (≤ 600 ms) y un golpecito de transform; después queda quieto
+  function contar(desde, hasta, v) {
+    parar();
+    const n = Math.min(6, Math.max(1, hasta - desde));
+    for (let i = 1; i <= n; i++) {
+      pasos.push(setTimeout(() => {
+        const val = i === n ? hasta : desde + Math.round((hasta - desde) * (1 - Math.pow(1 - i / n, 2)));
+        refs.gi.textContent = textoGrande(v, val);
+      }, i * Math.round(540 / n)));
+    }
+    refs.gi.style.transform = 'scale(' + (refs.k * 1.07) + ')';
+    pasos.push(setTimeout(() => { if (refs) refs.gi.style.transform = 'scale(' + refs.k + ')'; }, 200));
+  }
+  function textos(v) {
+    refs.tt.textContent = v.modo === 'total' ? 'SEGUIDORES' : 'NUEVOS SEGUIDORES';
+    if (refs.col) {   // simples: «+23» arriba y «en este directo» abajo; sin total, solo la leyenda
+      const n = '+' + miles(v.nuevos);
+      refs.ct.innerHTML = v.modo === 'total' ? '<b class="n" style="font-size:' + (n.length <= 6 ? 30 : n.length <= 8 ? 24 : 19) + 'px">' + n + '</b><span class="l">en este directo</span>' : '<span class="l mayus">EN ESTE DIRECTO</span>';
+    } else refs.ct.innerHTML = v.modo === 'total' ? '<b>+' + miles(v.nuevos) + '</b> en este directo' : 'EN ESTE DIRECTO';
+    ajustarChip();
+    if (estilo === 'barra') adornoBarra(nodo);
+  }
+  function pintar() {
+    if (!nodo) return;
+    const v = vistaDe(estado); if (!v) return;
+    if (refs && refs.arco) { pintarArco(v); return; }   // 25 nov (ola 7)
+    if (refs && refs.nuevo) { pintarNuevo(v); return; }   // 16 dic 2026 · #250
+    const igual = shown != null && v.modo === modoVisto;
+    const texto = textoGrande(v, v.valor);
+    textos(v);
+    ajustarCifra(texto);
+    if (igual && v.valor > shown && !liviano() && !document.hidden) { refs.gi.textContent = textoGrande(v, shown); contar(shown, v.valor, v); }
+    else { parar(); refs.gi.textContent = texto; }
+    shown = v.valor; modoVisto = v.modo;
+  }
+  // ---- 25 nov (ola 7): arcos ----
+  function ajusteFx(e, max) { e.style.transform = 'none'; const w = e.offsetWidth; e.style.transform = w > max ? 'scale(' + (max / w) + ')' : 'none'; }
+  // texto de cada pieza para un valor `val` (en el conteo va subiendo; al final es el valor real)
+  function textosArco(v, obj, val) {
+    const conObj = v.modo === 'total' && obj > 0, cumple = conObj && v.valor >= obj;
+    const pct = conObj ? Math.min(100, Math.floor(val / obj * 100)) : null;   // floor: 999 de 1.000 es 99 %, no 100
+    const fila = estilo === 'arco-fila';   // sin objetivo, la fila no tiene arco: la cifra va en la línea dorada
+    refs.pc.textContent = conObj ? pct + '%' : (fila ? '' : textoGrande(v, val));
+    refs.nm.textContent = conObj ? miles(val) + ' / ' + miles(obj) : (fila ? textoGrande(v, val) : '');
+    return { conObj: conObj, cumple: cumple, pct: pct };
+  }
+  function pintarArco(v) {
+    const obj = v.modo === 'total' ? objetivoActual() : 0, conObj = v.modo === 'total' && obj > 0, cumple = conObj && v.valor >= obj;
+    const igual = shown != null && v.modo === modoVisto, antes = refs.cumplido;
+    const fin = (val) => {   // dibuja con `val` (conteo) y el ancho medido con el texto FINAL (no salta mientras cuenta)
+      const t = textosArco(v, obj, val), p = t.conObj ? t.pct : 100;
+      refs.prog.setAttribute('stroke-dashoffset', t.conObj ? String(100 - p) : '0'); refs.prog.style.display = (t.conObj && p <= 0) ? 'none' : '';
+    };
+    nodo.classList.toggle('sobj', !conObj); nodo.classList.toggle('ok-cumplido', cumple);
+    refs.lb.textContent = v.modo === 'total' ? 'SEGUIDORES' : 'NUEVOS SEGUIDORES';
+    refs.ch.innerHTML = cumple ? '¡Objetivo cumplido!' : v.modo === 'total' ? '<b>+' + miles(v.nuevos) + '</b> en directo' : 'EN ESTE DIRECTO';
+    const mx = refs.mx;   // medir con el texto final
+    textosArco(v, obj, v.valor); ajusteFx(refs.pc, mx[0]); ajusteFx(refs.nm, mx[1]); ajusteFx(refs.lb, mx[2]); ajusteFx(refs.ch, mx[3]);
+    parar();
+    if (igual && v.valor > shown && !liviano() && !document.hidden) {
+      const desde = shown, n = Math.min(6, Math.max(1, v.valor - desde));
+      fin(desde);
+      for (let i = 1; i <= n; i++) pasos.push(setTimeout(() => { if (!refs) return; fin(i === n ? v.valor : desde + Math.round((v.valor - desde) * (1 - Math.pow(1 - i / n, 2)))); }, i * Math.round(540 / n)));
+    } else fin(v.valor);
+    // festejo: solo al CRUZAR el objetivo en vivo (no al abrir ya cumplido)
+    if (cumple && !antes && shown != null && !liviano() && !document.hidden) { nodo.classList.remove('fest'); void nodo.offsetWidth; nodo.classList.add('fest'); }
+    if (!cumple) nodo.classList.remove('fest');
+    refs.cumplido = cumple; shown = v.valor; modoVisto = v.modo;
+  }
+  // 16 dic 2026 · #48 (medidas fijas): la caja de OBS es UNA por familia y cada estilo va centrado adentro, sin agrandarse para llenarla.
+  // Fuentes que ya existían: con la ventana de la forma del estilo (su medida vieja) se ve igual que antes (llena el ancho). Ventana con la forma de la caja nueva: escala la caja entera (centrado, sin pasar de su tamaño). Cualquier otra forma: entra entera y centrada.
+  function encajar(d, c) {
+    const W = innerWidth, H = innerHeight > 10 ? innerHeight : W * d[1] / d[0], a = Math.min(W / d[0], H / d[1]), kc = Math.min(W / c[0], H / c[1]);
+    const s = Math.abs((W / H) / (d[0] / d[1]) - 1) < .002 ? a : Math.abs((W / H) / (c[0] / c[1]) - 1) < .01 ? Math.min(a, kc) : Math.min(a, Math.max(1, kc));
+    return 'translate(' + ((W - d[0] * s) / 2) + 'px, ' + ((H - d[1] * s) / 2) + 'px) scale(' + s + ')';
+  }
+  const CAJA_H = [1008, 394], CAJA_C = [468, 458], CAJAS = { barra: CAJA_H, oscuro: CAJA_H, claro: CAJA_H, texto: CAJA_H, cifra: CAJA_H, 'arco-fila': CAJA_H, meta: CAJA_H, tarjeta: CAJA_C, arco: CAJA_C, aro: CAJA_C, vertical: CAJA_C };   // = overlays.js (TAM_ESTILO.contador): Horizontal 1008 × 394 · Compacta 468 × 458
+  function ajustar() { const d = DIS[estilo]; lienzo.style.width = d[0] + 'px'; lienzo.style.transform = encajar(d, CAJAS[estilo] || CAJA_H); }
+
+  function dibujar() {
+    estilo = estiloActual();
+    document.body.classList.toggle('liviano', liviano());
+    parar(); lienzo.textContent = ''; nodo = null; refs = null; shown = null; modoVisto = '';
+    if (!estado || !entrada) return;   // 25 nov · todavía se espera el plan junto con la config: no entrar con un estilo y saltar a otro
+    ajustar();
+    nodo = ESTILOS[estilo]();
+    lienzo.appendChild(nodo);
+    if (ARCOS.indexOf(estilo) >= 0) {   // 25 nov (ola 7): cada pieza lleva su ancho útil para el ajuste de letra
+      const q = (c) => nodo.querySelector(c + ' .fx'), mx = { arco: [236, 360, 360, 204], aro: [236, 252, 252, 204], 'arco-fila': [150, 356, 184, 146] }[estilo];
+      refs = { arco: true, pc: q('.pc'), nm: q('.nm'), lb: q('.lb'), ch: q('.ch'), prog: nodo.querySelector('.prog'), mx: mx, cumplido: false, k: 1 };
+    } else if (NUEVOS.indexOf(estilo) >= 0) {   // 16 dic 2026 · #250: vertical y meta
+      const q = (c) => nodo.querySelector(c);
+      refs = estilo === 'vertical' ? { nuevo: true, arr: q('.arr'), eti: q('.eti'), odoHost: q('.od'), odo: odometro(q('.od')), k: 1 }
+        : { nuevo: true, eti: q('.eti'), txt: q('.txt .fx'), rell: q('.rell'), tpl: null, odo: null, tk: [], k: 1 };
+    } else
+    refs = { gi: nodo.querySelector('.gi'), tt: nodo.querySelector('.tt'), ct: nodo.querySelector('.ct'), chip: nodo.querySelector('.chip') || nodo.querySelector('.ch2'), col: nodo.querySelector('.col'), k: 1 };
+    pintarInsignia();
+    aplicarPers();   // 16 dic 2026 · #250: colores, fondo y letra de vertical y meta (con los demás estilos quita las variables)
+    pintar();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (nodo) nodo.classList.add('ok'); }));   // un solo cuadro de entrada, no es un bucle
+  }
+  function poner(e) {
+    if (!e || typeof e !== 'object') return;
+    const antes = estado; estado = e;
+    if (!nodo || !antes) { dibujar(); return; }
+    const a = JSON.stringify(vistaDe(antes)), b = JSON.stringify(vistaDe(e));
+    if (a !== b) pintar();
+  }
+
+  // ---- red ----
+  function recargar() {
+    if (enLinea) return;
+    fetch('/seguidores/estado', { cache: 'no-store' }).then((r) => { if (r.status === 404) { enLinea = true; cerrarRed(); return null; } return r.json(); })
+      .then((j) => { if (j && !enLinea) poner(j); }).catch(() => { });
+  }
+  function pedirYo() {
+    if (yoNo || enLinea || yo || VISTA || REMOTO) return;
+    fetch('/yo/estado', { cache: 'no-store' }).then((r) => { if (r.status === 404) { yoNo = true; return null; } return r.json(); })
+      .then((j) => { if (j && typeof j === 'object') { yo = j; pintarInsignia(); } }).catch(() => { });
+  }
+  function cerrarRed() { if (es) { es.close(); es = null; } clearInterval(cfgTimer); clearInterval(yoTimer); clearInterval(planTimer); }
+  const leerPlan = () => ((VISTA || DEMO || REMOTO || enLinea) ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (enLinea || !d || typeof d.pro !== 'boolean') return;
+    const antes = estiloActual(); SIN_PRO = d.pro === false;
+    if (entrada && estado && estiloActual() !== antes) dibujar();   // cambió lo que se dibuja
+  }).catch(() => { }));
+  function avisos() {
+    es = new EventSource('/seguidores/eventos?avisos=1');
+    es.onmessage = (ev) => {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d && d.tipo === 'seguidores' && d.estado) poner(d.estado);
+    };
+    es.onopen = recargar;
+  }
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : c;
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    const antes = estiloActual() + '|' + platActual() + '|' + fotoActual() + '|' + sinTarjeta(estiloActual()) + '|' + objetivoActual();
+    const pAntes = persSig(); leerPers(m);   // 16 dic 2026 · #250
+    if (typeof m.estiloContador === 'string' && DIS[m.estiloContador]) CFG.estiloContador = m.estiloContador;
+    if (m.platContador === 'tiktok' || m.platContador === 'twitch') CFG.platContador = m.platContador;
+    if (typeof m.inicialesContador === 'string') CFG.inicialesContador = m.inicialesContador.slice(0, 3);
+    if (typeof m.fotoContador === 'string') CFG.fotoContador = m.fotoContador.slice(0, 400);
+    if (m.objetivoContador != null && isFinite(Number(m.objetivoContador))) CFG.objetivoContador = Math.max(0, Math.min(1e9, Math.round(Number(m.objetivoContador))));
+    if (m.fondoContador === 'tarjeta' || m.fondoContador === 'transparente') CFG.fondoContador = m.fondoContador;
+    if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0) { CFG.piel = m.piel; aplicarPiel(); }
+    const ahora = estiloActual() + '|' + platActual() + '|' + fotoActual() + '|' + sinTarjeta(estiloActual()) + '|';
+    if (estado && ahora !== antes.slice(0, ahora.length)) dibujar();
+    else { pintarInsignia(); if (estado && refs && refs.arco && antes !== ahora + objetivoActual()) pintar();
+      if (estado && refs && refs.nuevo && (pAntes !== persSig() || antes !== ahora + objetivoActual())) { aplicarPers(); pintar(); } }   // 16 dic 2026 · #250   // el objetivo solo repinta
+  }
+
+  // ---- ejemplo ----
+  const NUM = (n) => (isFinite(Number(n)) ? Math.max(0, Math.round(Number(n))) : 0);
+  function ejemplo() {
+    const sin = P.get('total') === '0';
+    const t = P.has('n') ? NUM(P.get('n')) : 12847, nu = P.has('nuevos') ? NUM(P.get('nuevos')) : 23;
+    const d = { total: sin ? null : t, nuevos: nu };
+    return { actualizado: Date.now(), tiktok: d, twitch: d, youtube: null, kick: null };
+  }
+  function bucle() {
+    const sin = P.get('total') === '0'; let t = 12847, nu = 23;
+    const paso = () => {
+      const d = { total: sin ? null : t, nuevos: nu };
+      poner({ actualizado: Date.now(), tiktok: d, twitch: d, youtube: null, kick: null });
+      t += 1 + Math.floor(Math.random() * 3); nu += 1; setTimeout(paso, 2600);
+    };
+    paso();
+  }
+
+  addEventListener('message', (ev) => {
+    if (!origenOk(ev.origin)) return;
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.config) { entrada = true; tomarConfig(d.config); }
+    if (d.yo && typeof d.yo === 'object') { yo = d.yo; pintarInsignia(); }
+    if (d.seguidores && typeof d.seguidores === 'object') {
+      enLinea = true; cerrarRed(); entrada = true;
+      poner(d.seguidores.estado && d.seguidores.tipo ? d.seguidores.estado : d.seguidores);
+    }
+  });
+  addEventListener('resize', () => { if (estado) ajustar(); });
+  addEventListener('skx-liviano', () => { if (estado) dibujar(); });
+
+  const arrancar = () => {
+    if (DEMO) { VISTA_ON(); bucle(); return; }
+    if (VISTA && !REMOTO) {
+      estado = ejemplo(); dibujar();
+      let kEj = 0;   // 9 dic 2026 · tarjeta 402: el evento de ejemplo suma seguidores (cada vez un poco más)
+      skxMuestra({ guardado: [ID, (c) => { entrada = true; tomarConfig(c); }], ejemplo: () => { const e = ejemplo(), x = e.tiktok; kEj++; if (x.total != null) x.total += 3 * kEj; x.nuevos += kEj; poner(e); }, ms: 1200 });
+      return;
+    }
+    if (VISTA || REMOTO) return;                       // miniatura / online: sin red (el estado llega por postMessage)
+    recargar(); avisos(); pedirYo();
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const c1 = cfg(), p1 = leerPlan(); cfgTimer = setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
+    Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { entrada = true; if (estado) dibujar(); });
+    yoTimer = setInterval(pedirYo, 60000);              // si todavía no hay nombre, reintenta cada minuto (corta solo al conseguirlo)
+  };
+  function VISTA_ON() { /* ?vista&demo: sin red; el bucle de ejemplo lo maneja bucle() */ }
+  const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Poppins"'), document.fonts.load('600 25px "Poppins"'), document.fonts.load('600 25px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin;
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

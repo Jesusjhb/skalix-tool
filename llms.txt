@@ -1,0 +1,58 @@
+# Skalix Tool
+
+> App gratis para Windows para streamers de Twitch y TikTok: overlays, alertas, chat unido y bot de voz. El doble directo desde OBS con un botón (multistream) se activa a pedido. No pide cuenta ni correo.
+
+La hizo SkalixFN, streamer de Fortnite en Twitch, para sus propios directos, y después la compartió. Para Twitch y TikTok a la vez trabaja con OBS Studio y con el complemento Aitum Vertical, que arma la salida vertical para TikTok mientras la horizontal va a Twitch. Si se sale solo en TikTok, TikTok LIVE Studio: no hace falta OBS.
+
+## Qué hace
+
+- **Un botón para empezar y cortar, que se activa a pedido** (en el Tablero de la app, “Pedir que me lo activen”): saca la clave de emisión de TikTok, abre el LIVE, deja OBS listo con las dos salidas y, si Twitch está conectado, arranca el bot. El directo lo empieza la persona en OBS: «Iniciar transmisión» arranca Twitch y el botón del dock Vertical arranca TikTok; con la casilla de Aitum marcada, arrancan juntas. TikTok también tiene que permitirle a la cuenta transmitir desde OBS, y eso no depende de Skalix. Empezar y cortar piden mantener apretado el botón, para que nada se dispare sin querer.
+- **Diagnóstico:** mide la tarjeta de video, la pantalla y la velocidad de subida, y recomienda qué poner en OBS para transmitir a Twitch y TikTok a la vez, campo por campo.
+- **Revisión de OBS:** compara la configuración real de OBS con la recomendada y marca lo que no coincide, con la ruta del menú donde se cambia.
+- **Chat unificado:** el chat de Twitch y el de TikTok en un solo lugar, con moderación de Twitch, y un panel de chat para OBS.
+- **Overlays para OBS y TikTok LIVE Studio:** alertas de regalos, nuevo seguidor, mejor regalo y mejor racha, ranking de puntos, chat unificado, subathon, metas, torneo, cofre de regalos, marco de cámara, overlay de música, temporizador, Viendo por red, galería de regalos, carrusel de regalos con sonido, encuesta y la firma «Hecho con Skalix Tool». Dieciocho son gratis (chat unificado, meta, torneo con el diseño clásico, marco de cámara, temporizador, Viendo por red, galería de regalos, carrusel de regalos con sonido, nuevo seguidor con el estilo Clásico, mejor regalo con los estilos Clásico y Básico, mejor racha con el diseño Clásico, regalos por tamaño con el diseño Tarjeta, últimas donaciones y última donación con el diseño Compacta, último sub con los diseños Compacta y Tira compacta, encuesta con los diseños Simple, Horizontal, Columnas y Vertical, divisor con el diseño Premium y overlay de música con el formato Simple); los otros diseños de esos overlays y los demás overlays son de Skalix Pro. Galería: https://skalix.com.ar/overlays-para-obs/
+- **Bot de voz:** lee el chat en voz alta; solo lo escucha el streamer.
+- **Historial de directos:** cuánto duró cada directo, qué días se transmitió y en qué horario va mejor.
+
+## Qué hace falta
+
+- Windows 10 u 11.
+- Solo TikTok: TikTok LIVE Studio. No hace falta OBS.
+- Twitch y TikTok a la vez: OBS Studio y Aitum Vertical (gratis). La app los busca y, si falta alguno, deja el instalador listo.
+- Una cuenta de TikTok con acceso a LIVE.
+
+## Descarga
+
+- [Instalador para Windows](https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe): siempre la última versión.
+- [Qué cambió en cada versión, explicado](https://skalix.com.ar/cambios/)
+- [Todas las versiones y qué cambió en cada una](https://github.com/Jesusjhb/skalix-tool/releases)
+- El instalador no está firmado con un certificado de pago, así que Windows puede mostrar "Windows protegió tu PC". Se sigue con "Más información" y "Ejecutar de todas formas".
+- Se instala solo para el usuario, sin permisos de administrador, y se actualiza sola desde la app. Paso a paso, qué instala y dónde: https://skalix.com.ar/descargar/
+
+## Enlaces
+
+- [Sitio](https://skalix.com.ar/)
+- [Multistream a Twitch y TikTok con OBS y Aitum Vertical: qué hace falta, pasos a mano y trampas](https://skalix.com.ar/multistream-twitch-tiktok/)
+- [Cómo hacer un LIVE en TikTok: requisitos (edad, seguidores, cuenta en regla), paso a paso en el celular y en la PC, y por qué no aparece LIVE](https://skalix.com.ar/como-hacer-live-en-tiktok/)
+- [TikTok LIVE Studio: qué es, qué PC pide, cómo descargarlo y conseguir acceso, cómo poner overlays y qué hacer si se corta](https://skalix.com.ar/tiktok-live-studio/)
+- [Cómo hacer un LIVE en TikTok desde la PC: TikTok LIVE Studio u OBS con clave, qué hace falta, paso a paso y lo que se rompe](https://skalix.com.ar/live-tiktok-desde-pc/)
+- [Overlays para Twitch y TikTok: galería, cuáles son gratis, cómo se ponen en OBS y preguntas](https://skalix.com.ar/overlays-para-obs/)
+- [Sobre Skalix Tool: qué es, para quién es y quién la hace](https://skalix.com.ar/sobre-skalix/)
+- [Contacto: cómo escribir, reportar un problema o pedir algo](https://skalix.com.ar/contacto/)
+- [Precios: Skalix es gratis y Skalix Pro cuesta US$ 8 al mes o US$ 80 al año](https://skalix.com.ar/precios/)
+- [Términos de uso de Skalix Pro](https://skalix.com.ar/terminos/)
+- [Para tu canal: configurar tu LIVE, stream packaging, asesoría de contenido y emotes con tu personaje](https://skalix.com.ar/para-tu-canal/)
+- [Botón de arrepentimiento: cómo arrepentirte de una compra](https://skalix.com.ar/arrepentimiento/)
+- [Chat unido y voz: el chat de Twitch y TikTok en un solo lugar y el bot que lo lee en voz alta](https://skalix.com.ar/chat-y-voz/)
+- [Calculadora de OBS: resolución, FPS y bitrate según tu velocidad de subida y la plataforma](https://skalix.com.ar/calculadora-obs/)
+- [Los regalos más comunes de TikTok, cuántas monedas valen y qué overlays reaccionan](https://skalix.com.ar/regalos-tiktok-monedas/)
+- [Descargar e instalar: qué pasa después, el aviso de Windows y dónde se guarda todo](https://skalix.com.ar/descargar/)
+- [Twitch de SkalixFN](https://www.twitch.tv/skalixfn)
+- [TikTok @imskalix](https://www.tiktok.com/@imskalix)
+- [YouTube @imskalix](https://www.youtube.com/@imskalix)
+- [Discord de Skalix](https://discord.gg/ek8UEJ2tbP)
+- [Reportar un problema](https://github.com/Jesusjhb/skalix-tool/issues)
+
+## Aviso
+
+Skalix Tool es un proyecto de fans, gratuito y no oficial. Fortnite y las imágenes del juego son de Epic Games, Inc. No está afiliado a Twitch, TikTok ni OBS.

@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Cartel de nombre</title>
+<!-- 25 nov 2026 · «Cartel de nombre» (nombre interno: nombre). Chucho aprobó cartel-nombre.png y pidió las 3 como estilos; cada uno calcado midiendo la imagen.
+     estiloNombre: 'vidrio' (A, de fábrica) | 'central' (B) | 'neon' (C) · Pro  |  'oscuro' | 'claro' | 'texto' · Free (25 nov, Chucho: «Los Free»: simples, sin arte).   piel: 'skalix' (de fábrica) | 'ciudad' | 'battle' | 'bloques' | 'shooter'
+     (pieles.css: cambian COLORES, nunca el diseño; ?piel= manda sobre la config).
+     Franja ancha pensada para el BORDE DE ABAJO: se escala a TODO EL ANCHO de la ventana y queda pegada abajo (lo de arriba queda transparente).
+     Tamaños de lienzo recomendados (ancho × alto; el alto es el de la franja, en OBS ponla abajo en un lienzo de 1920 de ancho):
+       vidrio 1920 × 175   · central 1920 × 215   · neon 1920 × 150   · oscuro 1920 × 175   · claro 1920 × 175   · texto 1920 × 175
+     · Sin Pro: vidrio, central y neon se DIBUJAN como «oscuro» (GET /pro/estado → {pro}; solo en OBS local; 404/error/null = se respeta lo elegido). La config no se toca.
+     · Qué muestra: nombre grande al centro (nombreCartel), una línea chica debajo (subCartel) y hasta 4 redes a los costados (2 a cada lado, con ícono y @).
+       Las redes salen de la config del overlay 'redes' (Tus redes): cfg.redes.redes = [{red: tiktok|instagram|youtube|twitch|x, usuario}]. Más de 4 = se muestran 4; menos = se reparten
+       (1: izquierda · 2: una a cada lado · 3: dos a la izquierda y una a la derecha · 4: dos y dos).
+     · Sin nombreCartel usa el usuario de la primera red (sin la @). Sin nombre y sin redes, el lienzo queda transparente. Sin subCartel no se dibuja la línea (el nombre baja a su centro).
+     · Quieto en reposo: solo una entrada suave al cargar (opacity + transform, 0,7 s, termina quieta). 0 rAF, 0 animaciones infinitas, 0 filtros animados. Con SKX.liviano o prefers-reduced-motion: sin entrada.
+     · Nombre largo: achica hasta 70 %; si sigue sin entrar y tiene espacios, 2 líneas a 50 % (no en neón: franja baja); si una palabra no entra (o no hay espacios) queda 1 línea al 70 % con «…». Nunca se parte una palabra.
+       Los @ de las redes: achican hasta 70 % y después «…».
+     · Config (config-overlays.js → 'nombre'): { estiloNombre, nombreCartel, subCartel, piel }. Se lee /config-overlay?o=nombre cada 5 s: trae la config completa (de ahí cfg.nombre y cfg.redes.redes).
+       Online (o.html): postMessage { config: { nombre:{…}, redes:{ redes:[…] } } }, sin red. Si cambia algo se repinta sin repetir la entrada.
+     · ?vista = datos de ejemplo QUIETOS, cero red (sin entrada).   ?vista&demo = igual (no hay movimiento; la vista previa de la app lo muestra).
+       Para probar: ?estilo= ?piel= ?nombre= ?sub= ?redes=0..6 (cuántas de ejemplo) ?fondo=verde -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Geist", "Poppins", "Segoe UI", system-ui, sans-serif; color: var(--p-texto); }
+  #lienzo { position: absolute; left: 0; bottom: 0; transform-origin: 0 100%; box-sizing: border-box; pointer-events: none; }
+  #lienzo:empty { display: none; }
+  .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .est { position: relative; }
+  .ab { position: absolute; box-sizing: border-box; }
+  .pn { position: absolute; left: 0; top: 0; overflow: visible; }
+  .pn .pf { fill: rgba(var(--p-panel-rgb), .94); }
+  .pn .pv { fill: url(#n-vel); }
+  .pn .pg { fill: none; stroke: var(--p-oro); stroke-width: 12; opacity: .22; }
+  .pn .pc { fill: none; stroke: url(#n-oroh); stroke-width: 3.4; }
+  .pn .pm { fill: none; stroke: var(--p-oro); stroke-width: 9; }
+  .pn .bri { fill: rgba(255,255,255,.055); }
+  .pn .vg { fill: none; stroke: var(--p-acento-2); stroke-width: 12; opacity: .28; }
+  .pn .vg2 { fill: none; stroke: var(--p-acento-2); stroke-width: 5; opacity: .55; }
+  .pn .vc { fill: none; stroke: var(--p-acento-claro); stroke-width: 3; }
+  .pn .ln { stroke: rgba(var(--p-oro-rgb), .9); stroke-width: 2.2; }
+  .pn .lv { stroke: var(--p-acento-2); stroke-width: 2.2; }
+
+  .zona { position: absolute; display: flex; align-items: center; justify-content: space-around; box-sizing: border-box; }
+  .red { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 12px; height: 100%; position: relative; padding: 0 16px; box-sizing: border-box; }
+  .red + .red::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 2px; background: linear-gradient(180deg, transparent, rgba(var(--p-oro-rgb), .8) 25%, rgba(var(--p-oro-rgb), .8) 75%, transparent); }
+  .red .ic { flex: none; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; }
+  .red .ic svg { display: block; max-width: 100%; max-height: 100%; fill: url(#n-oro); filter: drop-shadow(0 0 3px rgba(var(--p-oro-rgb), .5)); }
+  .red .ca { flex: 0 1 auto; min-width: 0; font-weight: 600; font-size: 25px; color: var(--p-texto); white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+  .red .ca .tx { display: block; }
+  .red .ca .tx.el { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  .tb { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; }
+  .tb .tx { flex: none; }
+  .tb .tx.el { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .tb .tx.dos { box-sizing: border-box; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.02; max-width: 100%; }
+  .nom .tx { font-family: "Poppins", "Geist", sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; line-height: 1.05; padding: 0 .06em;
+    background: linear-gradient(180deg, var(--p-oro-claro) 5%, var(--p-oro) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { gap: 14px; }
+  .sub .tx { font-weight: 600; text-transform: uppercase; letter-spacing: .24em; font-size: 19px; color: var(--p-texto); text-shadow: 0 1px 4px rgba(0,0,0,.55); margin-right: -.24em; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sub .tx.el { max-width: 100%; }
+  .sub i { flex: 1 1 0; min-width: 0; max-width: 78px; height: 2px; background: rgba(var(--p-oro-rgb), .9); }
+  .neon .sub i { display: none; }
+
+  /* A · vidrio */
+  .vidrio .nom .tx { font-size: 92px; }
+  /* B · central */
+  .central .nom .tx { font-size: 95px; }
+  .central .red .ca { font-size: 24px; }
+  .central .sub .tx { font-size: 19px; }
+  /* C · neón */
+  .neon .nom .tx { font-size: 74px; }
+  .neon .red .ic svg { fill: url(#n-oro); }
+
+  /* ---- Free simples (25 nov): oscuro | claro | texto. Mismo contenido que los Pro (nombre, línea chica y 0 a 4 redes a los costados), sin arte. Colores con --p-*. ---- */
+  .sx .plc { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; box-sizing: border-box; }
+  .sx .zona { justify-content: flex-start; gap: 44px; }
+  .sx .zona.d { justify-content: flex-end; }
+  .sx .red { flex: 0 1 auto; padding: 0; height: auto; justify-content: flex-start; gap: 12px; }
+  .sx .red + .red::before { display: none; }
+  .sx .red .ic { width: 40px; height: 40px; }
+  .sx .red .ic svg { fill: currentColor; filter: none; }
+  .sx .red .ca { font-size: 34px; text-shadow: none; }
+  .sx .nom .tx { font-size: 72px; font-style: normal; line-height: 1.1; background: none; -webkit-background-clip: border-box; background-clip: border-box; color: inherit; }
+  .sx .sub i { display: none; }
+  .sx .sub .tx { font-size: 22px; letter-spacing: .22em; margin-right: -.22em; text-shadow: none; }
+  .sx .ry { position: absolute; width: 220px; height: 5px; border-radius: 5px; background: var(--p-acento); box-shadow: 0 0 18px rgba(var(--p-acento-rgb), .8); }
+  /* oscuro */
+  .oscuro .plc { background: linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2)); border: 2px solid rgba(var(--p-acento-rgb), .55);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 12px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07); }
+  .oscuro .plc::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% 0%, rgba(var(--p-acento-rgb), .28), transparent 60%); }
+  .oscuro .ic { color: var(--p-acento-claro); } .oscuro .red .ca, .oscuro .nom .tx { color: var(--p-texto); } .oscuro .sub .tx { color: var(--p-texto-2); }
+  /* claro */
+  .claro .plc { background: #fff; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+  .claro .plc::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--p-acento); }
+  .claro .ic { color: var(--p-acento); } .claro .red .ca, .claro .nom .tx { color: #16121f; } .claro .sub .tx { color: #5d566c; }
+  /* texto: sin fondo, letras blancas con sombra para leerse sobre el juego */
+  .texto .plc { display: none; }
+  .texto .red .ca, .texto .nom .tx, .texto .sub .tx { color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 4px 18px rgba(0,0,0,.85); }
+  .texto .sub .tx { color: rgba(255,255,255,.85); }
+  .texto .ic { color: var(--p-acento-claro); } .texto .ic svg { filter: drop-shadow(0 2px 0 rgba(0,0,0,.55)) drop-shadow(0 4px 12px rgba(0,0,0,.8)); }
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" width="0" height="0"><defs>
+  <linearGradient id="n-oro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-oro-claro)"/><stop offset="1" style="stop-color:var(--p-oro)"/></linearGradient>
+  <linearGradient id="n-oroh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--p-oro)"/><stop offset=".5" style="stop-color:var(--p-oro-claro)"/><stop offset="1" style="stop-color:var(--p-oro)"/></linearGradient>
+  <linearGradient id="n-vel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-acento);stop-opacity:.3"/><stop offset="1" style="stop-color:var(--p-acento);stop-opacity:.06"/></linearGradient>
+  <linearGradient id="n-velc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-acento);stop-opacity:.75"/><stop offset="1" style="stop-color:var(--p-acento-osc);stop-opacity:.85"/></linearGradient>
+</defs></svg>
+<div id="lienzo"></div>
+<script>
+(function () {
+  'use strict';
+  const ID = 'nombre';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo de ?vista
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+
+  let LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV);
+  const quieto = () => liviano() || sinMov.matches;
+
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { estiloNombre: 'vidrio', nombreCartel: '', subCartel: '', piel: 'skalix' };
+  let REDES = [];
+  const pielActual = () => { const q = P.get('piel'); return PIELES.indexOf(q) >= 0 ? q : (PIELES.indexOf(CFG.piel) >= 0 ? CFG.piel : 'skalix'); };
+  const aplicarPiel = () => { const v = pielActual(); if (document.documentElement.getAttribute('data-piel') !== v) document.documentElement.setAttribute('data-piel', v); };
+  aplicarPiel();
+
+  // Glifos simples y propios (no son los logos oficiales). [viewBox, trazo]  (mismos que Tus redes)
+  const ICONOS = {
+    tiktok: ['0 0 256 290', 'M133.8,11.7 C148.3,11.5 162.7,11.6 177.1,11.5 C178,28.5 184.1,45.8 196.6,57.8 C209,70.1 226.5,75.7 243.6,77.6 L243.6,122.3 C227.6,121.7 211.5,118.4 197,111.5 C190.7,108.7 184.8,105 179,101.2 C178.9,133.6 179.1,166 178.8,198.3 C177.9,213.8 172.8,229.2 163.8,242 C149.3,263.3 124.1,277.1 98.3,277.6 C82.4,278.5 66.6,274.1 53,266.2 C30.6,253 14.9,228.8 12.5,202.8 C12.3,197.3 12.2,191.7 12.4,186.3 C14.4,165.2 24.9,145 41.1,131.3 C59.5,115.3 85.2,107.7 109.3,112.2 C109.5,128.6 108.8,145 108.8,161.5 C97.8,157.9 85,158.9 75.3,165.6 C68.3,170.1 63,177.1 60.2,185 C57.9,190.6 58.6,196.8 58.7,202.8 C61.4,221 78.9,236.3 97.5,234.7 C109.9,234.6 121.8,227.3 128.2,216.8 C130.3,213.1 132.7,209.4 132.8,205 C133.9,185.2 133.4,165.5 133.6,145.6 C133.7,100.9 133.4,56.3 133.8,11.7 Z'],
+    instagram: ['0 0 256 256', 'M127.9,23.0 C162.1,23.0 166.2,23.1 179.7,23.8 C192.2,24.3 198.9,26.4 203.4,28.2 C209.4,30.5 213.7,33.3 218.2,37.7 C222.6,42.2 225.4,46.5 227.7,52.5 C229.5,57.0 231.6,63.7 232.1,76.2 C232.8,89.7 232.9,93.8 232.9,128.0 C232.9,162.1 232.8,166.2 232.1,179.7 C231.6,192.2 229.5,198.9 227.7,203.4 C225.4,209.4 222.6,213.7 218.2,218.2 C213.7,222.6 209.4,225.4 203.4,227.7 C198.9,229.5 192.2,231.6 179.7,232.1 C166.2,232.8 162.1,232.9 127.9,232.9 C93.8,232.9 89.7,232.8 76.2,232.1 C63.7,231.6 57.0,229.5 52.5,227.7 C46.5,225.4 42.2,222.6 37.7,218.2 C33.3,213.7 30.5,209.4 28.2,203.4 C26.4,198.9 24.3,192.2 23.8,179.7 C23.1,166.2 23.0,162.1 23.0,128.0 C23.0,93.8 23.1,89.7 23.8,76.2 C24.3,63.7 26.4,57.0 28.2,52.5 C30.5,46.5 33.3,42.2 37.7,37.7 C42.2,33.3 46.5,30.5 52.5,28.2 C57.0,26.4 63.7,24.3 76.2,23.8 C89.7,23.1 93.8,23.0 127.9,23.0 M127.9,0 C93.2,0 88.8,0.1 75.2,0.7 C61.6,1.3 52.2,3.5 44.1,6.7 C35.7,9.9 28.5,14.3 21.4,21.4 C14.3,28.5 9.9,35.7 6.7,44.1 C3.5,52.2 1.3,61.6 0.7,75.2 C0.1,88.8 0,93.2 0,128.0 C0,162.7 0.1,167.1 0.7,180.7 C1.3,194.3 3.5,203.7 6.7,211.8 C9.9,220.2 14.3,227.4 21.4,234.5 C28.5,241.6 35.7,246.0 44.1,249.2 C52.2,252.4 61.6,254.6 75.2,255.2 C88.8,255.8 93.2,256 127.9,256 C162.7,256 167.1,255.8 180.7,255.2 C194.3,254.6 203.7,252.4 211.8,249.2 C220.2,246.0 227.4,241.6 234.5,234.5 C241.6,227.4 246.0,220.2 249.2,211.8 C252.4,203.7 254.6,194.3 255.2,180.7 C255.8,167.1 256,162.7 256,128.0 C256,93.2 255.8,88.8 255.2,75.2 C254.6,61.6 252.4,52.2 249.2,44.1 C246.0,35.7 241.6,28.5 234.5,21.4 C227.4,14.3 220.2,9.9 211.8,6.7 C203.7,3.5 194.3,1.3 180.7,0.7 C167.1,0.1 162.7,0 127.9,0 Z M127.9,62.2 C91.6,62.2 62.2,91.6 62.2,128.0 C62.2,164.3 91.6,193.7 127.9,193.7 C164.3,193.7 193.7,164.3 193.7,128.0 C193.7,91.6 164.3,62.2 127.9,62.2 Z M127.9,170.6 C104.4,170.6 85.3,151.5 85.3,128.0 C85.3,104.4 104.4,85.3 127.9,85.3 C151.5,85.3 170.6,104.4 170.6,128.0 C170.6,151.5 151.5,170.6 127.9,170.6 Z M211.6,59.6 C211.6,68.1 204.8,75.0 196.3,75.0 C187.8,75.0 180.9,68.1 180.9,59.6 C180.9,51.1 187.8,44.3 196.3,44.3 C204.8,44.3 211.6,51.1 211.6,59.6 Z'],
+    youtube: ['0 0 256 180', 'M250.3,28.0 C247.3,17.0 238.7,8.4 227.6,5.4 C207.8,0 127.8,0 127.8,0 C127.8,0 47.9,0.1 28.0,5.5 C17.0,8.5 8.3,17.1 5.3,28.2 C-0.6,63.5 -2.9,117.3 5.5,151.2 C8.5,162.2 17.1,170.8 28.2,173.8 C48.0,179.2 128.0,179.2 128.0,179.2 C128.0,179.2 207.9,179.2 227.8,173.8 C238.8,170.8 247.5,162.2 250.5,151.2 C256.8,115.8 258.8,62.1 250.3,28.0 Z M102.4 128.06 L168.7 89.64 L102.4 51.22 Z'],
+    twitch: ['0 0 256 268', 'M17.4,0 L0,46.5 L0,232.7 L63.9,232.7 L63.9,267.6 L98.9,267.6 L133.8,232.7 L186.1,232.7 L256,162.9 L256,0 L17.4,0 Z M40.7,23.2 L232.7,23.2 L232.7,151.2 L191.9,192.0 L128,192.0 L93.1,226.9 L93.1,192.0 L40.7,192.0 L40.7,23.2 Z M104.7,139.6 L127.9,139.6 L127.9,69.8 L104.7,69.8 L104.7,139.6 Z M168.7,139.6 L191.9,139.6 L191.9,69.8 L168.7,69.8 L168.7,139.6 Z'],
+    x: ['0 0 251 256', 'M149.0,108.3 L242.3,0 L220.2,0 L139.2,94.1 L74.5,0 L0,0 L97.7,142.3 L0,256 L22.0,256 L107.6,156.6 L175.9,256 L250.4,256 L149.0,108.3 L149.0,108.3 Z M118.8,143.5 L108.9,129.4 L30.0,16.6 L64.0,16.6 L127.6,107.6 L137.5,121.8 L220.2,240.1 L186.3,240.1 L118.8,143.5 L118.8,143.5 Z'],
+  };
+  const NOMBRES_RED = Object.keys(ICONOS);
+  const ico = (red) => { const i = ICONOS[red]; return '<svg viewBox="' + i[0] + '" aria-hidden="true"><path d="' + i[1] + '"' + (red === 'youtube' ? ' fill-rule="evenodd"' : '') + '/></svg>'; };
+  const limp = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
+  const limpiarRedes = (v) => (Array.isArray(v) ? v : []).filter((x) => x && NOMBRES_RED.indexOf(x.red) >= 0 && limp(x.usuario, 40)).slice(0, 4)
+    .map((x) => { let u = limp(x.usuario, 40); if (!/^@/.test(u) && !/\s/.test(u)) u = '@' + u; return { red: x.red, usuario: u }; });
+
+  // Estilos (unidades de imagen; 1 u = 1 px de cartel-nombre.png reducida a 2000 de ancho). L/R = zonas de redes, nom = caja del nombre, sub = caja de la línea chica.
+  const EST = {
+    vidrio:  { w: 1840, h: 115, pad: 40, L: [52, 0, 520, 115], R: [1282, 0, 520, 115], nom: [600, 1, 640, 80], nom2: [600, 14, 640, 80], sub: [590, 81, 660, 26] },
+    central: { w: 1847, h: 153, pad: 40, L: [46, 41, 480, 87],  R: [1340, 41, 480, 87],  nom: [608, 10, 632, 100], nom2: [608, 22, 632, 100], sub: [598, 106, 652, 26] },
+    neon:    { w: 1844, h: 91,  pad: 40, L: [50, 0, 500, 91],   R: [1294, 0, 500, 91],   nom: [600, -6, 644, 68],  nom2: [600, 4, 644, 68],  sub: [590, 62, 664, 24] },
+    // Free simples (placa 1840 × 139 con 18 de margen arriba y abajo = lienzo de 1920 × 175). ry = raya de color (solo «texto»): con línea chica y sin ella.
+    oscuro:  { w: 1840, h: 139, pad: 40, mt: 18, mb: 18, L: [56, 0, 520, 139], R: [1264, 0, 520, 139], nom: [600, 15, 640, 80], nom2: [600, 30, 640, 80], sub: [560, 95, 720, 26] },
+    claro:   { w: 1840, h: 139, pad: 40, mt: 18, mb: 18, L: [56, 0, 520, 139], R: [1264, 0, 520, 139], nom: [600, 15, 640, 80], nom2: [600, 30, 640, 80], sub: [560, 95, 720, 26] },
+    texto:   { w: 1840, h: 139, pad: 40, mt: 18, mb: 18, L: [56, 0, 520, 139], R: [1264, 0, 520, 139], nom: [600, 10, 640, 80], nom2: [600, 30, 640, 80], sub: [560, 102, 720, 26], ry: 95, ry2: 114 },
+  };
+  const SIMPLES = ['oscuro', 'claro', 'texto'];
+  // 25 nov · Pro (Chucho: vidrio, central y neon son Pro; oscuro, claro y texto son Free). El servidor ya no deja GUARDARLOS sin Pro; este es el respaldo al DIBUJAR:
+  // una config vieja o un link con ?estilo= no muestran un estilo Pro a quien no lo tiene. Se guarda lo elegido y se calcula lo que se dibuja (patrón de overlay-encuesta).
+  // El plan (GET RUTA_PLAN → { pro }) se pide al abrir y cada 60 s, solo en OBS local (ni ?vista ni ?demo ni online). Sin dato (404, error, null) se respeta lo elegido.
+  const RUTA_PLAN = '/pro/estado';
+  const SOLO_PRO = ['vidrio', 'central', 'neon'];
+  let SIN_PRO = false, planTimer = 0, listo = VISTA;   // listo: en OBS local se espera config y plan (tope 1,5 s) antes del primer dibujo
+  const estiloElegido = () => { const q = P.get('estilo'); return EST[q] ? q : (EST[CFG.estiloNombre] ? CFG.estiloNombre : 'vidrio'); };
+  const estiloActual = () => { const e = estiloElegido(); return (SIN_PRO && SOLO_PRO.indexOf(e) >= 0) ? 'oscuro' : e; };   // lo que se dibuja
+
+  const PANEL = {
+    vidrio: () => '<svg class="pn" width="1840" height="115" viewBox="0 0 1840 115"><rect class="pf" width="1840" height="115" rx="38"/><rect class="pv" width="1840" height="115" rx="38"/>' +
+      '<path class="bri" d="M110,0H250L170,115H30Z"/><path class="bri" d="M300,0H350L270,115H220Z"/><path class="bri" d="M1700,0H1800L1730,115H1650Z"/>' +
+      '<rect class="pg" x="1" y="1" width="1838" height="113" rx="37"/><rect class="pc" x="1.5" y="1.5" width="1837" height="112" rx="37"/></svg>',
+    central: () => '<svg class="pn" width="1847" height="153" viewBox="0 0 1847 153">' +
+      '<path class="pf" d="M0,41H590V128H54Z"/><path class="pv" d="M0,41H590V128H54Z"/><path class="pf" d="M1257,41H1847L1807,127H1257Z"/><path class="pv" d="M1257,41H1847L1807,127H1257Z"/>' +
+      '<path class="pc" d="M0,41H600M54,128H560"/><path class="pc" d="M1247,41H1847M1257,127H1807"/>' +
+      '<path class="pm" d="M342,134H520" style="opacity:.8"/><path class="pm" d="M1327,134H1500" style="opacity:.8"/>' +
+      '<path class="pf" d="M617,0H1232L1325,153H518Z"/><path class="pv" d="M617,0H1232L1325,153H518Z" style="fill:url(#n-velc)"/>' +
+      '<path class="pg" d="M617,0L518,153M1232,0L1325,153" style="stroke-width:20;opacity:.3"/><path class="pm" d="M610,2L520,150M1239,2L1323,150"/><path class="pm" d="M572,8L536,60M1276,8L1312,60" style="stroke-width:6;opacity:.8"/>' +
+      '<path class="pc" d="M617,1H1232M522,152H1321"/></svg>',
+    oscuro: () => '<div class="plc"></div>', claro: () => '<div class="plc"></div>', texto: () => '',
+    neon: () => {
+      const L = 'M662,1H46A45,45 0 0 0 1,46V45A45,45 0 0 0 46,90H662', R = 'M1182,1H1798A45,45 0 0 1 1843,46V45A45,45 0 0 1 1798,90H1182';
+      return '<svg class="pn" width="1844" height="91" viewBox="0 0 1844 91"><rect class="pf" x="1" y="1" width="1842" height="89" rx="45" style="opacity:.55"/>' +
+        '<path class="vg" d="' + L + '"/><path class="vg2" d="' + L + '"/><path class="vc" d="' + L + '"/><path class="vg" d="' + R + '"/><path class="vg2" d="' + R + '"/><path class="vc" d="' + R + '"/>' +
+        '<line class="lv" x1="565" y1="46" x2="657" y2="46"/><line class="lv" x1="1187" y1="46" x2="1279" y2="46"/></svg>';
+    },
+  };
+
+  const lienzo = document.getElementById('lienzo');
+  let estilo = '', firma = '', refs = null;
+
+  function encajarRed(ca) {
+    const tx = ca.firstChild; tx.style.fontSize = ''; tx.classList.remove('el');
+    let W = ca.parentNode.clientWidth - 32 - 38 - 12;
+    if (SIMPLES.indexOf(estilo) >= 0) { const z = ca.parentNode.parentNode, n = z.children.length; W = (z.clientWidth - (n - 1) * 44) / n - 40 - 12; }   // simples: cada red toma su parte de la zona
+    const base = parseFloat(getComputedStyle(tx).fontSize);
+    ca.style.maxWidth = Math.max(40, W) + 'px'; const cw = ca.clientWidth;
+    if (tx.scrollWidth > cw + .5) { tx.style.fontSize = Math.max(base * .7, base * cw / tx.scrollWidth) + 'px'; }
+    if (tx.scrollWidth > ca.clientWidth + .5) tx.classList.add('el');
+  }
+  // Nombre: achica hasta 70 %; después, 2 líneas a 50 % si hay espacios; si no entra, 1 línea al 70 % con «…»
+  function encajarNombre(caja, tx) {
+    tx.style.fontSize = ''; tx.classList.remove('el', 'dos');
+    const base = parseFloat(getComputedStyle(tx).fontSize), W = caja.clientWidth - 8;
+    const a = tx.offsetWidth; if (a <= W) return;
+    const f = base * W / a;
+    if (f >= base * .7) { tx.style.fontSize = f + 'px'; return; }
+    if (estilo !== 'neon' && /\s/.test(tx.textContent.trim())) {   // la franja neón es baja (91 u): ahí no hay 2 líneas, va 1 línea al 70 % con «…»
+      tx.style.fontSize = (base * .5) + 'px'; tx.classList.add('dos');
+      if (tx.scrollWidth <= tx.clientWidth + base * .25) return;                  // 2 líneas y cada palabra entra (la 2.ª se corta con «…» si hace falta)
+      tx.classList.remove('dos');
+    }
+    tx.style.fontSize = (base * .7) + 'px'; tx.classList.add('el');
+  }
+  function encajarSub(tx) {
+    tx.style.fontSize = ''; tx.classList.remove('el');
+    const base = parseFloat(getComputedStyle(tx).fontSize), W = tx.parentNode.clientWidth - (SIMPLES.indexOf(estilo) >= 0 ? 0 : 2 * 40);   // deja lugar a los filetes (los simples no los tienen)
+    const a = tx.offsetWidth; if (a > W) tx.style.fontSize = Math.max(base * .7, base * W / a) + 'px';
+    if (tx.offsetWidth > W + .5) tx.classList.add('el');
+  }
+  const R4 = (a) => 'left:' + a[0] + 'px;top:' + a[1] + 'px;width:' + a[2] + 'px;height:' + a[3] + 'px';
+
+  function pintar(entrada) {
+    if (!listo) return;   // 25 nov · todavía se espera el plan junto con la config: no entrar con un estilo y saltar a otro
+    const redes = REDES, nombre = limp(CFG.nombreCartel, 60) || (redes[0] ? redes[0].usuario.replace(/^@/, '') : ''), sub = limp(CFG.subCartel, 60);
+    estilo = estiloActual();
+    const k = JSON.stringify([estilo, nombre, sub, redes]);
+    if (k === firma) return; firma = k;
+    lienzo.textContent = ''; refs = null;
+    if (!nombre && !redes.length) return;                       // sin nada: lienzo transparente
+    const E = EST[estilo];
+    const nL = Math.ceil(redes.length / 2) , izq = redes.slice(0, nL), der = redes.slice(nL);
+    const zona = (g, l, c) => '<div class="zona' + (c || '') + '" style="' + R4(g) + '">' + l.map((r) => '<div class="red"><span class="ic">' + ico(r.red) + '</span><span class="ca"><span class="tx"></span></span></div>').join('') + '</div>';
+    const est = document.createElement('div'); est.className = 'est ' + estilo + (SIMPLES.indexOf(estilo) >= 0 ? ' sx' : ''); est.style.cssText = 'width:' + E.w + 'px;height:' + E.h + 'px;margin:' + (E.mt || 0) + 'px ' + E.pad + 'px ' + (E.mb != null ? E.mb : (estilo === 'neon' ? 30 : 24)) + 'px';
+    est.innerHTML = PANEL[estilo]() + zona(E.L, izq) + zona(E.R, der, ' d') +
+      (E.ry ? '<div class="ry" style="left:' + ((E.w - 220) / 2) + 'px;top:' + (nombre && sub ? E.ry : E.ry2) + 'px"></div>' : '') +
+      '<div class="tb nom" style="' + R4(nombre && sub ? E.nom : E.nom2) + '"><span class="tx"></span></div>' +
+      (sub ? '<div class="tb sub" style="' + R4(E.sub) + '"><i></i><span class="tx"></span><i></i></div>' : '');
+    lienzo.appendChild(est);
+    const cas = est.querySelectorAll('.red .ca .tx'); redes.forEach((r, i) => { cas[i].textContent = r.usuario; });
+    est.querySelector('.nom .tx').textContent = nombre; if (sub) est.querySelector('.sub .tx').textContent = sub;
+    refs = { est };
+    ajustar();
+    est.querySelectorAll('.red .ca').forEach(encajarRed);
+    encajarNombre(est.querySelector('.nom'), est.querySelector('.nom .tx'));
+    if (sub) encajarSub(est.querySelector('.sub .tx'));
+    if (entrada && !quieto() && est.animate) { const a = est.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' }); a.onfinish = () => a.cancel(); }
+  }
+  function ajustar() {
+    if (!refs) return;
+    const E = EST[estilo], W = E.w + 2 * E.pad, s = innerWidth / W;
+    lienzo.style.width = W + 'px'; lienzo.style.transform = 'scale(' + s + ')';
+  }
+
+  let primera = true;
+  // 25 nov (pedido de UX/UI) · vista previa del EDITOR: la app manda la config real; si trae nombre y redes vacíos, se quedan los datos de
+  // ejemplo (si no, la vista previa sale vacía). Solo en ?vista servido desde esta PC (localhost / 127.0.0.1): online (otro dominio) y OBS
+  // siguen como siempre (sin nombre y sin redes = lienzo transparente).
+  const EDITOR = VISTA && /(^|\.)localhost$|^127\.0\.0\.1$/.test(location.hostname);
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : null;
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    const redesMsg = (c.redes && typeof c.redes === 'object') ? limpiarRedes(c.redes.redes) : null;
+    const ejemplo = EDITOR && !(m && limp(m.nombreCartel, 60)) && !(redesMsg && redesMsg.length);   // nada propio: se queda el ejemplo
+    if (m) {
+      if (EST[m.estiloNombre]) CFG.estiloNombre = m.estiloNombre;
+      if (!ejemplo && typeof m.nombreCartel === 'string') CFG.nombreCartel = limp(m.nombreCartel, 60);
+      if (!ejemplo && typeof m.subCartel === 'string') CFG.subCartel = limp(m.subCartel, 60);
+      if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0) { CFG.piel = m.piel; aplicarPiel(); }
+    }
+    if (redesMsg && !ejemplo) REDES = redesMsg;
+    if (listo) { pintar(primera); primera = false; }
+  }
+  const leerPlan = () => ((VISTA || DEMO || enLinea) ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (enLinea || !d || typeof d.pro !== 'boolean') return;
+    const antes = estiloActual(); SIN_PRO = d.pro === false;
+    if (listo && estiloActual() !== antes) pintar(false);   // cambió lo que se dibuja: se repinta sin repetir la entrada
+  }).catch(() => { }));
+
+  const DEMO_REDES = [{ red: 'tiktok', usuario: '@sofi.plays' }, { red: 'youtube', usuario: '@sofiplays' }, { red: 'instagram', usuario: '@sofi.plays' }, { red: 'twitch', usuario: 'sofiplays' }, { red: 'x', usuario: '@sofi_plays' }, { red: 'tiktok', usuario: '@otra.cuenta' }];
+  function vista() {
+    const n = P.has('redes') ? Math.max(0, Math.min(6, Number(P.get('redes')) || 0)) : 4;
+    REDES = limpiarRedes(DEMO_REDES.slice(0, n));
+    CFG.nombreCartel = P.has('nombre') ? limp(P.get('nombre'), 60) : 'SOFI.PLAYS';
+    CFG.subCartel = P.has('sub') ? limp(P.get('sub'), 60) : 'Creadora de contenido · Fortnite';
+    pintar(false);
+  }
+
+  addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.config) { enLinea = true; clearInterval(cfgTimer); clearInterval(planTimer); listo = true; tomarConfig(d.config); }
+  });
+  addEventListener('resize', ajustar);
+  let cfgTimer = 0, enLinea = false;
+  const arrancar = () => {
+    if (VISTA) {
+      vista();
+      skxMuestra({ guardado: [ID, (c) => { enLinea = true; listo = true; tomarConfig(c); }], ms: 60 });   // 9 dic 2026 · tarjeta 402: no reacciona a eventos: el pedido de ejemplo solo avisa «listo»
+      return;
+    }
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(tomarConfig).catch(() => { });
+    const c1 = cfg(), p1 = leerPlan(); cfgTimer = setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
+    Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { if (!listo) { listo = true; pintar(primera); primera = false; } });
+  };
+  const fin = () => { const listo = document.fonts ? Promise.race([Promise.all([document.fonts.load('800 25px "Poppins"'), document.fonts.load('600 25px "Poppins"'), document.fonts.load('500 25px "Geist"')]), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  if (VISTA) fin();                                   // ?vista: cero red, sin _comun.js
+  else { const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin; document.head.appendChild(s); }
+})();
+</script>
+</body>
+</html>

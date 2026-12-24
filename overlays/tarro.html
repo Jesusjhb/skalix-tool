@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tarro de regalos · Skalix</title>
+<!-- 24 nov (Ola 2): el tarro ahora ES el Cofre de regalos en forma de jarra (cofre-regalos.html?tarro): mismo arte, regalos reales cayendo,
+     cuenta de MONEDAS desde el servidor (/estado y /eventos). Este archivo queda SOLO para que el enlace de OBS de siempre (tarro.html) siga andando:
+     redirige conservando lo que tenga la URL (?liviano=1, ?negro, ?titulo=…). Redirección y no iframe a propósito: OBS avisa si la fuente está
+     visible u oculta a la ventana de arriba, y un iframe no lo recibiría (la física seguiría corriendo con la fuente apagada). -->
+<script>location.replace('cofre-regalos.html?tarro' + location.search.replace('?', '&') + location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0;url=cofre-regalos.html?tarro"></noscript>
+<style>html, body { margin: 0; background: transparent; }</style>
+</head>
+<body></body>
+</html>

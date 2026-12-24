@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Último momento · Skalix</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<style>
+  /* Paquete Neón · Miami (16 nov 2026, pedido de Chucho). Zócalo de noticiero que convierte lo que pasa en el LIVE en
+     titulares, con humor de «Hombre de Florida». ⛔ Nada de un juego: el canal es inventado («COSTA 24»).
+     Fuente de navegador del tamaño de la escena (1920x1080 o 1080x1920). Se diseña a 1920 de ancho y el JS lo escala.
+     Con ?demo larga eventos inventados; con ?vista no se conecta a nada (vista previa de la app). */
+  @font-face { font-family: SkxU; src: url(fuentes/Unbounded-latin.woff2) format("woff2"); font-weight: 200 900; }
+  @font-face { font-family: SkxG; src: url(fuentes/Geist-latin.woff2) format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00ff00; }
+  /* 19 nov · lienzo compacto: el escenario es un zócalo de 1080x200 (ver ajustarLienzo). El zócalo se diseña a 1920 de ancho y el JS (escalar)
+     lo achica y lo centra DENTRO del escenario; arriba/abajo y la zona segura ya no se usan. */
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 1080px; height: 200px; margin: -100px 0 0 -540px; transform-origin: 50% 50%; overflow: hidden; }
+  .noti { position: absolute; left: 0; top: 0; width: 1920px; height: 150px; transform-origin: 0 0; font-family: SkxG, "Segoe UI", sans-serif; }
+  .fila1 { position: absolute; left: 60px; right: 60px; top: 0; height: 96px; display: flex; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .45)); }
+  .tab { position: relative; flex: none; width: 380px; display: grid; place-items: center; background: linear-gradient(180deg, #ff2f4f, #c3102f); color: #fff;
+    font: 800 25px/1 SkxU, "Segoe UI", sans-serif; letter-spacing: .02em; white-space: nowrap; clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); }
+  .tab span { display: flex; align-items: center; gap: 14px; transform: translateX(-12px); }
+  .tab i { width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px #fff; }
+  .banda { position: relative; flex: 1; margin-left: -26px; background: #f6f5f9; overflow: hidden; clip-path: polygon(26px 0, 100% 0, 100% 100%, 0 100%); }
+  /* 19 nov (auditoría): el titular viejo y el nuevo estaban en un flex de fila: mientras el viejo salía, el nuevo quedaba AL LADO (a la derecha,
+     pisado por el recuadro del canal, se veía «sofi.play» cortado). Ahora van en una rejilla de una sola celda: se apilan en el mismo lugar. */
+  .titular { position: absolute; left: 60px; right: 28px; top: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; font: 800 44px/1.05 SkxG, "Segoe UI", sans-serif; color: #15121c;
+    white-space: nowrap; letter-spacing: -.01em; }
+  .titular > div { grid-area: 1 / 1; justify-self: start; }
+  .titular b { color: #c3102f; font-weight: 800; }
+  .barrido { position: absolute; top: 0; bottom: 0; width: 140px; left: 0; background: linear-gradient(90deg, transparent, rgba(255, 47, 79, .35), transparent); transform: translateX(-200px) skewX(-18deg); }
+  /* 19 nov (auditoría): con un canal largo el nombre se salía del recuadro de la hora. Ahora el recuadro no deja crecer a su contenido
+     (min-width:0, columna minmax) y el JS (ajustarCanal) achica la letra midiendo; al llegar al mínimo corta con puntos suspensivos. */
+  .canal { flex: none; width: 290px; box-sizing: border-box; min-width: 0; white-space: nowrap; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; align-items: center; justify-items: center; padding: 10px 14px 8px;
+    background: linear-gradient(160deg, #241552, #0f0a26); color: #fff; }
+  .canal b { display: flex; align-items: center; gap: 10px; font: 800 30px/1 SkxU, "Segoe UI", sans-serif; letter-spacing: -.01em;
+    text-shadow: 0 0 8px #ff4fb3, 0 0 18px rgba(255, 79, 179, .7); }
+  .canal b { max-width: 100%; min-width: 0; }
+  .canal-txt { min-width: 0; }
+  .canal-txt.corta { overflow: hidden; text-overflow: ellipsis; }
+  .canal svg { flex: none; width: 34px; height: 34px; overflow: visible; filter: drop-shadow(0 0 6px #3fe6ff); }
+  .canal small { font: 600 20px/1 SkxG, "Segoe UI", sans-serif; color: #b9b3d6; font-variant-numeric: tabular-nums; }
+  .fila2 { position: absolute; left: 60px; right: 60px; top: 96px; height: 46px; display: flex; background: #0f0a26; overflow: hidden; }
+  .vivo { flex: none; display: grid; place-items: center; padding: 0 22px; background: #ffb547; color: #2a1500; font: 800 20px/1 SkxU, "Segoe UI", sans-serif; letter-spacing: .06em; }
+  .cinta { position: relative; flex: 1; overflow: hidden; }
+  .corre { position: absolute; left: 0; top: 0; height: 100%; display: flex; align-items: center; white-space: nowrap; font: 600 25px/1 SkxG, "Segoe UI", sans-serif; color: #ece8f4; }
+  /* 23 nov · Rendimiento: sin will-change permanente (el teletipo era un bloque de ~16300 px que Chrome partía en baldosas gigantes y recomponía en cada
+     cuadro: 297 ms/s de CPU en reposo). Ahora son ~2500 px que se reciclan frase por frase (ver armarCinta). */
+  .corre span { padding: 0 26px; }
+  .corre em { font-style: normal; color: #3fe6ff; }
+  /* 18 nov (3) · Chucho: más estilos para «Último momento» (paquete Neón · Miami, inspirado en GTA pero sin logos ni nombres del juego).
+     Config `estiloNoticias`: clasico (el de siempre, por defecto) | premium | noche | cinta. También ?estilo= en la URL para probar.
+     Se aplica como clase en <body> (n-premium, n-noche, n-cinta). Solo se anima transform/opacity. La lógica (titulares,
+     ÚLTIMA HORA, likes, cinta, achicar texto, zona segura) no cambia: solo la piel. */
+  @keyframes pulso { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .72; transform: scale(1.06); } }
+  /* ---- premium: barra de arte (1568x240, cápsula oscura al 7.8%-92% x 25%-75%) estirada a 1760x269 (proporción 6.5:1) ---- */
+  body.n-premium .noti { height: 316px; }
+  body.n-premium .fila1 { left: 80px; right: 80px; height: 269px; box-sizing: border-box; padding: 67px 155px; align-items: center; gap: 26px; filter: none;
+    background: url(arte/barra-premium.webp) 0 0 / 100% 100% no-repeat; }
+  body.n-premium .banda { align-self: stretch; margin-left: 0; background: none; clip-path: none; }
+  body.n-premium .titular { left: 0; right: 0; font: 400 52px/1 Anton, Impact, "Arial Narrow", sans-serif; color: #fff; letter-spacing: .01em; text-shadow: 0 2px 0 rgba(0, 0, 0, .55); }
+  body.n-premium .barrido { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .16), transparent); }
+  /* el distintivo rosa a la izquierda es el canal; «Último momento» pasa a etiqueta chica a la derecha */
+  body.n-premium .canal { order: -1; flex: none; width: auto; max-width: 400px; height: 64px; padding: 0 24px; border-radius: 999px; display: flex; align-items: center; background: linear-gradient(180deg, #ff6cc2, #e0208f);
+    box-shadow: 0 0 18px rgba(255, 79, 179, .55), inset 0 2px 0 rgba(255, 255, 255, .4); }
+  body.n-premium .canal b { font: 400 28px/1 Anton, Impact, "Arial Narrow", sans-serif; letter-spacing: .04em; text-shadow: none; color: #fff; }
+  body.n-premium .canal svg { width: 30px; height: 30px; filter: none; }
+  body.n-premium .canal svg path:nth-child(2) { stroke: #fff; }
+  body.n-premium .canal small { display: none; }
+  body.n-premium .tab { order: 2; width: auto; background: none; clip-path: none; font: 400 22px/1 Anton, Impact, "Arial Narrow", sans-serif; letter-spacing: .08em; color: #ffd6ef; padding: 0 4px; border-radius: 999px; }
+  body.n-premium .tab span { transform: none; gap: 10px; }
+  body.n-premium .tab i { width: 12px; height: 12px; background: #3fe6ff; box-shadow: 0 0 10px #3fe6ff; }
+  body.n-premium .noti.urg .tab { background: #e10600; color: #fff; padding: 12px 22px; animation: pulso .8s ease-in-out infinite; }
+  body.n-premium .noti.urg .tab i { background: #fff; box-shadow: 0 0 10px #fff; }
+  body.n-premium .noti.urg .canal { background: linear-gradient(180deg, #ff4a3d, #c40a00); box-shadow: 0 0 18px rgba(255, 40, 30, .6), inset 0 2px 0 rgba(255, 255, 255, .35); animation: pulso .8s ease-in-out infinite; }
+  body.n-premium .fila2 { left: 215px; right: 215px; top: 272px; height: 44px; background: rgba(11, 7, 22, .92); border-radius: 0 0 22px 22px; }
+  body.n-premium .vivo { background: #ff4fb3; color: #fff; font-family: Anton, Impact, sans-serif; font-weight: 400; letter-spacing: .08em; }
+  body.n-premium .corre { font-size: 24px; }
+  /* ---- noche: vidrio azul marino oscuro, línea rosa arriba y cian abajo con brillo ---- */
+  body.n-noche .fila1 { background: linear-gradient(90deg, #0b0716, #1d0d33); filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5)); }
+  body.n-noche .fila1::before, body.n-noche .fila1::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; z-index: 2; }
+  body.n-noche .fila1::before { top: 0; background: #ff4fb3; box-shadow: 0 0 14px #ff4fb3; }
+  body.n-noche .fila1::after { bottom: 0; background: #3fe6ff; box-shadow: 0 0 14px #3fe6ff; }
+  body.n-noche .tab { width: 330px; background: linear-gradient(180deg, #ff6cc2, #e0208f); font: 400 28px/1 Anton, Impact, "Arial Narrow", sans-serif; letter-spacing: .06em; clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%); }
+  body.n-noche .banda { margin-left: 0; background: none; clip-path: none; }
+  body.n-noche .titular { left: 46px; font: 400 52px/1 Anton, Impact, "Arial Narrow", sans-serif; color: #fff; letter-spacing: .01em; text-shadow: 0 0 14px rgba(63, 230, 255, .5); }
+  body.n-noche .barrido { background: linear-gradient(90deg, transparent, rgba(63, 230, 255, .22), transparent); }
+  body.n-noche .canal { background: rgba(255, 255, 255, .04); border-left: 1px solid rgba(63, 230, 255, .3); }
+  body.n-noche .canal b { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; letter-spacing: .04em; }
+  body.n-noche .noti.urg .tab { background: linear-gradient(180deg, #ff4a3d, #c40a00); animation: pulso .8s ease-in-out infinite; }
+  body.n-noche .fila2 { background: #0b0716; border-bottom: 1px solid rgba(63, 230, 255, .25); }
+  body.n-noche .vivo { background: #ff4fb3; color: #fff; }
+  body.n-noche .corre { color: #3fe6ff; }
+  body.n-noche .corre em { color: #ff4fb3; }
+  /* ---- cinta: cinta de último momento, amarillo con rayas de peligro en los extremos ---- */
+  body.n-cinta .fila1 { box-sizing: border-box; padding: 0 106px; background: #ffd21f; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5)); overflow: hidden; }
+  body.n-cinta .fila1::before, body.n-cinta .fila1::after { content: ""; position: absolute; top: 0; bottom: 0; width: 88px; background: repeating-linear-gradient(-45deg, #111 0 16px, #ffd21f 16px 32px); }
+  body.n-cinta .fila1::before { left: 0; }
+  body.n-cinta .fila1::after { right: 0; }
+  body.n-cinta .tab { width: 320px; margin: 14px 0; background: #e10600; color: #fff; clip-path: none; font: 400 28px/1 Anton, Impact, "Arial Narrow", sans-serif; letter-spacing: .06em; }
+  body.n-cinta .banda { margin-left: 0; background: none; clip-path: none; }
+  body.n-cinta .titular { left: 30px; right: 10px; font: 400 54px/1 Anton, Impact, "Arial Narrow", sans-serif; color: #111; letter-spacing: .01em; }
+  body.n-cinta .barrido { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent); }
+  body.n-cinta .canal { width: 230px; margin: 14px 0; background: #111; color: #ffd21f; }
+  body.n-cinta .canal b { font: 400 26px/1 Anton, Impact, "Arial Narrow", sans-serif; color: #ffd21f; text-shadow: none; }
+  body.n-cinta .canal svg { filter: none; }
+  body.n-cinta .canal small { color: #ffd21f; opacity: .75; }
+  body.n-cinta .noti.urg .tab { animation: pulso .8s ease-in-out infinite; }
+  body.n-cinta .fila2 { background: #111; }
+  body.n-cinta .vivo { background: #e10600; color: #fff; }
+  body.n-cinta .corre { color: #ffd21f; }
+  body.n-cinta .corre em { color: #e10600; }
+  @media (prefers-reduced-motion: reduce) { .corre { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script src="_comun.js"></script>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const DEMO = P.has('demo'), VISTA = P.has('vista');
+  // 25 nov · ola 4 · MINIATURA: ?vista (sin ?demo) carga QUIETA y LLENA para que el editor muestre cada estilo (?estilo=clasico|premium|noche|cinta):
+  // titular de ejemplo ya puesto, sin animaciones y con el teletipo detenido. El primer {evento} por postMessage (lo que ya hacía la vista
+  // previa de la app) la despierta y funciona como siempre; {config} no la despierta.
+  let QUIETO = VISTA && !DEMO;
+  const ID = P.get('o') || 'noticias';
+  // pos: abajo | arriba · canal: nombre del canal inventado · escala
+  const CFG = { pos: P.get('pos') || 'abajo', canal: P.get('canal') || 'COSTA 24', escala: 1, frases: [],
+    // 18 nov (3) · Chucho: estilo visual. clasico | premium | noche | cinta (?estilo= en la URL gana, sirve para vistas previas)
+    estiloNoticias: P.get('estilo') || 'clasico' };
+  const ESTILOS = ['clasico', 'premium', 'noche', 'cinta'];
+  function aplicarEstilo() {
+    const e = ESTILOS.includes(CFG.estiloNoticias) ? CFG.estiloNoticias : 'clasico';
+    ESTILOS.forEach(x => document.body.classList.toggle('n-' + x, x === e));
+  }
+  aplicarEstilo();
+
+  // ---------------- titulares (textContent siempre: el nombre nunca se interpreta como HTML) ----------------
+  // {n} = quién · {r} = el regalo · {x} = ×N · {m} = monedas · {k} = likes
+  const T = {
+    seguidor: ['{n} se suma a la banda y ya nadie lo puede parar', 'Testigos confirman: {n} empezó a seguir el directo',
+      '{n} sigue al streamer; la policía no descarta nada', 'Desde un aerobote, {n} se une al directo', '{n} llega al directo y pide «lo de siempre»'],
+    regalo1: ['{n} envía {r}{x} y el barrio lo festeja', '{n} suelta {r}{x}: «fue un impulso», declaró', 'Movimientos sospechosos: {n} manda {r}{x}'],
+    regalo2: ['{n} gasta {m} monedas en {r}{x} y no se arrepiente', 'La economía se mueve: {n} invierte {m} monedas', '{n} paga en efectivo: {r}{x} por {m} monedas'],
+    regalo3: ['Golpe millonario: {n} manda {r}{x} y se da a la fuga', '{n} desembolsa {m} monedas; investigan de dónde salió la plata',
+      'Alerta en toda la costa: {n} suelta {m} monedas'],
+    compartido: ['{n} difunde el directo por todo el estado', '{n} comparte la transmisión: «tienen que ver esto»', 'La noticia corre: {n} la acaba de compartir'],
+    likes: ['Ola de calor: {k} likes en el último minuto', 'Récord de corazones: el chat suma {k} likes', 'Lluvia de likes: {k} y contando'],
+  };
+  const FRASES = ['Clima en la costa: 32°, humedad del 90% y cero ganas de salir', 'Tránsito: un cocodrilo corta el puente y nadie se anima a moverlo',
+    'Hombre de Florida intenta pagar el combustible con un flamenco', 'Se busca a quien dejó una moto de agua en la piscina del hotel',
+    'Alerta de flamencos en la autopista: circule con precaución', 'Vendedor de cafecito supera las 10.000 tazas del día',
+    'La puesta de sol de hoy promete rosa, naranja y violeta', 'Turistas hacen fila para sacarse una selfie con un manatí',
+    'Encuentran una lancha llena de globos en el muelle', 'La policía pide no alimentar a los cocodrilos del estacionamiento'];
+  const elegir = (l) => l[Math.floor(Math.random() * l.length)];
+  const fmt = (n) => Number(n).toLocaleString('es');
+
+  // ---------------- armado ----------------
+  const PALMA = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M21 38 C22 30 21 22 18 14" fill="none" stroke="#3fe6ff" stroke-width="3" stroke-linecap="round"/>'
+    + '<path d="M18 14 C12 9 6 10 3 15 M18 14 C16 7 10 4 5 5 M18 14 C22 7 29 6 34 9 M18 14 C25 12 31 16 33 22" fill="none" stroke="#ff4fb3" stroke-width="3" stroke-linecap="round"/></svg>';
+  const n = document.createElement('div');
+  n.className = 'noti';   // 19 nov · lienzo compacto: sin pos-abajo/pos-arriba
+  n.innerHTML = '<div class="fila1"><div class="tab"><span><i></i><em class="tab-txt" style="font-style:normal">ÚLTIMO MOMENTO</em></span></div>'
+    + '<div class="banda"><div class="titular"></div><div class="barrido"></div></div>'
+    + '<div class="canal"><b>' + PALMA + '<span class="canal-txt"></span></b><small class="hora"></small></div></div>'
+    + '<div class="fila2"><div class="vivo">EN VIVO</div><div class="cinta"><div class="corre"></div></div></div>';
+  document.getElementById('lienzo').appendChild(n);
+  const $n = (s) => n.querySelector(s);
+  // En vertical (TikTok LIVE) abajo tapan los comentarios, regalos y botones (~30 % del alto) y arriba la barra del perfil
+  // y los espectadores (~12 %): el zócalo se corre a la zona segura. En horizontal va pegado al borde, como siempre.
+  const ZONA_SEGURA = { abajo: .30, arriba: .12 };
+  // 19 nov (auditoría): el nombre del canal se achica midiendo (hasta 14 px) para que quepa en su recuadro; si aun así no entra, puntos suspensivos.
+  function ajustarCanal() {
+    const sp = $n('.canal-txt'); sp.style.fontSize = ''; sp.classList.remove('corta');
+    const base = parseFloat(getComputedStyle(sp).fontSize) || 30, libre = sp.clientWidth, real = sp.scrollWidth;
+    if (libre > 0 && real > libre) {
+      const f = base * (libre - 2) / real;
+      if (f >= 14) sp.style.fontSize = f.toFixed(1) + 'px'; else { sp.style.fontSize = '14px'; sp.classList.add('corta'); }
+    }
+  }
+  // las fuentes (Unbounded/Anton) llegan tarde: al terminar de cargar se vuelve a medir, si no se mide con la de reserva y queda corto
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => ajustarCanal());
+  // 19 nov · lienzo compacto: ESCENARIO de 1080x200: k = min(ancho/1080, alto/200). En las fuentes viejas de lienzo completo
+  // (>=1600x900 o >=900x1600) no se agranda (k <= 1). Dentro, el zócalo (fila del titular + fila EN VIVO, con lo que mida el estilo activo)
+  // se escala para caber entero con un margen y se centra. CFG.pos y ZONA_SEGURA se siguen leyendo pero se ignoran.
+  const LZ_W = 1080, LZ_H = 200;
+  function escalar() {
+    const w = innerWidth, h = innerHeight; let k = Math.min(w / LZ_W, h / LZ_H);
+    // 19 nov (Principal): los ZÓCALOS se estiran al ancho de la fuente, sin el tope k ≤ 1 de las tarjetas: en una fuente vieja
+    // de 1920×1080 vuelve a ocupar todo el ancho (centrado en alto), como lo que la gente ya tenía.
+    document.getElementById('lienzo').style.transform = 'scale(' + (+k.toFixed(4)) + ')';
+    const f1 = $n('.fila1'), f2 = $n('.fila2');
+    const cw = 1920 - 2 * f1.offsetLeft, ch = f2.offsetTop + f2.offsetHeight;   // lo que de verdad se ve (los estilos cambian márgenes y alto)
+    const kn = Math.min((LZ_W - 20) / cw, (LZ_H - 16) / ch);
+    n.style.scale = String(+kn.toFixed(4));
+    n.style.left = ((LZ_W - cw * kn) / 2 - f1.offsetLeft * kn).toFixed(2) + 'px';
+    n.style.top = ((LZ_H - ch * kn) / 2).toFixed(2) + 'px';
+  }
+  addEventListener('resize', escalar);
+  $n('.canal-txt').textContent = CFG.canal;
+  const hora = () => { $n('.hora').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false }); };
+  hora(); setInterval(hora, 15000);
+
+  // cinta de abajo: las frases de relleno pasan solas.
+  // 23 nov · Rendimiento: antes se armaba la lista dos veces seguidas (~16300 px) con un translateX infinito. Ahora la cinta solo tiene las
+  // frases necesarias para cubrir lo visible + la que está saliendo (~2500 px): al terminar de salir una frase se quita de la izquierda, se agrega
+  // la siguiente de la lista (en bucle) a la derecha y se vuelve a empezar desde 0, todo en el mismo cuadro (no se ve el corte). Misma velocidad: 70 px/s.
+  // Medido: en Chrome cada cuadro que cambia cuesta casi lo mismo sin importar cuánto se mueva (una animación mínima ya gasta ~150 ms/s a 60 fps),
+  // así que el teletipo avanza a 30 cuadros por segundo (steps): saltos de 2,3 px a 70 px/s; OBS suele correr las fuentes a 30 fps de todos modos.
+  const FPS_CINTA = 30;
+  let anim = null, frasesCinta = [], iFrase = 0;
+  function unidadCinta(c) {
+    const s = document.createElement('span'); s.textContent = frasesCinta[iFrase++ % frasesCinta.length]; c.appendChild(s);
+    const e = document.createElement('em'); e.textContent = '✦'; c.appendChild(e);
+  }
+  function correrCinta() {
+    const c = $n('.corre');
+    // el ancho de la frase que sale se mide con el escalado real (lienzo + zócalo) para que el reciclaje no deje saltos de fracción de píxel
+    const k = (n.offsetWidth ? n.getBoundingClientRect().width / n.offsetWidth : 1) || 1;
+    const w = Math.max(20, (c.children[2].getBoundingClientRect().left - c.children[0].getBoundingClientRect().left) / k);
+    anim = c.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + -w + 'px)' }], { duration: w / 70 * 1000, easing: 'steps(' + Math.max(1, Math.round(w / 70 * FPS_CINTA)) + ')', fill: 'forwards' });
+    anim.onfinish = () => {
+      anim.onfinish = null; anim.cancel();   // se suelta el desplazamiento y se quita la frase en el mismo turno: sin salto
+      c.removeChild(c.firstChild); c.removeChild(c.firstChild);
+      unidadCinta(c); correrCinta();
+    };
+    if (SKX.liviano) anim.pause();
+  }
+  function armarCinta() {
+    const c = $n('.corre'); c.textContent = '';
+    if (anim) { anim.onfinish = null; anim.cancel(); anim = null; }
+    frasesCinta = (Array.isArray(CFG.frases) && CFG.frases.length ? CFG.frases : FRASES).slice().sort(() => Math.random() - .5);
+    iFrase = 0;
+    const visible = Math.max($n('.cinta').clientWidth, 1750);   // 1750 = lo más ancho que llega a ser en cualquier estilo (si cambian de estilo en vivo, no queda hueco)
+    unidadCinta(c); unidadCinta(c);
+    // se agregan frases hasta cubrir lo visible MÁS la primera (la que sale y se recicla)
+    for (let g = 0; g < 80 && c.scrollWidth - c.children[2].offsetLeft < visible + 40; g++) unidadCinta(c);
+    if (!QUIETO) correrCinta();   // 25 nov · ola 4: en la miniatura el teletipo queda detenido
+  }
+  // modo liviano (?liviano=1 o config): el teletipo se queda quieto
+  addEventListener('skx-liviano', (e) => { if (anim) { if (e.detail) anim.pause(); else anim.play(); } });
+
+  // ---------------- cola de titulares ----------------
+  const cola = []; let ocupado = false, ultimoTitular = '', tSig = 0;
+  // 25 nov · ola 4: saca a la miniatura de su estado quieto (llega un evento): se suelta el titular de ejemplo y arranca el teletipo
+  function despertar() {
+    if (!QUIETO) return;
+    QUIETO = false; clearTimeout(tSig); ocupado = false;
+    armarCinta();
+  }
+  function poner(txt, urgente) {
+    if (urgente) cola.unshift({ txt, urgente }); else if (cola.length < 8) cola.push({ txt, urgente });
+    if (!ocupado) siguiente();
+  }
+  function rellenar(plantilla, d) {
+    return plantilla.replace('{n}', d.n || 'Alguien').replace('{r}', d.r || 'un regalo').replace('{x}', d.c > 1 ? ' ×' + d.c : '')
+      .replace('{m}', fmt(d.m || 0)).replace('{k}', fmt(d.k || 0));
+  }
+  function siguiente() {
+    const it = cola.shift();
+    if (!it) { ocupado = false; return; }
+    ocupado = true;
+    const t = $n('.titular');
+    const viejo = t.firstChild;
+    const nuevo = document.createElement('div'); nuevo.textContent = it.txt;
+    t.appendChild(nuevo);
+    // si no entra, se achica la letra (hasta 26 px): se mide el texto, no la caja
+    // (el tamaño base sale del CSS del estilo activo: 44 clásico, 52 premium/noche, 54 cinta)
+    const base = parseFloat(getComputedStyle(t).fontSize) || 44;
+    nuevo.style.cssText = 'white-space:nowrap;display:inline-block;font-size:' + base + 'px';
+    const ancho = t.clientWidth, largo = nuevo.offsetWidth;
+    nuevo.style.fontSize = largo > ancho ? Math.max(26, base * (ancho - 8) / largo).toFixed(1) + 'px' : '';
+    // 19 nov · lienzo compacto: si aun a 26 px no entra, puntos suspensivos (antes el titular salía cortado por la derecha)
+    if (largo > ancho && base * (ancho - 8) / largo < 26) { nuevo.style.maxWidth = ancho + 'px'; nuevo.style.overflow = 'hidden'; nuevo.style.textOverflow = 'ellipsis'; }
+    if (viejo) viejo.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-60px)', opacity: 0 }], { duration: 320, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }).onfinish = () => viejo.remove();
+    nuevo.animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: viejo ? 160 : 0, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
+    $n('.barrido').animate([{ transform: 'translateX(-200px) skewX(-18deg)' }, { transform: 'translateX(1500px) skewX(-18deg)' }], { duration: 700, delay: 200, easing: 'cubic-bezier(.4,0,.2,1)' });
+    const tab = $n('.tab'), tt = $n('.tab-txt');
+    n.classList.toggle('urg', !!it.urgente); // los estilos nuevos pintan ÚLTIMA HORA en rojo con pulso
+    if (it.urgente) {
+      tt.textContent = 'ÚLTIMA HORA';
+      tab.animate([{ opacity: 1 }, { opacity: .25 }, { opacity: 1 }, { opacity: .25 }, { opacity: 1 }, { opacity: .25 }, { opacity: 1 }], { duration: 1200, easing: 'steps(1)' });
+    } else tt.textContent = 'ÚLTIMO MOMENTO';
+    $n('.tab i').animate([{ opacity: 1 }, { opacity: .2 }, { opacity: 1 }], { duration: 900, iterations: 3 });
+    ultimoTitular = it.txt;
+    const dura = cola.length > 3 ? 3200 : it.urgente ? 7000 : 5200;
+    tSig = setTimeout(siguiente, dura);
+  }
+
+  // ---------------- eventos del LIVE ----------------
+  const MEDIANO = 20, GRANDE = 300;
+  let likesVentana = 0, likesTotal = 0;
+  function quien(u) { return (u && (u.nombre || u.arroba)) || 'Alguien'; }
+  function alEvento(ev) {
+    if (!ev || !ev.tipo) return;
+    if (ev.tipo === 'seguidor') poner(rellenar(elegir(T.seguidor), { n: quien(ev.usuario) }));
+    else if (ev.tipo === 'compartido') poner(rellenar(elegir(T.compartido), { n: quien(ev.usuario) }));
+    else if (ev.tipo === 'regalo') {
+      const m = Number(ev.monedas) || 0, nivel = m >= GRANDE ? 3 : m >= MEDIANO ? 2 : 1;
+      poner(rellenar(elegir(T['regalo' + nivel]), { n: quien(ev.usuario), r: ev.regalo && ev.regalo.nombre, c: ev.cantidad, m }), nivel === 3);
+    } else if (ev.tipo === 'like') { const c = Number(ev.cantidad) || 1; likesVentana += c; likesTotal += c; }
+  }
+  // los likes se juntan: un titular por minuto si pasaron los 100
+  setInterval(() => { if (likesVentana >= 100) poner(rellenar(elegir(T.likes), { k: likesVentana })); likesVentana = 0; }, 60000);
+
+  function tomarConfig(c) {
+    if (!c || !c[ID]) return;
+    SKX.aplicarConfig(c, ID);   // 23 nov · liviano: true en la config
+    const antes = JSON.stringify(CFG.frases);
+    Object.assign(CFG, c[ID]);
+    if (P.get('estilo')) CFG.estiloNoticias = P.get('estilo');
+    aplicarEstilo();
+    $n('.canal-txt').textContent = String(CFG.canal || 'COSTA 24').slice(0, 14);
+    ajustarCanal();
+    escalar();
+    if (JSON.stringify(CFG.frases) !== antes) armarCinta();
+  }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.evento) { despertar(); alEvento(e.data.evento); }
+  });
+  escalar(); armarCinta();
+  // se espera a Anton (máx. 1,5 s) para que el primer titular se mida con la fuente real
+  Promise.race([document.fonts.load('40px Anton'), new Promise(r => setTimeout(r, 1500))]).catch(() => { }).then(() => { armarCinta(); ajustarCanal();
+    if (QUIETO) {
+      // miniatura: un titular de ejemplo (regalo mediano) ya puesto, sin entrada ni barrido ni parpadeos (se terminan las animaciones en el mismo cuadro)
+      poner(rellenar(T.regalo2[2], { n: 'sofi.plays', r: 'Corgi', c: 1, m: 299 }));
+      n.getAnimations({ subtree: true }).forEach(a => a.finish());
+    } else poner('Arranca el directo: toda la costa está mirando');
+  });
+  if (DEMO) {
+    const gente = ['sofi.plays', 'el_tano22', 'capitan_rex', 'mili_gg', 'kira.ttv'];
+    const R = [['Rosa', 1, 5], ['Corgi', 299, 1], ['León', 29999, 1], ['Perfume', 20, 1]];
+    const tirar = () => {
+      const u = { nombre: elegir(gente) }, q = Math.random();
+      if (q < .35) alEvento({ tipo: 'seguidor', usuario: u });
+      else if (q < .8) { const r = elegir(R); alEvento({ tipo: 'regalo', usuario: u, regalo: { nombre: r[0] }, cantidad: r[2], monedas: r[1] * r[2] }); }
+      else alEvento({ tipo: 'compartido', usuario: u });
+      setTimeout(tirar, 4200);
+    };
+    setTimeout(tirar, 2500);
+  } else if (!VISTA) {
+    fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    setInterval(() => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { }), 5000);
+    conectar({ alEvento });
+  }
+  // 9 dic 2026 · tarjeta 402: muestra (galería): ya entra QUIETA y LLENA (titular de ejemplo, teletipo detenido). El ejemplo es un regalo que despierta el titular, como el {evento} de la vista previa.
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado(ID);
+    SKXM.alEjemplo(() => { despertar(); alEvento({ tipo: 'regalo', usuario: { nombre: 'sofi.plays' }, regalo: { nombre: 'Corgi' }, cantidad: 1, monedas: 299 }); }, 5000);
+    SKXM.pintado(Promise.race([document.fonts.load('40px Anton'), new Promise((r) => setTimeout(r, 1500))]));
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Página de overlays (11 nov 2026, mapa de la web aprobado por Chucho). Busca
+     "overlays twitch y tiktok" / "overlays para obs".
+     ⛔ La lista sale de la app (04_Dev/skalix-tool/app/overlays.js, lista O y SOLO_PRO):
+        si un overlay sale de la app, sale de acá (Se Busca salió en la 1.9.52).
+     ⛔ No contar en la página cómo se consigue el Pro.
+     ⛔ Los overlays de verdad se ven sobre negro liso. Los que la web tiene (/overlays,
+        /cofres, /torneo) van vivos en iframe con ?demo o ?vista; chat, subathon, meta y
+        el overlay de música solo existen en la app: van como captura (img/ov/), sacadas del modo
+        demo de la app. -->
+<title>Overlays para Twitch y TikTok en OBS, varios gratis · Skalix Tool</title>
+<meta name="description" content="Overlays para Twitch y TikTok que se mueven con tu directo: alertas de regalos, nuevo seguidor, chat, meta y más. 10 son gratis. Para OBS y TikTok LIVE Studio.">
+<link rel="canonical" href="https://skalix.com.ar/overlays-para-obs/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/overlays-para-obs/">
+<meta property="og:title" content="Overlays para Twitch y TikTok · Skalix Tool">
+<meta property="og:description" content="Alertas, chat unificado, ranking y más. Se ponen en OBS con un botón o en TikTok LIVE Studio con un link.">
+<meta property="og:image" content="https://skalix.com.ar/img/og/overlays-para-obs.jpg?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Overlays para Twitch y TikTok: chat, subathon, overlay de música y meta de likes.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://skalix.com.ar/img/og/overlays-para-obs.jpg?v=2">
+<meta name="theme-color" content="#08060f">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://skalix.com.ar/overlays-para-obs/#pagina",
+      "url": "https://skalix.com.ar/overlays-para-obs/",
+      "name": "Overlays para OBS de Twitch y TikTok",
+      "inLanguage": "es",
+      "datePublished": "2026-11-11",
+      "dateModified": "2026-12-21",
+      "isPartOf": { "@id": "https://skalix.com.ar/#web" },
+      "about": { "@id": "https://skalix.com.ar/#app" },
+      "primaryImageOfPage": "https://skalix.com.ar/img/og/overlays-para-obs.jpg"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Skalix Tool", "item": "https://skalix.com.ar/" },
+        { "@type": "ListItem", "position": 2, "name": "Overlays para Twitch y TikTok", "item": "https://skalix.com.ar/overlays-para-obs/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "¿Qué overlays son gratis?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Dieciocho: el chat unificado, la meta, el torneo (con el diseño clásico), el marco de cámara, el temporizador, Viendo por red, la galería de regalos, el carrusel de regalos con sonido, el nuevo seguidor (con el estilo Clásico), el mejor regalo (con los estilos Clásico y Básico), la mejor racha (con el diseño Clásico), los regalos por tamaño (con el diseño Tarjeta), las últimas donaciones y la última donación (con el diseño Compacta), el último sub (con los diseños Compacta y Tira compacta), la encuesta (con los diseños Simple, Horizontal, Columnas y Vertical), el divisor (con el diseño Premium) y el overlay de música (con el formato Simple). También son gratis las voces de Google al leer el chat. Llevan una marca chica de Skalix Tool y, cada 15 minutos, la placa «Hecho con Skalix Tool» durante unos segundos; el marco de cámara, solo la marca. Los otros diseños de esos overlays, el ranking y los demás overlays son de Skalix Pro." } },
+        { "@type": "Question", "name": "¿Son plantillas para descargar?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. Una plantilla de Canva o un PNG es una imagen quieta. Estos overlays se mueven con tu directo: muestran el regalo, el seguidor o el mensaje en el momento en que llega, sin que toques nada." } },
+        { "@type": "Question", "name": "¿Funcionan en TikTok LIVE Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sí. Copias el link en Skalix Tool y en TikTok LIVE Studio lo agregas con Agregar fuente → Link. La app te dice el tamaño que va." } },
+        { "@type": "Question", "name": "¿Necesito Streamlabs o StreamElements?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. Los overlays te los da Skalix Tool. Si ya transmites con Streamlabs, Meld u otra app, también los puedes agregar ahí como fuente de Navegador o de Link." } },
+        { "@type": "Question", "name": "¿Se pueden mover y cambiar de tamaño?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sí. En OBS son una fuente más: los mueves y los achicas como cualquier otra. En la app cambias además la letra, el color y cuánto se queda cada alerta." } },
+        { "@type": "Question", "name": "¿Sirven para la pantalla vertical de TikTok?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sí. El nuevo seguidor tiene una versión vertical, con su propio link y sus propios ajustes." } }
+      ]
+    }
+  ]
+}
+</script>
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): fuentes servidas desde /fuentes. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/video-web.css">
+<link rel="stylesheet" href="/charla.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script src="/charla.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* Página de overlays · calcada de las dos imágenes de ChatGPT (11 nov 2026).
+   Lo común (menú, botones, preguntas, cierre, pie) está en /estilo.css. */
+
+/* ---------- arriba: tarjeta dividida con el escenario negro ---------- */
+.hero { position: relative; padding: 88px 24px 0; overflow-x: clip; }
+.hero::after { content: ""; position: absolute; left: 50%; bottom: -120px; width: 1100px; height: 320px; transform: translateX(-50%);
+               background: radial-gradient(closest-side, rgba(149, 0, 255, .22), transparent); pointer-events: none; z-index: -1; }
+.tarjeta { position: relative; max-width: 1344px; margin-inline: auto; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16);
+           display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 64px 40px 64px 48px; }
+.texto { min-width: 0; }
+.hero h1 { margin: 28px 0 0; font: 600 clamp(34px, 3.6vw, 54px)/1.06 var(--display); letter-spacing: -.035em; color: var(--text-100); text-wrap: balance; }
+.bajada { margin: 24px 0 0; max-width: 40ch; font: 400 19px/1.5 var(--sans); color: var(--text-200); }
+.acciones { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+.hero .btn-1 { height: 56px; padding: 0 28px; font-size: 18px; }
+
+.escena { position: relative; min-width: 0; padding-top: 56px; }
+.haz { position: absolute; left: 50%; bottom: calc(100% - 56px); width: 2px; height: 420px; transform: translateX(-50%);
+       background: linear-gradient(to bottom, rgba(196, 140, 255, .5), #d9b6ff 70%, #fff);
+       box-shadow: 0 0 10px 2px rgba(149, 0, 255, .7), 0 0 34px 8px rgba(149, 0, 255, .35); pointer-events: none; z-index: 2; }
+.haz::after { content: ""; position: absolute; left: 50%; bottom: -12px; width: 300px; height: 36px; transform: translateX(-50%);
+              background: radial-gradient(closest-side, rgba(190, 120, 255, .7), transparent); }
+/* el escenario es negro liso, como el lienzo de OBS */
+.lienzo { position: relative; border-radius: 16px; background: #000; border: 1px solid var(--line-100); overflow: hidden;
+          aspect-ratio: 16 / 7.6; box-shadow: 0 30px 80px -40px rgba(149, 0, 255, .55); }
+.pie-foto { margin: 12px 0 0; text-align: center; font-size: 13.5px; color: var(--text-300); }
+
+/* un overlay vivo, escalado para entrar en su caja (lo mide el JS) */
+.vivo { position: absolute; inset: 0; }
+.vivo iframe { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; }
+.vivo img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 88%; max-height: 86%; width: auto; height: auto; }
+
+/* ---------- galería ---------- */
+.filtros { margin: 30px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.filtros button { height: 40px; padding: 0 20px; border-radius: 999px; cursor: pointer; font: 500 15px/1 var(--sans);
+                  color: var(--text-200); background: transparent; border: 1px solid var(--line-200);
+                  transition: color 120ms var(--curva), background-color 120ms var(--curva), border-color 120ms var(--curva); }
+.filtros button:hover { color: var(--text-100); border-color: rgba(255, 255, 255, .28); }
+.filtros button[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); box-shadow: var(--glow-accent); }
+.cuenta { margin: 16px 0 0; font: 400 14px/1 var(--mono); color: var(--text-300); }
+.galeria { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.galeria li[hidden] { display: none; }
+.ov { display: flex; flex-direction: column; overflow: hidden; }
+.ov .caja { position: relative; aspect-ratio: 16 / 9; background: #000; border-bottom: 1px solid var(--line-100); overflow: hidden; }
+.ov .info { padding: 18px 20px 20px; display: grid; gap: 10px; flex: 1; align-content: start; }
+.ov h3 { margin: 0; font: 600 18px/1.25 var(--sans); color: var(--text-100); }
+.ov p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--text-200); }
+.ov .datos-ov { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chip { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px; font: 500 12.5px/1 var(--sans);
+        color: var(--text-200); border: 1px solid var(--line-200); white-space: nowrap; }
+.tam { margin-left: auto; font: 400 13px/1 var(--mono); color: var(--text-300); white-space: nowrap; }
+.chip.pro { color: var(--warning); border-color: rgba(255, 197, 61, .55); font-weight: 600; letter-spacing: .06em; }
+.chip.gratis { color: var(--success); border-color: rgba(47, 207, 148, .5); font-weight: 600; }
+.ov .mas { justify-self: start; font-size: 14.5px; }
+/* la firma (y desde el 9 dic el carrusel) van a lo ancho: con 15 tarjetas normales, en 3 columnas no queda ninguna sola en su fila */
+.ov.ancha { grid-column: 1 / -1; flex-direction: row; }
+.ov.ancha .caja { flex: 0 0 50%; aspect-ratio: 16 / 6; border-bottom: 0; border-right: 1px solid var(--line-100); }
+.ov.ancha .info { align-content: center; padding: 26px 30px; }
+/* 12 dic: la Encuesta (más alta que ancha) también va a lo ancho, con la caja en 16:9 para que se lea (15 normales + 3 anchas) */
+.ov.ancha.alta .caja { aspect-ratio: 16 / 9; }
+
+/* ---------- Apilado (Moxen): una tarjeta por overlay ----------
+   Solo con JS y sin «reducir movimiento» (clase .ap-vivo): si no, queda la grilla de siempre.
+   Cada tarjeta se pega arriba y la siguiente la tapa; la de abajo se achica, se oscurece (--d)
+   y gira un poco. El overlay de una tarjeta tapada se apaga (lo decide el JS). */
+.galeria.ap-vivo { grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 980px; margin: 32px auto 0; }
+.galeria.ap-vivo::after { content: ""; height: 16vh; }
+.galeria.ap-vivo > li { --d: 0; position: sticky; top: calc(104px + var(--i, 0) * 10px); flex-direction: row; transform-origin: 50% 0;
+                        will-change: transform; box-shadow: 0 -22px 50px -26px rgba(0, 0, 0, .95), 0 1px 0 rgba(255, 255, 255, .03) inset; }
+.galeria.ap-vivo > li::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none;
+                               background: #06040b; opacity: var(--d); }
+.galeria.ap-vivo > li .caja { flex: 0 0 56%; aspect-ratio: 16 / 9; border-bottom: 0; border-right: 1px solid var(--line-100); }
+.galeria.ap-vivo > li .info { align-content: center; padding: 26px 30px; }
+.galeria.ap-vivo > li h3 { font-size: 22px; }
+.galeria.ap-vivo > li p { font-size: 15.5px; }
+
+/* ---------- cómo se ponen ---------- */
+.formas { margin: 44px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.forma { padding: 30px 30px 32px; }
+.forma h3 { margin: 0; font: 600 24px/1.15 var(--display); letter-spacing: -.02em; color: var(--text-100); }
+.forma ol { list-style: none; counter-reset: paso; margin: 20px 0 0; padding: 0; display: grid; gap: 12px; }
+.forma ol li { counter-increment: paso; position: relative; padding-left: 30px; font-size: 15.5px; line-height: 1.5; color: var(--text-200); }
+.forma ol li::before { content: counter(paso) "."; position: absolute; left: 0; top: 0; font: 600 15.5px/1.5 var(--sans); color: var(--warning); }
+.forma strong { color: var(--text-100); font-weight: 600; }
+.forma > p { margin: 14px 0 0; font-size: 15.5px; line-height: 1.5; color: var(--text-200); }
+/* el cuadro de "fuente de navegador", dibujado */
+.dialogo { margin-top: 18px; border-radius: 12px; background: var(--bg-100); border: 1px solid var(--line-200); padding: 12px 14px 14px; }
+.dialogo .barra { display: flex; justify-content: space-between; align-items: center; font: 600 12.5px/1 var(--sans); color: var(--text-200); }
+.dialogo .barra i { display: flex; gap: 4px; }
+.dialogo .barra i::before, .dialogo .barra i::after, .dialogo .barra b { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--bg-400); }
+.dialogo .campo { margin-top: 10px; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 13px; color: var(--text-300); }
+.dialogo .campo span:last-child { height: 30px; padding: 0 10px; display: flex; align-items: center; border-radius: 8px; background: var(--bg-000);
+                                  border: 1px solid var(--line-200); font: 400 12.5px/1 var(--mono); color: var(--text-200); overflow: hidden; white-space: nowrap; }
+
+/* ---------- hazlos tuyos ---------- */
+.tuyos { margin-top: 44px; padding: 28px; }
+.letras { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 12px; border-radius: 14px; background: #000; }
+.letras img { width: 100%; height: auto; }
+.colores { margin: 26px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.colores li { width: 34px; height: 34px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, .18) inset; }
+.cifras { margin: 26px 0 0; padding: 22px 0 0; border-top: 1px solid var(--line-100); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cifras div { display: flex; align-items: baseline; justify-content: center; gap: 10px; padding: 4px 12px; font-size: 15.5px; color: var(--text-200); }
+.cifras div + div { border-left: 1px solid var(--line-100); }
+.cifras b { font: 600 28px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); }
+.tuyos .nota { margin: 22px auto 0; max-width: 64ch; text-align: center; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+
+/* ---------- con Pro y sin Pro ---------- */
+.planes { margin-top: 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; text-align: left; }
+.plan { padding: 32px 36px; }
+.plan .rotulo { display: block; margin-bottom: 10px; font: 600 13px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--text-300); }
+.plan h3 { margin: 0; font: 600 clamp(24px, 2.4vw, 32px)/1.1 var(--display); letter-spacing: -.025em; }
+.plan ul { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 10px; }
+.plan li { position: relative; padding-left: 28px; font-size: 15.5px; line-height: 1.5; color: var(--text-200); }
+/* 15 nov 2026: Twitch y TikTok (mismas tarjetas que los planes) + la nota de lo gratis */
+.plan > p { margin: 12px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.plan .enlace { margin-top: 22px; }
+.nota-gratis { margin: 22px auto 0; max-width: 68ch; text-align: center; font-size: 15px; line-height: 1.55; color: var(--text-300); }
+.plan li::before { content: ""; position: absolute; left: 2px; top: .38em; width: 12px; height: 7px; border-left: 2px solid var(--warning); border-bottom: 2px solid var(--warning); transform: rotate(-45deg); }
+.plan.pro { border-color: var(--accent-line); background: linear-gradient(170deg, rgba(149, 0, 255, .10), var(--bg-200) 60%);
+            box-shadow: 0 0 0 1px rgba(149, 0, 255, .25), 0 24px 60px -30px rgba(149, 0, 255, .6); }
+.plan.pro .rotulo { color: var(--accent-text); }
+.plan.pro ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+
+@media (max-width: 1080px) {
+  .galeria { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .formas { grid-template-columns: minmax(0, 1fr); max-width: 620px; margin-inline: auto; }
+}
+@media (max-width: 980px) {
+  .tarjeta { grid-template-columns: minmax(0, 1fr); padding: 44px 24px 48px; gap: 28px; }
+  .bajada { max-width: none; }
+  .haz { height: 80px; }
+  .planes { grid-template-columns: minmax(0, 1fr); }
+  .letras { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .galeria { grid-template-columns: minmax(0, 1fr); }
+  .ov.ancha { flex-direction: column; }
+  .ov.ancha .caja { flex: none; aspect-ratio: 16 / 9; border-right: 0; border-bottom: 1px solid var(--line-100); }
+  .ov.ancha .info { padding: 18px 20px 20px; }
+  .galeria.ap-vivo > li { flex-direction: column; top: calc(84px + var(--i, 0) * 6px); }
+  .galeria.ap-vivo > li .caja { flex: none; border-right: 0; border-bottom: 1px solid var(--line-100); }
+  .galeria.ap-vivo > li .info { padding: 18px 20px 20px; }
+  .galeria.ap-vivo > li h3 { font-size: 18px; }
+}
+@media (max-width: 560px) {
+  .hero { padding: 84px 12px 0; }
+  .tarjeta { padding: 32px 18px 36px; border-radius: 18px; }
+  .hero h1 { font-size: clamp(30px, 9vw, 42px); }
+  .bajada { font-size: 17.5px; }
+  .hero .btn-1 { width: 100%; }
+  .filtros button { height: 36px; padding: 0 15px; font-size: 14px; }
+  .tuyos { padding: 16px; }
+  .letras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+  .colores { gap: 10px; }
+  .colores li { width: 28px; height: 28px; }
+  .cifras { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cifras div { justify-content: flex-start; }
+  .cifras div + div { border-left: 0; }
+  .plan { padding: 26px 22px; }
+  .plan.pro ul { grid-template-columns: minmax(0, 1fr); }
+  .forma { padding: 24px 22px 26px; }
+}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las 8 páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/ (corren
+     dentro de OBS y gastarían el cupo de eventos). -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/video-web.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/" aria-current="page">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<header class="hero">
+  <div class="tarjeta">
+    <div class="texto">
+      <span class="insignia">Twitch <i></i> TikTok <i></i> OBS</span>
+      <h1>Overlays para Twitch y TikTok</h1>
+      <p class="bajada">Alertas de regalos, nuevo seguidor, chat unificado y más, que se mueven solos con tu directo. Varios son gratis. Van en OBS con un botón o en TikTok LIVE Studio con un link.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="#galeria">Ver los overlays <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+
+    <div class="escena">
+      <span class="haz" aria-hidden="true"></span>
+      <div class="lienzo">
+        <div class="vivo" data-src="/overlays/alertas.html?vista" data-w="600" data-h="600" data-ajuste="1" data-zoom="1.3" data-regalos
+             data-titulo="Alerta de regalos de Skalix, con datos de ejemplo"></div>
+      </div>
+      <p class="pie-foto">La alerta de regalos, el mismo archivo que va en tu OBS · datos de ejemplo</p>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <section class="seccion" id="galeria">
+    <div class="ancho centro">
+      <span class="ceja rev">Galería</span>
+      <h2 class="rev">Todos los overlays</h2>
+      <div class="filtros rev" role="group" aria-label="Filtrar overlays">
+        <button type="button" data-f="todos" aria-pressed="true">Todos</button>
+        <button type="button" data-f="gratis" aria-pressed="false">Gratis</button>
+        <button type="button" data-f="twitch" aria-pressed="false">Twitch</button>
+        <button type="button" data-f="tiktok" aria-pressed="false">TikTok</button>
+        <button type="button" data-f="fortnite" aria-pressed="false">Fortnite</button>
+        <button type="button" data-f="vivo" aria-pressed="false">En vivo</button>
+      </div>
+      <p class="cuenta rev" aria-live="polite"><span id="cuenta">18</span> overlays</p>
+
+      <!-- data-f: en qué filtros entra cada uno. Plataforma y PRO salen de la app (lista O y SOLO_PRO).
+           "gratis" = los que NO están en SOLO_PRO de o.html (la firma no cuenta: no se elige). -->
+      <ul class="galeria" id="lista">
+        <li class="tarj ov rev" data-f="tiktok gratis">
+          <div class="caja"><div class="vivo" data-src="/overlays/alertas.html?vista" data-w="600" data-h="600" data-ajuste="1" data-zoom="1.3" data-regalos data-titulo="Regalos por tamaño, con datos de ejemplo"></div></div>
+          <div class="info"><h3>Regalos por tamaño</h3><p>Un espíritu normal, maldito o de fortuna según cuánto vale el regalo. Gratis con el diseño Tarjeta; los otros diseños son de Pro.</p>
+            <div class="datos-ov"><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">600 × 600</span></div></div>
+        </li>
+        <!-- 13 nov 2026 (OK de Chucho): cofre de regalos (Pro) y, más abajo, marco de cámara (Free) -->
+        <!-- 22 dic 2026 · RETIRADA hasta la 1.9.169 (regla de Licencias: en la web no van imágenes reales de regalos de TikTok ni dinero). Tarjeta «Cofre de regalos (demo en vivo que pide imágenes al CDN de TikTok)». Para volver: cuando Overlays mande la portada nueva con regalos propios (o el demo sin el CDN de TikTok), sacar este comentario y poner el <li> de abajo tal cual. El <li> entero queda abajo. -->
+        <!-- <li class="tarj ov rev" data-f="tiktok">
+                  <div class="caja"><div class="vivo" data-src="/overlays/cofre-regalos.html?demo" data-w="560" data-h="700" data-titulo="Cofre de regalos, con datos de ejemplo"></div></div>
+                  <div class="info"><h3>Cofre de regalos</h3><p>Una meta de regalos: cada regalo que te mandan cae adentro del cofre y, al llegar a la meta, se desborda con confeti y vuelve a empezar.</p>
+                    <div class="datos-ov"><span class="chip">TikTok</span><span class="chip pro">PRO</span><span class="tam">560 × 700</span></div></div>
+                </li> -->
+        <li class="tarj ov rev" data-f="twitch tiktok gratis">
+          <div class="caja"><div class="vivo" data-src="/overlays/seguidor.html?demo" data-w="600" data-h="600" data-ajuste="1" data-zoom="1.3" data-titulo="Nuevo seguidor, con datos de ejemplo"></div></div>
+          <div class="info"><h3>Nuevo seguidor</h3><p>Un espíritu al azar con el nombre de quien te sigue. Sale compacto y centrado: lo mueves y lo escalas en OBS donde quieras. Gratis con el estilo Clásico; los otros estilos son de Pro.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">600 × 600</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="tiktok gratis">
+          <div class="caja"><div class="vivo" data-src="/overlays/top-regalo.html?vista" data-w="600" data-h="600" data-ajuste="1" data-zoom=".94" data-record data-titulo="Mejor regalo, con datos de ejemplo"></div></div>
+          <div class="info"><h3>Mejor regalo</h3><p>Un cartel fijo con el regalo más grande del directo. Gratis con los estilos Clásico y Básico. La mejor racha, que muestra la racha más larga, es gratis con el diseño Clásico; sus otros diseños son de Pro.</p>
+            <div class="datos-ov"><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">600 × 600</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="tiktok">
+          <div class="caja"><div class="vivo" data-src="/overlays/ranking.html?demo" data-w="440" data-h="560" data-zoom="1.2" data-titulo="Ranking de puntos, con datos de ejemplo"></div></div>
+          <div class="info"><h3>Ranking de puntos</h3><p>El top 5 de tu comunidad en Puntos, con su nivel. La fila se desliza cuando alguien sube de puesto.</p>
+            <div class="datos-ov"><span class="chip">TikTok</span><span class="chip pro">PRO</span><span class="tam">440 × 560</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="twitch tiktok vivo gratis">
+          <div class="caja"><div class="vivo"><img src="/img/ov/chat.webp" width="880" height="568" loading="lazy" decoding="async" alt="El chat unificado con mensajes de Twitch y TikTok, un regalo y subs"></div></div>
+          <div class="info"><h3>Chat unificado</h3><p>Twitch y TikTok en un solo chat, con el logo de cada uno y los seguidores, subs y regalos en el medio.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">440 × 760</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="twitch tiktok fortnite gratis">
+          <div class="caja"><div class="vivo" data-src="/torneo/torneo.html?demo" data-w="620" data-h="220" data-titulo="Torneo, con datos de ejemplo"></div></div>
+          <div class="info"><h3>Torneo</h3><p>Tus puntos, tu puesto y tus partidas del torneo que estás jugando. Se actualiza al terminar cada partida.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">620 × 220</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="twitch tiktok">
+          <div class="caja"><div class="vivo" data-src="/overlays/recompensas.html?demo" data-w="600" data-h="600" data-ajuste="1" data-zoom="1.3" data-titulo="Cartel de seguidores, con datos de ejemplo"></div></div>
+          <div class="info"><h3>Seguidores</h3><p>Un cartel sin fondo para que te sigan: «Follow = Tu espíritu». Eliges qué espíritus se ven.</p>
+            <div class="datos-ov"><span class="chip">TikTok</span><span class="chip">Twitch</span><span class="chip pro">PRO</span><span class="tam">600 × 600</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="twitch tiktok vivo">
+          <div class="caja"><div class="vivo"><img src="/img/ov/subathon.webp" width="1240" height="440" loading="lazy" decoding="async" alt="El reloj de subathon sumando dos minutos por un sub"></div></div>
+          <div class="info"><h3>Subathon</h3><p>La cuenta regresiva que crece con cada seguidor, sub o regalo. Se maneja desde la app.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip pro">PRO</span><span class="tam">620 × 220</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="twitch tiktok vivo gratis">
+          <div class="caja"><div class="vivo"><img src="/img/ov/meta.webp" width="1240" height="280" loading="lazy" decoding="async" alt="Una barra de meta de likes casi completa"></div></div>
+          <div class="info"><h3>Meta</h3><p>Una barra de meta de likes, seguidores, monedas, subs o bits. Cada meta tiene su propio link.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">620 × 140</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="twitch tiktok vivo gratis">
+          <div class="caja"><div class="vivo"><img src="/img/ov/ahora-suena.webp" width="1280" height="360" loading="lazy" decoding="async" alt="Overlay de música: la canción que está sonando, con su tapa y el avance"></div></div>
+          <div class="info"><h3>Overlay de música</h3><p>La canción que suena en tu PC (Spotify, YouTube Music u otro), con su tapa y el avance. Muestra la música, no la pasa al directo. Gratis con el formato Simple; los otros formatos son de Pro.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">640 × 180</span></div></div>
+        </li>
+        <!-- 9 dic 2026 (punto 4, OK de Chucho): Temporizador, Viendo por red y Galería de regalos. Capturas de la sesión Overlays,
+             estilo gratis de fábrica; Viendo por red solo con TikTok + Twitch, a escala 2 (Kick sin logo, YouTube y Kick «pronto»). -->
+        <li class="tarj ov rev" data-f="twitch tiktok gratis">
+          <div class="caja"><div class="vivo"><img src="/img/ov/temporizador.webp" width="726" height="357" loading="lazy" decoding="async" alt="Un temporizador con «Empezamos en» y la cuenta regresiva en 04:18"></div></div>
+          <div class="info"><h3>Temporizador</h3><p>Una cuenta regresiva o un cronómetro. Escribe arriba qué se espera («Empezamos en») y, si quieres, una línea abajo. Al llegar a 0 muestra tu frase final.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">726 × 357</span></div></div>
+        </li>
+        <li class="tarj ov rev" data-f="twitch tiktok vivo gratis">
+          <div class="caja"><div class="vivo"><img src="/img/ov/viendo-por-red.webp" width="2410" height="534" loading="lazy" decoding="async" alt="Dos fichas con cuántas personas te ven en TikTok y en Twitch"></div></div>
+          <div class="info"><h3>Viendo por red</h3><p>Cuántas personas te están viendo ahora mismo en cada red, en una ficha por plataforma. Si una red no está en vivo, su ficha no aparece.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">465 × 198</span></div></div>
+        </li>
+        <!-- 22 dic 2026 · RETIRADA hasta la 1.9.169 (regla de Licencias: en la web no van imágenes reales de regalos de TikTok ni dinero). Tarjeta «Galería de regalos (imagen con regalos reales y monedas)». Para volver: cuando Overlays mande la portada nueva con regalos propios (o el demo sin el CDN de TikTok), sacar este comentario y poner el <li> de abajo tal cual. El <li> entero queda abajo. -->
+        <!-- <li class="tarj ov rev" data-f="tiktok vivo gratis">
+                  <div class="caja"><div class="vivo"><img src="/img/ov/galeria-regalos.webp" width="820" height="400" loading="lazy" decoding="async" alt="La Galería de regalos de la semana: 5 de 12 encendidos y el regalo que falta"></div></div>
+                  <div class="info"><h3>Galería de regalos</h3><p>Tu Galería de regalos de TikTok de esta semana: cuántos encendiste de cuántos, qué regalo falta y quién encendió cada uno. Se reinicia el lunes, igual que en TikTok.</p>
+                    <div class="datos-ov"><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">820 × 400</span></div></div>
+                </li> -->
+        <!-- 12 nov (OK de Chucho): la firma de la app (id 'firma', no está en SOLO_PRO). ?siempre=1 la deja fija con Papoi vivo. -->
+        <li class="tarj ov rev" data-f="twitch tiktok gratis">
+          <div class="caja"><div class="vivo" data-src="/overlays/marco-camara.html?demo" data-w="520" data-h="300" data-titulo="Marco de cámara, con datos de ejemplo"></div></div>
+          <div class="info"><h3>Marco de cámara</h3><p>Un marco para tu cámara, con tu nombre. Tres estilos: grafito y dorado, violeta en vivo o esports. Va encima de la cámara en OBS.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">520 × 300</span></div></div>
+        </li>
+        <!-- 12 dic (1.9.165, pedido de Pro y cobro): la Encuesta pasa a ser gratis con 4 diseños. Imagen de Overlays (diseño Simple); tamaño real 640 × 580. -->
+        <li class="tarj ov rev ancha alta" data-f="twitch tiktok vivo gratis">
+          <div class="caja"><div class="vivo"><img src="/img/ov/encuesta.webp" width="1280" height="1160" loading="lazy" decoding="async" alt="Una encuesta con cuatro opciones y el porcentaje de votos de cada una"></div></div>
+          <div class="info"><h3>Encuesta</h3><p>Tu chat vota escribiendo 1, 2, 3 o 4 y los resultados se ven en vivo. Gratis con los diseños Simple, Horizontal, Columnas y Vertical; los demás diseños son de Pro.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">640 × 580</span></div></div>
+        </li>
+        <!-- 9 dic: el carrusel es una franja, va a lo ancho antes de la firma (15 tarjetas + 2 anchas: en 3 columnas no queda ninguna sola) -->
+        <!-- 22 dic 2026 · RETIRADA hasta la 1.9.169 (regla de Licencias: en la web no van imágenes reales de regalos de TikTok ni dinero). Tarjeta «Carrusel de regalos con sonido (imagen con regalos reales y monedas)». Para volver: cuando Overlays mande la portada nueva con regalos propios (o el demo sin el CDN de TikTok), sacar este comentario y poner el <li> de abajo tal cual. El <li> entero queda abajo. -->
+        <!-- <li class="tarj ov rev ancha" data-f="tiktok gratis">
+                  <div class="caja"><div class="vivo"><img src="/img/ov/carrusel-sonidos.webp" width="1080" height="160" loading="lazy" decoding="async" alt="Una franja con regalos que tienen sonido, su foto y cuántas monedas valen"></div></div>
+                  <div class="info"><h3>Carrusel de regalos con sonido</h3><p>Una franja que va pasando los regalos que tienen sonido en tus Acciones, con su foto y cuántas monedas valen. Así tu chat sabe qué mandar.</p>
+                    <div class="datos-ov"><span class="chip">TikTok</span><span class="chip gratis">Gratis</span><span class="tam">1080 × 160</span></div></div>
+                </li> -->
+        <li class="tarj ov ancha rev" data-f="twitch tiktok">
+          <div class="caja"><div class="vivo" data-src="/overlays/firma.html?siempre=1" data-w="460" data-h="172" data-titulo="Firma Skalix, la placa Hecho con Skalix Tool"></div></div>
+          <div class="info"><h3>Firma Skalix</h3><p>La placa «Hecho con Skalix Tool» con Papoi: aparece cada 15 minutos, saluda y se va. Así tu comunidad sabe con qué armaste el directo.</p>
+            <div class="datos-ov"><span class="chip">Twitch</span><span class="chip">TikTok</span><span class="tam">460 × 172</span></div></div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 15 nov 2026: "overlays para twitch" y "overlay tiktok" son lo que más se busca. Las listas salen de los chips de la galería. -->
+  <section class="seccion" id="plataformas">
+    <div class="ancho centro">
+      <span class="ceja rev">Twitch y TikTok</span>
+      <h2 class="rev">Overlays para Twitch y para TikTok</h2>
+      <div class="planes">
+        <div class="tarj plan rev"><span class="rotulo">Twitch</span><h3>Para Twitch</h3>
+          <p>Reaccionan a los seguidores, los subs y los bits de tu canal.</p>
+          <ul>
+            <li>Nuevo seguidor</li>
+            <li>Chat unificado</li>
+            <li>Meta de seguidores, subs o bits</li>
+            <li>Subathon</li>
+            <li>Torneo</li>
+            <li>Marco de cámara</li>
+          </ul>
+          <a class="enlace" href="#galeria" data-filtrar="twitch">Ver los de Twitch <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="tarj plan rev"><span class="rotulo">TikTok</span><h3>Para TikTok</h3>
+          <p>Reaccionan a los regalos, los likes y los seguidores. Varios tienen versión vertical.</p>
+          <ul>
+            <li>Regalos por tamaño</li>
+            <li>Cofre de regalos</li>
+            <li>Mejor regalo y mejor racha</li>
+            <li>Ranking de puntos</li>
+            <li>Meta de likes, monedas o seguidores</li>
+            <li>Nuevo seguidor en vertical</li>
+          </ul>
+          <a class="enlace" href="#galeria" data-filtrar="tiktok">Ver los de TikTok <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="como">
+    <div class="ancho centro">
+      <span class="ceja rev">Cómo se ponen</span>
+      <h2 class="rev">Del link a tu directo en un minuto</h2>
+      <div class="formas">
+        <div class="tarj forma rev">
+          <h3>OBS</h3>
+          <ol>
+            <li>Elige el overlay en Skalix Tool.</li>
+            <li>Toca <strong>Ponerlo en mi OBS</strong>.</li>
+            <li>Aparece solo en tu escena.</li>
+          </ol>
+          <p>Los verticales de TikTok van en tu escena vertical: <strong>+ → Navegador</strong> y pegas el link.</p>
+        </div>
+        <div class="tarj forma rev">
+          <h3>TikTok LIVE Studio</h3>
+          <ol>
+            <li>Toca <strong>Copiar</strong>.</li>
+            <li>En Fuentes: <strong>Agregar fuente → Link</strong>.</li>
+            <li>Pega el link y pon el tamaño que dice la app.</li>
+          </ol>
+        </div>
+        <div class="tarj forma rev">
+          <h3>Otra app</h3>
+          <p>Streamlabs, Meld u otra: agrega una fuente de <strong>Navegador</strong> o <strong>Link</strong> y pega el link.</p>
+          <div class="dialogo" aria-hidden="true">
+            <div class="barra">Fuente de navegador <i><b></b></i></div>
+            <div class="campo"><span>URL</span><span>tool.skalix.com.ar/o/…</span></div>
+            <div class="campo"><span>Tamaño</span><span>600 × 600</span></div>
+          </div>
+        </div>
+      </div>
+      <figure class="vweb rev" data-vid="3" data-estado="quieto">
+        <div class="vweb-marco"><video muted loop playsinline preload="none" width="720" height="450" poster="/img/vid/3-overlay-en-obs.webp" aria-label="Cómo poner un overlay en OBS pegando su link en una fuente de navegador"><source src="/img/vid/3-overlay-en-obs.mp4" type="video/mp4"></video><button class="vweb-b" type="button" aria-label="Reproducir el video"><svg class="i-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8L19 12z"/></svg></button></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="seccion" id="personaliza">
+    <div class="ancho centro">
+      <span class="ceja rev">Personaliza</span>
+      <h2 class="rev">Hazlos tuyos</h2>
+      <div class="tarj tuyos rev">
+        <div class="letras">
+          <img src="/img/ov/letra-lilita.webp" width="520" height="260" loading="lazy" decoding="async" alt="Nuevo seguidor en Lilita One, blanco">
+          <img src="/img/ov/letra-bangers.webp" width="520" height="260" loading="lazy" decoding="async" alt="Nuevo seguidor en Bangers, oro">
+          <img src="/img/ov/letra-bebas.webp" width="520" height="260" loading="lazy" decoding="async" alt="Nuevo seguidor en Bebas Neue, celeste">
+          <img src="/img/ov/letra-orbitron.webp" width="520" height="260" loading="lazy" decoding="async" alt="Nuevo seguidor en Orbitron, rosa">
+          <img src="/img/ov/letra-marker.webp" width="520" height="260" loading="lazy" decoding="async" alt="Nuevo seguidor en Permanent Marker, verde">
+        </div>
+        <!-- Los 9 colores de la app (COLORES_LETRA) -->
+        <ul class="colores" aria-label="Colores de la letra: blanco, oro, naranja, rojo, rosa, morado, celeste, verde y negro">
+          <li style="--c: #ffffff"></li><li style="--c: #ffc93c"></li><li style="--c: #ff8a1f"></li><li style="--c: #ff4757"></li><li style="--c: #ff6bcb"></li>
+          <li style="--c: #b46bff"></li><li style="--c: #4fd1ff"></li><li style="--c: #3ddc84"></li><li style="--c: #111111"></li>
+        </ul>
+        <div class="cifras">
+          <div><b>18</b>tipografías</div>
+          <div><b>9</b>colores</div>
+          <div><b>17</b>diseños de torneo</div>
+        </div>
+        <p class="nota">También eliges si va en mayúsculas, el borde de la letra, cuánto se queda cada alerta y qué espíritus salen. Se prueba en la app antes de que lo vea tu chat.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 15 nov 2026: "overlays gratis" (390/mes). ⛔ Gratis = solo lo que no está en SOLO_PRO de o.html, y con la marca y la
+       firma dichas (o.html: #marca fija + cicloFirma; el marco de cámara no lleva firma). ⛔ No contar cómo se consigue el Pro. -->
+  <section class="seccion" id="gratis">
+    <div class="ancho centro">
+      <span class="ceja rev">Gratis y Pro</span>
+      <h2 class="rev">Qué overlays son gratis</h2>
+      <div class="planes">
+        <div class="tarj plan rev"><span class="rotulo">Gratis</span><h3>Dieciocho overlays</h3>
+          <ul>
+            <li>Chat unificado</li>
+            <li>Meta</li>
+            <li>Torneo, con el diseño clásico</li>
+            <li>Marco de cámara</li>
+            <li>Nuevo seguidor, con el estilo Clásico</li>
+            <li>Mejor regalo, con los estilos Clásico y Básico</li>
+            <li>Mejor racha, con el diseño Clásico</li>
+            <li>Temporizador</li>
+            <li>Viendo por red</li>
+            <li>Galería de regalos</li>
+            <li>Carrusel de regalos con sonido</li>
+            <li>Regalos por tamaño, con el diseño Tarjeta</li>
+            <li>Últimas donaciones y Última donación, con el diseño Compacta</li>
+            <li>Último sub, con los diseños Compacta y Tira compacta</li>
+            <li>Encuesta, con los diseños Simple, Horizontal, Columnas y Vertical</li>
+            <li>Divisor, con el diseño Premium</li>
+            <li>Overlay de música, con el formato Simple</li>
+            <li>Las voces de Google al leer el chat</li>
+            <li>Gratis tienes hasta 10 alertas encendidas a la vez, y para la mayoría de los directos alcanza.</li>
+          </ul>
+        </div>
+        <div class="tarj plan pro rev"><span class="rotulo">Skalix Pro</span><h3>Todos los overlays</h3>
+          <ul>
+            <li>Todos los diseños de Regalos por tamaño</li>
+            <li>Cofre de regalos</li>
+            <li>Todos los estilos de Nuevo seguidor</li>
+            <li>Todos los diseños de Mejor racha</li>
+            <li>Todos los diseños de Último sub</li>
+            <li>Todos los diseños de Encuesta</li>
+            <li>Los demás estilos del mejor regalo</li>
+            <li>Ranking de puntos</li>
+            <li>Subathon</li>
+            <li>Seguidores</li>
+            <li>Todos los formatos del Overlay de música</li>
+            <li>Los 17 diseños del torneo</li>
+          </ul>
+        </div>
+      </div>
+      <p class="nota-gratis rev">Los gratis llevan una marca chica de Skalix Tool en una esquina y, cada 15 minutos, la placa «Hecho con Skalix Tool» durante unos segundos. El marco de cámara lleva solo la marca.</p>
+    </div>
+  </section>
+
+  <!-- Preguntas: el MISMO texto que el FAQPage del head. Si cambia una, cambian las dos. -->
+  <section class="seccion" id="preguntas">
+    <div class="ancho dos-col">
+      <div>
+        <span class="ceja rev">Preguntas</span>
+        <h2 class="rev">Lo que más me preguntan de los overlays</h2>
+      </div>
+      <div class="preguntas rev" data-charla>
+        <details><summary>¿Qué overlays son gratis?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Dieciocho: el chat unificado, la meta, el torneo (con el diseño clásico), el marco de cámara, el temporizador, Viendo por red, la galería de regalos, el carrusel de regalos con sonido, el nuevo seguidor (con el estilo Clásico), el mejor regalo (con los estilos Clásico y Básico), la mejor racha (con el diseño Clásico), los regalos por tamaño (con el diseño Tarjeta), las últimas donaciones y la última donación (con el diseño Compacta), el último sub (con los diseños Compacta y Tira compacta), la encuesta (con los diseños Simple, Horizontal, Columnas y Vertical), el divisor (con el diseño Premium) y el overlay de música (con el formato Simple). También son gratis las voces de Google al leer el chat. Llevan una marca chica de Skalix Tool y, cada 15 minutos, la placa «Hecho con Skalix Tool» durante unos segundos; el marco de cámara, solo la marca. Los otros diseños de esos overlays, el ranking y los demás overlays son de Skalix Pro.</p></details>
+        <details><summary>¿Son plantillas para descargar?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>No. Una plantilla de Canva o un PNG es una imagen quieta. Estos overlays se mueven con tu directo: muestran el regalo, el seguidor o el mensaje en el momento en que llega, sin que toques nada.</p></details>
+        <details><summary>¿Funcionan en TikTok LIVE Studio?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. Copias el link en Skalix Tool y en TikTok LIVE Studio lo agregas con Agregar fuente → Link. La app te dice el tamaño que va.</p></details>
+        <details><summary>¿Necesito Streamlabs o StreamElements?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>No. Los overlays te los da Skalix Tool. Si ya transmites con Streamlabs, Meld u otra app, también los puedes agregar ahí como fuente de Navegador o de Link.</p></details>
+        <details><summary>¿Se pueden mover y cambiar de tamaño?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. En OBS son una fuente más: los mueves y los achicas como cualquier otra. En la app cambias además la letra, el color y cuánto se queda cada alerta.</p></details>
+        <details><summary>¿Sirven para la pantalla vertical de TikTok?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. El nuevo seguidor tiene una versión vertical, con su propio link y sus propios ajustes.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="panel cierre rev">
+      <h2>Ponlos en tu próximo directo</h2>
+      <p>Skalix Tool también te ayuda a salir en Twitch y TikTok a la vez desde OBS, con un botón que se activa a pedido.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="/">Ver todo lo que hace la app <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="letra-chica"><span class="ver">v1.9.167</span> · <span class="peso">269 MB</span> · Windows 10 y 11 · sin cuenta ni correo</p>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/kick-y-youtube/">Kick y YouTube (pronto)</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD del inicio. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Versión y peso del instalador: salen del último release de GitHub.
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var v = String(j.tag_name).replace(/^v/i, '');
+      document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+      var exe = (j.assets || []).filter(function (a) { return a && a.name === 'SkalixTool-Instalador.exe'; })[0];
+      if (exe && exe.size > 0) {
+        var mb = Math.round(exe.size / 1048576);
+        document.querySelectorAll('.peso').forEach(function (e) { e.textContent = mb + ' MB'; });
+      }
+    })
+    .catch(function () { });
+
+  // ---- Overlays vivos ----
+  // Cada .vivo con data-src carga el overlay de verdad en un iframe SOLO mientras se ve
+  // (animan y pesan: con 12 a la vez la página se arrastra). Al salir de la pantalla se descarga.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.vivo[data-src]'));
+    var angosto = window.matchMedia ? matchMedia('(max-width: 700px)') : null;
+
+    function medir(c) {
+      var f = c.querySelector('iframe'); if (!f) return;
+      var w = +c.getAttribute('data-w'), h = +c.getAttribute('data-h');
+      var W = c.clientWidth, H = c.clientHeight;
+      // los de lienzo completo (seguidor, festejos) llenan la caja; el resto entra con aire.
+      // data-zoom acerca la escena; data-abajo la apoya en el borde de abajo (el seguidor sale abajo)
+      var aire = c.hasAttribute('data-lienzo') ? 1 : +(c.getAttribute('data-ajuste') || .86);
+      var k = Math.min(W * aire / w, H * aire / h) * +(c.getAttribute('data-zoom') || 1);
+      // 14 nov 2026 (pedido de Chucho): en el celular, data-movil agranda los que quedan chicos en su caja
+      if (angosto && angosto.matches) k *= +(c.getAttribute('data-movil') || 1);
+      var abajo = c.hasAttribute('data-abajo');
+      f.style.top = abajo ? '100%' : '50%';
+      // 13 nov (pedido de Chucho): data-subir sube la vista del seguidor para que quede al medio, como Alertas
+      var sube = +(c.getAttribute('data-subir') || 0);
+      f.style.transform = 'scale(' + k + ') translate(-50%, ' + (abajo ? '-100%' : (-50 - sube * 100) + '%') + ')';
+    }
+
+    // números de ejemplo que se mueven solos para el contador y el mejor regalo
+    function animarCofres(f) {
+      var cofres = 2026;
+      var ajustes = { diseno: 'asoma', aspecto: 'oro', mostrar: 'total', hoy: true, sello: false, stats: false, sonido: false,
+                      animacion: 'salto', metaStream: 0, icono: '' };
+      function mandar(m) { try { f.contentWindow.postMessage(m, location.origin); } catch (e) { } }
+      mandar({ config: { cofres: ajustes } });
+      mandar({ cofres: { cofres: cofres, token: false, misiones: null } });
+      if (QUIETO) return null;
+      return setInterval(function () {
+        if (document.hidden) return;
+        cofres += 1 + Math.floor(Math.random() * 3);
+        mandar({ cofres: { cofres: cofres, token: false, misiones: null } });
+      }, 7000);
+    }
+    function animarRecord(f) {
+      var ejemplos = [
+        { usuario: { nombre: 'sofi.plays' }, regalo: { nombre: 'Corgi' }, monedas: 299, cantidad: 1 },
+        { usuario: { nombre: 'valen_xd' }, regalo: { nombre: 'Perfume' }, monedas: 1200, cantidad: 60 },
+        { usuario: { nombre: 'el_tano22' }, regalo: { nombre: 'León' }, monedas: 29999, cantidad: 1 }
+      ];
+      var i = 0;
+      function mandar(m) { try { f.contentWindow.postMessage(m, location.origin); } catch (e) { } }
+      setTimeout(function () { mandar({ mejor: ejemplos[0] }); }, 600);
+      if (QUIETO) return null;
+      return setInterval(function () {
+        if (document.hidden) return;
+        i = (i + 1) % ejemplos.length;
+        if (i === 0) mandar({ reinicio: true });
+        mandar({ mejor: ejemplos[i] });
+      }, 6000);
+    }
+
+    // Regalos de ejemplo uno detrás de otro (el ?demo deja la mitad del tiempo el escenario vacío).
+    // Cada alerta dura unos 3,5 s y se encolan: nunca se pisan.
+    function animarRegalos(f) {
+      var D = [
+        { usuario: { nombre: 'el_tano22' }, regalo: { nombre: 'León' }, cantidad: 1, monedas: 29999 },
+        { usuario: { nombre: 'sofi.plays' }, regalo: { nombre: 'Rosa' }, cantidad: 5, monedas: 5 },
+        { usuario: { nombre: 'capitan_rex' }, regalo: { nombre: 'Corgi' }, cantidad: 1, monedas: 299 },
+        { usuario: { nombre: 'mili_gg' }, regalo: { nombre: 'Perfume' }, cantidad: 1, monedas: 20 }
+      ];
+      var i = 0;
+      function mandar() { try { f.contentWindow.postMessage({ regalo: D[i] }, location.origin); } catch (e) { } i = (i + 1) % D.length; }
+      setTimeout(mandar, 300);
+      return setInterval(function () { if (!document.hidden) mandar(); }, 3400);
+    }
+
+    function prender(c) {
+      if (c.querySelector('iframe')) return;
+      var f = document.createElement('iframe');
+      f.className = 'overlay';
+      f.width = c.getAttribute('data-w'); f.height = c.getAttribute('data-h');
+      f.title = c.getAttribute('data-titulo') || 'Overlay de Skalix con datos de ejemplo';
+      f.setAttribute('scrolling', 'no'); f.setAttribute('tabindex', '-1');
+      f.addEventListener('load', function () {
+        // ajustes de la app por mensaje (el seguidor en el medio y más grande, para que no se recorte abajo)
+        var cfg = c.getAttribute('data-config');
+        if (cfg) { try { f.contentWindow.postMessage({ config: JSON.parse(cfg) }, location.origin); } catch (e) { } }
+        if (c.hasAttribute('data-cofres')) c._reloj = animarCofres(f);
+        if (c.hasAttribute('data-record')) c._reloj = animarRecord(f);
+        if (c.hasAttribute('data-regalos')) c._reloj = animarRegalos(f);
+      });
+      f.src = c.getAttribute('data-src');
+      c.appendChild(f); medir(c);
+    }
+    function apagar(c) {
+      var f = c.querySelector('iframe'); if (!f) return;
+      clearInterval(c._reloj); c._reloj = null;
+      f.remove();
+    }
+
+    if ('ResizeObserver' in window) {
+      var ro = new ResizeObserver(function (filas) { filas.forEach(function (x) { medir(x.target); }); });
+      cajas.forEach(function (c) { ro.observe(c); });
+    } else {
+      addEventListener('resize', function () { cajas.forEach(medir); });
+    }
+    if (!('IntersectionObserver' in window)) { cajas.forEach(prender); return; }
+    // Prendido = a la vista y sin otra tarjeta encima (con el Apilado, las de abajo quedan
+    // «a la vista» debajo de las nuevas: si no se apagan, animan las 13 a la vez).
+    var vistos = [];
+    function decide(c) {
+      var li = c.closest('li');
+      if (vistos.indexOf(c) > -1 && !(li && li.classList.contains('ap-tapada'))) prender(c); else apagar(c);
+    }
+    window.ovDecide = decide;
+    var ojo = new IntersectionObserver(function (filas) {
+      filas.forEach(function (x) {
+        var k = vistos.indexOf(x.target);
+        if (x.isIntersecting && k < 0) vistos.push(x.target);
+        if (!x.isIntersecting && k > -1) vistos.splice(k, 1);
+        decide(x.target);
+      });
+    }, { rootMargin: '200px 0px' });
+    cajas.forEach(function (c) { ojo.observe(c); });
+  })();
+
+  // ---- Filtros de la galería ----
+  (function () {
+    var botones = [].slice.call(document.querySelectorAll('.filtros button'));
+    var items = [].slice.call(document.querySelectorAll('#lista > li'));
+    var cuenta = document.getElementById('cuenta');
+    botones.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var f = b.getAttribute('data-f'), n = 0;
+        botones.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        items.forEach(function (li) {
+          var si = f === 'todos' || (' ' + li.getAttribute('data-f') + ' ').indexOf(' ' + f + ' ') > -1;
+          li.hidden = !si; if (si) { n++; li.classList.add('visto'); }
+        });
+        cuenta.textContent = n;
+        if (window.ovApilar) window.ovApilar();
+      });
+    });
+    // 15 nov 2026: «Ver los de Twitch / TikTok» filtran la galería y bajan hasta ella
+    [].slice.call(document.querySelectorAll('[data-filtrar]')).forEach(function (a) {
+      a.addEventListener('click', function () {
+        var b = document.querySelector('.filtros button[data-f="' + a.getAttribute('data-filtrar') + '"]');
+        if (b) b.click();
+      });
+    });
+  })();
+
+  // ---- Apilado (Moxen): una tarjeta por overlay ----
+  // Todo sale de la posición del scroll (sin guardar estado): subir deshace el efecto igual.
+  // Por tarjeta: su llegada (0 → 1) y cuánto la tapan las de arriba; la de abajo se achica hacia
+  // arriba, se oscurece y gira un poco, en sentidos alternos. Solo se calcula cerca de la vista.
+  (function () {
+    var lista = document.getElementById('lista');
+    if (!lista || QUIETO || !(window.CSS && CSS.supports('position', 'sticky'))) return;
+    lista.classList.add('ap-vivo');
+    var todas = [].slice.call(lista.children), cartas = [], tops = [], sticks = [], H = 0, n = 0;
+    function lim(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function suave(u) { return u * u * (3 - 2 * u); }
+    function arma() {
+      todas.forEach(function (li) { li.style.transform = ''; li.style.removeProperty('--d'); tapar(li, false); });
+      cartas = todas.filter(function (li) { return !li.hidden; });
+      cartas.forEach(function (li, i) { li.style.setProperty('--i', i); });
+      n = cartas.length;
+      mide();
+    }
+    function tapar(li, si) {
+      if (li.classList.contains('ap-tapada') === si) return;
+      li.classList.toggle('ap-tapada', si);
+      var v = li.querySelector('.vivo[data-src]');
+      if (v && window.ovDecide) window.ovDecide(v);
+    }
+    function mide() {
+      H = innerHeight;
+      var gap = parseFloat(getComputedStyle(lista).rowGap) || 0, y = 0;
+      cartas.forEach(function (c, i) {
+        var t = c.style.transform; c.style.transform = '';
+        tops[i] = y; y += c.offsetHeight + gap; sticks[i] = parseFloat(getComputedStyle(c).top) || 0;
+        c.style.transform = t;
+      });
+      pinta();
+    }
+    function pinta() {
+      var base = lista.getBoundingClientRect().top;      // la lista no es sticky: su borde marca dónde irían las tarjetas
+      var a = cartas.map(function (c, i) { return lim((H - (base + tops[i])) / Math.max(1, H - sticks[i]), 0, 1); });
+      cartas.forEach(function (c, i) {
+        var sobre = 0; for (var k = i + 1; k < n; k++) sobre += a[k];
+        var s = Math.min(3, sobre);
+        c.style.setProperty('--d', Math.min(.6, sobre * .3).toFixed(3));
+        c.style.transform = sobre > .0005 ? 'translate3d(0,' + (s * -4).toFixed(1) + 'px,0) scale(' + (1 - s * .045).toFixed(4) + ') rotate(' + ((i % 2 ? 1 : -1) * 1.6 * suave(Math.min(1, sobre))).toFixed(3) + 'deg)' : '';
+        tapar(c, sobre > .985);
+      });
+    }
+    var pedido = 0, cerca = false;
+    function alScroll() { if (!cerca || pedido) return; pedido = requestAnimationFrame(function () { pedido = 0; pinta(); }); }
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (f) { cerca = f[0].isIntersecting; if (cerca) pinta(); }, { rootMargin: '300px 0px' }).observe(lista);
+    else cerca = true;
+    window.ovApilar = arma;
+    addEventListener('scroll', alScroll, { passive: true });
+    addEventListener('resize', mide);
+    addEventListener('load', mide);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(mide);
+    if ('ResizeObserver' in window) new ResizeObserver(function () { mide(); }).observe(lista);
+    arma();
+  })();
+
+  // Revelado al bajar, con red de seguridad: nunca texto invisible.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function todo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+    if (QUIETO || !('IntersectionObserver' in window)) { todo(); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('visto'); ojo.unobserve(x.target); } });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: .06 });
+    cajas.forEach(function (e) { ojo.observe(e); });
+    setTimeout(function () {
+      if (document.hidden) return;
+      var aLaVista = cajas.filter(function (e) { var r = e.getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; });
+      if (aLaVista.some(function (e) { return !e.classList.contains('visto'); })) { todo(); document.documentElement.classList.remove('anim'); }
+    }, 2500);
+  })();
+</script>
+
+</body>
+</html>

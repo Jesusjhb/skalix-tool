@@ -1,0 +1,601 @@
+{
+  "buildCommand": "node herramientas-build/limpiar-publico.js --en-sitio",
+  "outputDirectory": ".",
+  "crons": [
+    { "path": "/api/admin?tarea=vencimientos", "schedule": "0 12 * * *" }
+  ],
+  "functions": {
+    "api/voz-ia.js": {
+      "maxDuration": 20
+    },
+    "api/pc.js": {
+      "maxDuration": 20
+    },
+    "api/admin.js": {
+      "maxDuration": 20
+    }
+  },
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "header", "key": "accept", "value": "(.*)text/markdown(.*)" }],
+      "destination": "/index.md",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/",
+      "permanent": true
+    },
+    {
+      "source": "/overlays-para-obs",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/overlays-para-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/overlays-para-obs/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/overlays-para-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/multistream-twitch-tiktok",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/multistream-twitch-tiktok/",
+      "permanent": true
+    },
+    {
+      "source": "/multistream-twitch-tiktok/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/multistream-twitch-tiktok/",
+      "permanent": true
+    },
+    {
+      "source": "/como-hacer-live-en-tiktok",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/como-hacer-live-en-tiktok/",
+      "permanent": true
+    },
+    {
+      "source": "/como-hacer-live-en-tiktok/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/como-hacer-live-en-tiktok/",
+      "permanent": true
+    },
+    {
+      "source": "/tiktok-live-studio",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/tiktok-live-studio/",
+      "permanent": true
+    },
+    {
+      "source": "/tiktok-live-studio/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/tiktok-live-studio/",
+      "permanent": true
+    },
+    {
+      "source": "/live-tiktok-desde-pc",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/live-tiktok-desde-pc/",
+      "permanent": true
+    },
+    {
+      "source": "/live-tiktok-desde-pc/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/live-tiktok-desde-pc/",
+      "permanent": true
+    },
+    {
+      "source": "/aitum-vertical-obs",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/aitum-vertical-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/aitum-vertical-obs/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/aitum-vertical-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/cambios",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/cambios/",
+      "permanent": true
+    },
+    {
+      "source": "/cambios/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/cambios/",
+      "permanent": true
+    },
+    {
+      "source": "/descargar",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/descargar/",
+      "permanent": true
+    },
+    {
+      "source": "/descargar/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/descargar/",
+      "permanent": true
+    },
+    {
+      "source": "/sobre-skalix",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/sobre-skalix/",
+      "permanent": true
+    },
+    {
+      "source": "/sobre-skalix/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/sobre-skalix/",
+      "permanent": true
+    },
+    {
+      "source": "/contacto",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/contacto/",
+      "permanent": true
+    },
+    {
+      "source": "/contacto/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/contacto/",
+      "permanent": true
+    },
+    {
+      "source": "/chat-y-voz",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/chat-y-voz/",
+      "permanent": true
+    },
+    {
+      "source": "/chat-y-voz/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/chat-y-voz/",
+      "permanent": true
+    },
+    {
+      "source": "/calculadora-obs",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/calculadora-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/calculadora-obs/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/calculadora-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/regalos-tiktok-monedas",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/regalos-tiktok-monedas/",
+      "permanent": true
+    },
+    {
+      "source": "/regalos-tiktok-monedas/",
+      "has": [{ "type": "host", "value": "tool.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/regalos-tiktok-monedas/",
+      "permanent": true
+    },
+    {
+      "source": "/bio",
+      "destination": "/setup/",
+      "permanent": true
+    },
+    {
+      "source": "/bio/",
+      "destination": "/setup/",
+      "permanent": true
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacidad/",
+      "permanent": true
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/privacidad/",
+      "permanent": true
+    },
+    {
+      "source": "/about",
+      "destination": "/sobre-skalix/",
+      "permanent": true
+    },
+    {
+      "source": "/about/",
+      "destination": "/sobre-skalix/",
+      "permanent": true
+    },
+    {
+      "source": "/contact",
+      "destination": "/contacto/",
+      "permanent": true
+    },
+    {
+      "source": "/contact/",
+      "destination": "/contacto/",
+      "permanent": true
+    },
+    {
+      "source": "/contador-de-cofres",
+      "destination": "/overlays-para-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/contador-de-cofres/",
+      "destination": "/overlays-para-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/contador-de-cofres/index.html",
+      "destination": "/overlays-para-obs/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.skalix.com.ar" }],
+      "destination": "https://skalix.com.ar/:path*",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/o/:id/:overlay",
+      "destination": "/o.html"
+    },
+    {
+      "source": "/overlays/fuentes/unbounded-latin.woff2",
+      "destination": "/overlays/fuentes/Unbounded-latin.woff2"
+    },
+    {
+      "source": "/api/descargar",
+      "destination": "/api/i?modo=descargar"
+    },
+    {
+      "source": "/api/diagnostico",
+      "destination": "/api/pc?via=diagnostico"
+    },
+    {
+      "source": "/i/:nombre",
+      "destination": "/api/i?n=:nombre"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(overlays|vivo)/(.*)\\.(woff2|png|webp|svg|jpg|jpeg)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(overlays|vivo)/fuentes/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(overlays|vivo)/(.*)\\.(js|css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=600"
+        }
+      ]
+    },
+    {
+      "source": "/img/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/fuentes/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(estilo|menu|charla|banderola|obertura|pildora|rebote|recorrido|ref|suave|cambios)\\.(css|js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=600"
+        }
+      ]
+    },
+    {
+      "source": "/(favicon\\.ico|apple-touch-icon\\.png)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/o/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/overlays/(.*)\\.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/cofres/(.*)\\.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/torneo/(.*)\\.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/o/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/o.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/overlays/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/vivo/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/cofres/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/torneo/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/404.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/online-publico.json",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/arreglos/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/arreglos/datos-v1.json",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Vary",
+          "value": "Accept"
+        }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/setup(/|/index\\.html)?",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; media-src 'self'; connect-src 'self' https://dolarapi.com; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/(cambios|descargar|privacidad|overlays-para-obs|multistream-twitch-tiktok|live-tiktok-desde-pc|kick-y-youtube|tiktok-live-studio|como-hacer-live-en-tiktok|sobre-skalix|contacto|chat-y-voz|calculadora-obs|regalos-tiktok-monedas)(/|/index\\.html)?",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/paypal-listo(\\.html)?",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/pagar-pro(\\.html)?",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/index.md",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/markdown; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/((?!o/|o\\.html|overlays/|vivo/|cofres/|torneo/|api/).*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        }
+      ]
+    },
+    {
+      "source": "/admin(/.*)?",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src 'self' https://id.twitch.tv; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/admin-pc(/.*)?",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src 'self' https://id.twitch.tv; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    }
+  ]
+}

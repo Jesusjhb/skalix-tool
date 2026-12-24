@@ -1,0 +1,94 @@
+{
+ "puesto-1.webp": {
+  "ancho": 514,
+  "alto": 512,
+  "cx": 0.4992,
+  "cy": 0.5168,
+  "r": 0.2826
+ },
+ "puesto-2.webp": {
+  "ancho": 473,
+  "alto": 512,
+  "cx": 0.5015,
+  "cy": 0.5176,
+  "r": 0.3478
+ },
+ "puesto-3.webp": {
+  "ancho": 489,
+  "alto": 512,
+  "cx": 0.4986,
+  "cy": 0.5092,
+  "r": 0.3589
+ },
+ "nivel-1.webp": {
+  "ancho": 425,
+  "alto": 431,
+  "cx": 0.4975,
+  "cy": 0.4961,
+  "r": 0.3936
+ },
+ "nivel-2.webp": {
+  "ancho": 435,
+  "alto": 428,
+  "cx": 0.5018,
+  "cy": 0.5002,
+  "r": 0.3648
+ },
+ "nivel-3.webp": {
+  "ancho": 463,
+  "alto": 436,
+  "cx": 0.4995,
+  "cy": 0.481,
+  "r": 0.3426
+ },
+ "nivel-4.webp": {
+  "ancho": 464,
+  "alto": 449,
+  "cx": 0.4999,
+  "cy": 0.4543,
+  "r": 0.3383
+ },
+ "nivel-5.webp": {
+  "ancho": 477,
+  "alto": 472,
+  "cx": 0.5022,
+  "cy": 0.4449,
+  "r": 0.3204
+ },
+ "nivel-6.webp": {
+  "ancho": 547,
+  "alto": 512,
+  "cx": 0.5029,
+  "cy": 0.4486,
+  "r": 0.275,
+  "nota": "r subido a mano (24 nov): el hueco medido era 0.2413 por las alas y la foto quedaba chica"
+ },
+ "temporada-sanvalentin.webp": {
+  "ancho": 527,
+  "alto": 512,
+  "cx": 0.5051,
+  "cy": 0.5023,
+  "r": 0.304
+ },
+ "temporada-halloween.webp": {
+  "ancho": 508,
+  "alto": 512,
+  "cx": 0.4951,
+  "cy": 0.5499,
+  "r": 0.3172
+ },
+ "temporada-navidad.webp": {
+  "ancho": 470,
+  "alto": 512,
+  "cx": 0.5003,
+  "cy": 0.4841,
+  "r": 0.3104
+ },
+ "temporada-aniversario.webp": {
+  "ancho": 495,
+  "alto": 512,
+  "cx": 0.5046,
+  "cy": 0.4897,
+  "r": 0.3271
+ }
+}

@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Encuesta del chat</title>
+<!-- 25 nov 2026 · «Encuesta del chat». Chucho aprobó encuesta-v1.png (3 estilos, calcados midiendo la imagen; cada uno con su estado final).
+     estiloEncuesta: 'horizontal' (de fábrica) | 'columnas' | 'vertical' | 'linea' | 'franja' | 'simple'.
+     10 dic 2026 · estilo NUEVO 'simple' («Simple», GRATIS), calcado de referencia-simple.png (v167/n615): sin caja ni fondo, pregunta en blanco y negrita arriba a la izquierda, reloj chico tenue arriba a la derecha, filas con círculo numerado + nombre + % y una barra fina debajo; el que va ganando (o la ganadora al terminar) en blanco, o en el color elegido (colorJuego / ?color=); el resto en gris. Diseño 320 u de ancho (como la imagen); lienzo ~ 320 × 240 con 3 opciones.
+     25 nov 2026 · Estilos cálidos NUEVOS 'linea' («Línea cálida»: tarjeta casi negra, contorno y barras finas naranja con brillo, Geist liviana) y 'franja' («Franja naranja»: tarjeta carbón mate, barras gruesas naranja sólido, números Barlow Condensed 700). Calcados de las imágenes de Gemini aprobadas; tienen paleta PROPIA y fija (naranja): la piel NO los cambia (?piel= y config piel se ignoran ahí). Mismas 2 a 4 opciones, mismo pie («Escribe 1 o 2 en el chat», votos, cuenta atrás) y mismo estado final: en linea la ganadora enciende barra, % y aro (las demás se apagan); en franja la ganadora lleva la franja teñida y un «GANÓ» chico. Empate y «Sin votos» no resaltan a nadie.
+       Las barras de estos dos se llenan con translateX (no scaleX) para que las puntas redondas no se deformen.   piel: 'skalix' (de fábrica, neutra) | 'ciudad' | 'battle' | 'bloques' | 'shooter' (pieles.css: cambian FONDO y COLORES, nunca el diseño; ?piel= manda sobre la config; online también por postMessage {config:{encuesta:{piel}}}).  De 2 a 4 opciones en los tres estilos (en columnas, más angostas).
+     Cada estilo se dibuja en «unidades de imagen» (1 u = 1 px de la imagen de ChatGPT) y la página lo escala a TODO EL ANCHO de la ventana: al elegir el
+     tamaño de la fuente de navegador importa el ANCHO; el alto lo pone el contenido, anclado arriba (lo de abajo queda transparente).
+     Tamaños recomendados (ancho × alto; el alto alcanza para 4 opciones y pregunta de 2 líneas; con 2 opciones sobra y queda transparente):
+       horizontal  900 × 760   (diseño 566 u de ancho, ×1,59; 2 opciones ocupan ≈ 540)
+       columnas    820 × 680   (diseño 544 u, ×1,51; alto casi igual con 2, 3 o 4 columnas)
+       vertical    460 × 640   (diseño 381 u, ×1,21; 2 opciones ≈ 470, 4 ≈ 650)
+       linea       640 × 900   (diseño 426 u, ×1,50; 2 opciones ≈ 600, 4 ≈ 870)
+       franja      660 × 880   (diseño 438 u, ×1,51; 2 opciones ≈ 590, 4 ≈ 850)
+     · Datos locales: GET /encuesta/estado → { activa, pregunta, opciones:[{texto,votos}] (2 a 4), total, terminaEn: epochMs|null, ganadora: índice|null }
+       EventSource('/encuesta/eventos?avisos=1') → { tipo:'encuesta', estado }.
+     · Online (o.html): postMessage { encuesta: estado } y { config: { encuesta: { estiloEncuesta } } }. Si llega uno, se cierra el SSE y no se pide más por red;
+       sin servidor (404) se queda esperando el postMessage, sin reintentos ni errores.
+     · Qué se dibuja: sin pregunta o con menos de 2 opciones → nada. activa:true → votación (barras/columnas, «N votos», «Escribe 1, 2… en el chat», cuenta atrás si hay terminaEn).
+       activa:false con opciones → estado FINAL: ganadora = opción en dorado (borde y relleno, sin corona); ganadora null → «Empate» (si hubo votos) o «Sin votos», sin dorado.
+     · % = voto / total redondeado para que sumen 100 (resto mayor). Barras: transform scaleX/scaleY 300 ms. Timer: 1 tick por segundo con setTimeout (no rAF), se detiene en 0:00.
+     · ?vista = quieto y lleno (miniatura, sin red, reloj fijo en 0:24); acepta postMessage. ?demo = datos de ejemplo (reloj en marcha).
+       Para probar: ?opciones=3|4, ?final=1|empate|sinvotos, ?estilo=. ?fondo=verde.   Config cada 5 s de /config-overlay?o=encuesta (clave 'encuesta').
+     · Rendimiento: en reposo 0 rAF y 0 animaciones (solo el tick de 1 s mientras corre el reloj); transform/opacity únicamente; sin filtros ni sombras animadas.
+       _comun.js (si está) da SKX.liviano (sin transiciones) y SKX.oculto (pausa el reloj). prefers-reduced-motion: sin transiciones.
+     Letra: Geist (local, fuentes/) y Poppins 800 de respaldo. Paisaje: solo en las pieles con arte (ciudad = img/pieles/ciudad-encuesta.webp; battle/bloques/shooter = img/pieles/<id>.webp, escena 1536×1024 con cover anclada abajo); skalix lleva una luz de acento (--p-resplandor), sin paisaje. -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+  --p-sobre-acento: #ffffff;   /* 2 dic: texto sobre el relleno del color (oscuro con colores claros) */
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<script src="colores-overlay.js"></script>   <!-- 2 dic: Color (window.SkalixColor) -->
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Geist", "Poppins", "Segoe UI", system-ui, sans-serif; color: var(--p-texto); }
+  #lienzo { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; padding: 24px; pointer-events: none; }
+
+  .panel { position: relative; box-sizing: border-box; border-radius: 30px; padding: 7px; border: 4px solid transparent;
+    background: linear-gradient(rgb(var(--p-panel-rgb)), rgb(var(--p-panel-rgb))) padding-box, linear-gradient(150deg, var(--p-acento-2) 0%, var(--p-acento) 55%, var(--p-acento-claro) 100%) border-box;
+    box-shadow: 0 0 2px var(--p-texto), 0 0 7px rgba(var(--p-borde-rgb),.95), 0 0 18px rgba(var(--p-borde-rgb),.8), 0 0 38px rgba(var(--p-borde-rgb),.45), inset 0 0 10px rgba(var(--p-acento-rgb),.55); }
+  .vid { position: relative; border-radius: 21px; overflow: hidden; box-sizing: border-box; border: 1px solid rgba(var(--p-acento-2-rgb),.4);
+    background: linear-gradient(180deg, var(--p-panel-1) 0%, rgb(var(--p-panel-rgb)) 40%, var(--p-panel-2) 100%); box-shadow: inset 0 0 14px rgba(var(--p-acento-2-rgb),.45); }
+  .vid::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5), rgba(255,255,255,0)); opacity: .55; z-index: 2; }
+  /* paisaje Miami tenue detrás del vidrio (arriba), con fundido hacia abajo */
+  .paisaje { position: absolute; left: 0; right: 0; top: 0; height: var(--ph, 120px); z-index: 0; background: var(--p-resplandor);
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 0, #000 55%, transparent 100%); }
+  /* ciudad = la «Miami» de hoy; battle / bloques / shooter = su escena (--p-arte, 1536×1024) con cover anclada abajo; sin el archivo queda la luz de acento */
+  html[data-piel="ciudad"] .paisaje { background: url("img/pieles/ciudad-encuesta.webp") right var(--bx, 0) top var(--by, -30px) / auto var(--bh, 125%) no-repeat; opacity: .82; }
+  html[data-piel="battle"] .paisaje, html[data-piel="bloques"] .paisaje, html[data-piel="shooter"] .paisaje {
+    background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .62) 0%, rgba(var(--p-panel-rgb), .18) 100%), var(--p-arte) var(--arte-pos, center bottom) / cover no-repeat, radial-gradient(120% 90% at 85% 0%, rgba(var(--p-acento-rgb), .28), transparent 60%);
+    opacity: var(--p-arte-opacidad); }
+  .chispa { position: absolute; width: 22px; height: 22px; right: -6px; top: -7px; z-index: 3;
+    background: radial-gradient(circle, rgba(255,255,255,.95) 0, rgba(var(--p-acento-rgb),.5) 28%, rgba(var(--p-acento-rgb),0) 62%); }
+  .chispa::after { content: ''; position: absolute; inset: 2px; background: #fff; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+
+  .cab { position: relative; z-index: 1; }
+  .ey { font-weight: 600; text-transform: uppercase; letter-spacing: .3em; color: var(--p-texto-2); white-space: nowrap; }
+  .pg { font-weight: 800; letter-spacing: -.02em; color: var(--p-texto); text-shadow: 0 2px 8px rgba(0,0,0,.55); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .rs { background: linear-gradient(180deg, var(--p-acento-claro), var(--p-acento)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* número + % en rosa con degradado (como la imagen) */
+  .pc { font-weight: 800; background: linear-gradient(180deg, var(--p-acento-claro), var(--p-acento)); -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; }
+  .pc small { font-size: .78em; margin-left: .14em; font: inherit; }
+
+  /* opciones (horizontal y vertical): barra fina que se llena */
+  .op { position: relative; display: flex; min-height: 52px; box-sizing: border-box; border-radius: 17px; overflow: hidden; border: 1.5px solid rgba(var(--p-acento-2-rgb),.5);
+    background: var(--p-fila); box-shadow: inset 0 0 12px rgba(var(--p-acento-2-rgb),.28); }
+  .bad { flex: none; width: 52px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 24px; background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,.3)); border-right: 1px solid rgba(var(--p-acento-2-rgb),.25); }
+  .cu { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 3px 0 5px; }   /* en flujo: si el nombre baja a 2 líneas, la fila crece y no pisa la barra */
+  .l1 { display: flex; align-items: flex-start; gap: 10px; margin: 0 15px 0 17px; }   /* nombre y % en linea: el nombre cede, minimo 10 u de separacion */
+  .t { flex: 1; min-width: 0; font-weight: 800; font-size: 25.5px; line-height: 30px; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .t.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .p { flex: none; margin-top: 3px; font-size: 28.5px; line-height: 30px; letter-spacing: -.02em; }
+  .pista { position: relative; flex: none; margin: 4px 8px 0 4px; height: 10px; border-radius: 5px; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px rgba(var(--p-acento-2-rgb),.18); overflow: hidden; }
+  .rel { position: absolute; inset: 0; border-radius: 5px; transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s ease-out;
+    background: linear-gradient(180deg, var(--p-acento-claro), var(--p-acento)); box-shadow: 0 0 6px rgba(var(--p-borde-rgb),.7); }
+  .op.gana { border: 2px solid var(--p-oro); background: linear-gradient(180deg, rgba(var(--p-oro-rgb),.22), rgba(var(--p-oro-rgb),.08)); box-shadow: 0 0 5px rgba(var(--p-oro-rgb),.9), 0 0 16px rgba(var(--p-oro-rgb),.5), inset 0 0 14px rgba(var(--p-oro-rgb),.35); }
+  .crn .k1 { fill: var(--p-oro); stroke: rgba(0,0,0,.4); stroke-width: 1.2; stroke-linejoin: round; } .crn .k2 { fill: none; stroke: var(--p-oro-claro); stroke-width: 1.6; stroke-linecap: round; } .crn .k3 { fill: var(--p-oro-claro); }
+  .crn { display: none; flex: none; } .op.gana .bad b, .op:not(.gana) .bad .crn { display: none; } .op.gana .bad .crn { display: block; width: 30px; height: 24px; }
+  .op.gana .bad { background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,.3)); border-right-color: rgba(var(--p-oro-rgb),.35); }
+  .op.gana .rel { background: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro)); box-shadow: 0 0 7px rgba(var(--p-oro-rgb),.8); }
+
+  /* pie: pista · votos · reloj */
+  .pie { position: relative; z-index: 1; display: flex; align-items: center; height: 38px; font-weight: 500; }
+  .pie::before { content: ''; position: absolute; left: 14px; right: 14px; top: -19px; height: 1.5px; background: linear-gradient(90deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.8) 15%, rgba(var(--p-acento-rgb),.8) 85%, rgba(var(--p-acento-rgb),0)); }
+  .pie .hint { flex: 1; min-width: 0; font-size: 17.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 20px; }
+  .pie .sp { width: 2px; height: 30px; flex: none; background: linear-gradient(180deg, rgba(var(--p-acento-rgb),0), rgba(var(--p-acento-rgb),.9), rgba(var(--p-acento-rgb),0)); }
+  .pie .vt { flex: none; font-size: 20px; padding: 0 12px; white-space: nowrap; }
+  .pie .vt b { font-size: 24px; font-weight: 800; background: linear-gradient(180deg, var(--p-acento-claro), var(--p-acento)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .pill { flex: none; position: relative; width: 90px; height: 38px; margin: 0 8px 0 2px; clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%); background: linear-gradient(90deg, var(--p-acento-2), var(--p-acento)); }
+  .pill i { position: absolute; inset: 2px; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; font-size: 24px; letter-spacing: .01em;
+    clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0 50%); background: linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2)); }
+  .pill.fin i { font-size: 17px; letter-spacing: .06em; text-transform: uppercase; }
+  .pie.sinhint .hint { visibility: hidden; }
+
+  /* ══ A · HORIZONTAL (panel 518 × 296 u con 2 opciones; +62 u por opción) ══ */
+  .horizontal { width: 518px; }
+  .horizontal .vid { padding-bottom: 10px; --ph: 140px; --by: -49px; --bx: -52px; }
+  .horizontal .cab { padding: 14px 0 0 44px; }
+  .horizontal .ey { font-size: 16.6px; line-height: 20px; }
+  .horizontal .pg { font-size: 34px; line-height: 38px; margin-top: 2px; padding-right: 30px; }
+  .horizontal .ops { position: relative; z-index: 1; margin: 21px 10px 0 13px; display: flex; flex-direction: column; gap: 10px; }
+  .horizontal .pie { margin-top: 15px; }
+
+  /* ══ C · VERTICAL (panel 333 × 352 u con 2 opciones; +67 u por opción) ══ */
+  .vertical { width: 333px; }
+  .vertical .vid { padding-bottom: 6px; --ph: 140px; --by: -60px; --bx: -66px; }
+  .vertical .cab { padding: 11px 0 0 27px; }
+  .vertical .ey { font-size: 15px; line-height: 20px; }
+  .vertical .pg { font-size: 33px; line-height: 36px; margin-top: 4px; padding-right: 20px; }
+  .vertical .ops { position: relative; z-index: 1; margin: 15px 6px 0 6px; display: flex; flex-direction: column; gap: 12px; }
+  .vertical .op { min-height: 55px; }
+  .vertical .cu { padding: 4px 0 6px; }
+  .vertical .bad { width: 53px; font-size: 25px; }
+  .vertical .l1 { margin: 0 12px 0 11px; gap: 10px; }
+  .vertical .t { font-size: 23.5px; }
+  .vertical .p { font-size: 26px; margin-top: 3px; }
+  .vertical .pista { margin: 5px 9px 0 4px; }
+  .vertical .pie { margin-top: 12px; height: 68px; }
+  .vertical .pie .hint { white-space: normal; font-size: 15.5px; line-height: 21px; padding-left: 17px; }
+  .vertical .pie .vt { display: flex; flex-direction: column; align-items: center; font-size: 16px; line-height: 20px; padding: 0 14px; }
+  .vertical .pie .vt b { font-size: 22px; line-height: 26px; }
+  .vertical .pill { width: 84px; margin-right: 8px; }
+  .vertical .pill i { font-size: 20px; }
+  .vertical .pie::before { left: 8px; right: 8px; top: -9px; }
+
+  /* ══ B · COLUMNAS (panel 496 × 417 u) ══ */
+  .columnas { width: 496px; }
+  .columnas .vid { padding-bottom: 10px; --ph: 140px; --by: -64px; --bx: -40px; }
+  .columnas .cab { padding: 8px 0 0 50px; }
+  .columnas .ey { font-size: 15.5px; line-height: 20px; }
+  .columnas .pg { font-size: 34px; line-height: 38px; margin-top: 4px; padding-right: 30px; }
+  .columnas .cols { position: relative; z-index: 1; margin-top: 18px; height: 238px; display: flex; justify-content: center; gap: 19px; padding: 0 var(--mx, 44px); }
+  .columnas.n3 .cols { gap: 14px; --mx: 28px; } .columnas.n4 .cols { gap: 10px; --mx: 22px; }
+  .col { position: relative; flex: 1; min-width: 0; height: 238px; box-sizing: border-box; border-radius: 28px; border: 2px solid rgba(var(--p-acento-2-rgb),.7);
+    background: linear-gradient(180deg, var(--p-fila), rgba(var(--p-panel-rgb),.5)); box-shadow: 0 0 10px rgba(var(--p-acento-2-rgb),.4), inset 0 0 14px rgba(var(--p-acento-2-rgb),.25); overflow: hidden; }
+  .col .crn { position: absolute; left: 50%; top: 14px; width: 28px; height: 22px; margin-left: -52px; z-index: 1; }
+  .col.gana .crn { display: block; }
+  .col .hx { position: absolute; left: 50%; top: 8px; width: 54px; height: 40px; margin-left: -20px; clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); background: linear-gradient(135deg, var(--p-acento-2), var(--p-acento)); }
+  .col .hx i { position: absolute; inset: 2px; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; font-size: 25px; background: linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2));
+    clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 13px 100%, 0 50%); }
+  .col .t { position: absolute; left: 6px; right: 6px; top: 50px; text-align: center; font-size: 25px; line-height: 28px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; text-overflow: ellipsis; max-height: 58px; flex: none; }
+  .columnas.n3 .col .t { font-size: 21px; line-height: 24px; max-height: 50px; } .columnas.n4 .col .t { font-size: 16px; line-height: 18px; top: 52px; max-height: 38px; }
+  .col .lw { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 190px; border-radius: 0 0 20px 20px; overflow: hidden; }
+  .col .liq { position: absolute; left: 0; right: 0; bottom: 0; height: 190px; transform-origin: 50% 100%; transform: scaleY(0); transition: transform .3s ease-out;
+    background: linear-gradient(180deg, var(--p-acento) 0%, var(--p-acento-osc) 100%); }
+  .col .cap { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; border-radius: 50%; transform: translateY(13px); transition: transform .3s ease-out;
+    background: linear-gradient(180deg, var(--p-acento-claro), var(--p-acento)); box-shadow: inset 0 2px 0 rgba(255,255,255,.45); }
+  .col .pe.pc { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--p-sobre-acento); text-shadow: 0 0 8px rgba(var(--p-borde-rgb),.95), 0 0 2px var(--p-texto-2), 0 2px 3px rgba(0,0,0,.6); }
+  .col.gana .pe.pc { color: var(--p-panel-2); text-shadow: 0 1px 0 rgba(var(--p-oro-rgb),.55); }
+  .col .pe { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 46px; transition: transform .3s ease-out; }
+  .columnas.n3 .col .pe { font-size: 38px; } .columnas.n4 .col .pe { font-size: 30px; }
+  .col.gana { border-color: var(--p-oro); background: linear-gradient(180deg, rgba(var(--p-oro-rgb),.16), rgba(var(--p-oro-rgb),.06) 40%, rgba(0,0,0,.35)); box-shadow: 0 0 5px rgba(var(--p-oro-rgb),.95), 0 0 18px rgba(var(--p-oro-rgb),.6), inset 0 0 16px rgba(var(--p-oro-rgb),.35); }
+  .col.gana .hx { background: linear-gradient(135deg, var(--p-oro-claro), var(--p-oro)); }
+  .col.gana .liq { background: linear-gradient(180deg, var(--p-oro-claro) 0%, var(--p-oro) 100%); }
+  .col.gana .cap { background: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro)); }
+  .columnas .pie { margin-top: 19px; padding-top: 0; height: 40px; }
+  .columnas .pie::before { top: 0; }
+  .columnas .pie .hint { padding-left: 24px; font-size: 17.5px; }
+  .columnas .pie .vt { padding: 0 12px; }
+  .col.cero .liq, .col.cero .cap { opacity: 0; } .col.cero .pe { opacity: .7; }
+
+  /* ══ D · LÍNEA y E · FRANJA (25 nov 2026): paleta propia y fija, no usan --p-* ni .panel/.vid. Unidades = px de la imagen de Gemini a la mitad (card 378 y 390 u) ══ */
+  .kc { position: relative; box-sizing: border-box; font-family: "Geist", "Poppins", "Segoe UI", system-ui, sans-serif; color: #f3ebe7; }
+  .kc .ke { text-transform: uppercase; white-space: nowrap; }
+  .kc .kp { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .kc .kf { display: flex; flex-direction: column; }
+  .kc .k1l { display: flex; align-items: center; }
+  .kc .kn { flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+  .kc .kt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kc .kt.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: normal; word-break: normal; }   /* nunca partir una palabra */
+  .kc .kv { flex: none; white-space: nowrap; }
+  .kc .kv small { font: inherit; margin-left: .04em; }
+  .kc .kg { display: none; flex: none; }
+  .kc .kr.gana .kg { display: block; }
+  .kc .kb { position: relative; }
+  .kc .kl { position: absolute; inset: 0; transform: translateX(-100%); transition: transform .3s ease-out; }
+  .kc .kpie { display: flex; align-items: center; flex-wrap: wrap; row-gap: 8px; }   /* con votos enormes o reloj de horas, votos y reloj bajan a otra línea en vez de pisarse */
+  .kc .kh { flex: 1 1 130px; min-width: 0; }
+  .kc .kvt { flex: none; white-space: nowrap; margin-left: auto; }
+  .kc .kck { flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* LÍNEA: casi negra, contorno naranja fino con brillo, resplandor que sube desde abajo, números grandes y livianos */
+  .lin { width: 378px; border-radius: 26px; padding: 19px 30px 20px; border: 1.5px solid #ff5a14;
+    background: radial-gradient(130% 52% at 50% 120%, rgba(255,90,20,.22), rgba(255,90,20,0) 72%), #0c0806;
+    box-shadow: 0 0 9px rgba(255,90,20,.38), 0 0 24px rgba(255,90,20,.16), 0 14px 26px -10px rgba(255,90,20,.4); }
+  .lin .ke { font-size: 14px; line-height: 18px; font-weight: 400; letter-spacing: .04em; color: #a99d96; }
+  .lin .kp { margin-top: 52px; font-size: 29px; line-height: 34px; font-weight: 400; letter-spacing: -.012em; color: #fff; }
+  .lin .kf { margin-top: 43px; gap: 36px; }
+  .lin .k1l { gap: 10px; min-height: 28px; }
+  .lin .kn { width: 24px; height: 24px; border: 1.5px solid #ff5a14; box-shadow: 0 0 6px rgba(255,90,20,.55); font-size: 13px; font-weight: 400; color: #f3ebe7; }
+  .lin .kt { font-size: 23px; line-height: 28px; font-weight: 400; color: #efe6e1; letter-spacing: -.005em; }
+  .lin .kt.dos { line-height: 17px; }
+  .lin .kv { font-size: 27px; line-height: 28px; font-weight: 300; color: #eadfd9; letter-spacing: -.01em; }
+  .lin .kb { margin-top: 13px; height: 10px; border-radius: 5px; background: #26120a; clip-path: inset(-14px -14px -14px 0); }
+  .lin .kl { border-radius: 5px; background: linear-gradient(180deg, #ff8a4a, #ff5a14); box-shadow: 0 0 8px rgba(255,90,20,.8); }
+  .lin .kk { position: absolute; left: 0; top: 0; width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(180deg, #ff8a4a, #ff5a14); transition: opacity .3s ease-out; }
+  .lin .kr { transition: opacity .3s ease-out; }
+  .lin.hay .kr:not(.gana) { opacity: .5; }
+  .lin .kr.gana .kn { background: #ff5a14; color: #0c0806; font-weight: 500; box-shadow: 0 0 10px rgba(255,90,20,.9); }
+  .lin .kr.gana .kv { color: #ffa066; text-shadow: 0 0 10px rgba(255,90,20,.7); }
+  .lin .kr.gana .kl { background: linear-gradient(180deg, #ffc59a, #ff6a1f); box-shadow: 0 0 13px rgba(255,110,40,.95), 0 0 3px #ffd9bd; }
+  .lin .kr.gana .kk { background: linear-gradient(180deg, #ffc59a, #ff6a1f); }
+  .lin .kpie { margin-top: 24px; padding-top: 15px; min-height: 32px; gap: 12px; position: relative; }
+  .lin .kpie::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, rgba(255,90,20,0), rgba(255,90,20,.5) 20%, rgba(255,90,20,.5) 80%, rgba(255,90,20,0)); }
+  .lin .kh { font-size: 12.5px; line-height: 16px; color: #a99d96; }
+  .lin .kvt { font-size: 12.5px; color: #a99d96; }
+  .lin .kvt b { font-size: 21px; font-weight: 300; color: #f3ebe7; letter-spacing: -.01em; }
+  .lin .kck { min-width: 62px; height: 28px; padding: 0 11px; border-radius: 14px; border: 1.5px solid #ff5a14; box-shadow: 0 0 7px rgba(255,90,20,.5); font-size: 17px; font-weight: 300; color: #fff; }
+  .lin .kck.fin { font-size: 11px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: #ffa066; }
+
+  /* FRANJA: carbón mate, barras gruesas naranja sólido, números altos y angostos (Barlow Condensed 700) */
+  .fra { width: 390px; border-radius: 24px; padding: 25px 32px 19px; border: 1px solid #38373a; background: #1c1b1d;
+    box-shadow: 0 0 30px rgba(255,90,20,.2), 0 0 64px rgba(255,90,20,.08); }
+  .fra .ke { font-size: 15px; line-height: 18px; font-weight: 500; letter-spacing: .02em; color: #86858a; }
+  .fra .kp { margin-top: 30px; font-size: 30px; line-height: 34px; font-weight: 500; letter-spacing: -.015em; color: #fff; }
+  .fra .kf { margin-top: 34px; gap: 26px; }
+  .fra .k1l { gap: 9px; min-height: 26px; }
+  .fra .kn { width: 24px; height: 24px; border: 3px solid #ff5a14; font-family: "Barlow Condensed", "Geist", sans-serif; font-size: 15px; font-weight: 700; line-height: 1; color: #fff; }
+  .fra .kt { font-size: 21px; line-height: 26px; font-weight: 500; color: #f2f1f1; }
+  .fra .kt.dos { line-height: 16px; }
+  .fra .kv { font-family: "Barlow Condensed", "Geist", sans-serif; font-size: 31px; line-height: 26px; font-weight: 700; color: #f6f5f5; letter-spacing: .005em; }
+  .fra .kg { padding: 0 8px; height: 20px; line-height: 21px; border-radius: 10px; background: #ff5a14; color: #1c1b1d; font-family: "Barlow Condensed", "Geist", sans-serif; font-size: 14px; font-weight: 700; letter-spacing: .1em; }
+  .fra .kb { margin-top: 8px; height: 26px; border-radius: 13px; background: #3c1f17; overflow: hidden; }
+  .fra .kl { border-radius: 13px; background: linear-gradient(180deg, #ff6a22, #ff4f0e); }
+  .fra .kr { transition: opacity .3s ease-out; }
+  .fra.hay .kr:not(.gana) { opacity: .6; }
+  .fra .kr.gana .kb { background: rgba(255,90,20,.38); box-shadow: 0 0 0 1.5px #ff5a14; }
+  .fra .kr.gana .kl { background: linear-gradient(180deg, #ff8340, #ff5a14); }
+  .fra .kr.gana .kn { background: #ff5a14; }
+  .fra .kpie { margin-top: 17px; padding-top: 14px; min-height: 32px; gap: 12px; border-top: 1px solid #38373a; }
+  .fra .kh { font-size: 12.5px; line-height: 16px; color: #86858a; }
+  .fra .kvt { font-size: 12.5px; color: #86858a; }
+  .fra .kvt b { font-family: "Barlow Condensed", "Geist", sans-serif; font-size: 25px; font-weight: 700; color: #f6f5f5; }
+  .fra .kck { min-width: 62px; height: 28px; padding: 0 12px; border-radius: 14px; border: 3px solid #ff5a14; font-family: "Barlow Condensed", "Geist", sans-serif; font-size: 20px; font-weight: 700; color: #fff; }
+  .fra .kck.fin { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; background: #ff5a14; color: #1c1b1d; }
+
+  /* ══ F · SIMPLE (10 dic 2026): sin caja ni fondo, calcado de referencia-simple.png (320 × 240 u). Usa la base .kc; el resalte sale de --sim-ac (colorJuego / ?color=), en blanco si no hay ══ */
+  .sim { --ac: var(--sim-ac, #fff); --sobre: var(--sim-sobre, #0b0b0d); --gris: #868a94; width: 272px; padding: 3px 28px 0 8px; color: #fff; }
+  .sim .scab { display: flex; align-items: flex-start; justify-content: space-between; }
+  .sim .kp { flex: 1; min-width: 0; font-size: 14.5px; line-height: 22px; font-weight: 700; letter-spacing: -.01em; color: #fff; -webkit-line-clamp: 2; }
+  .sim .kck { margin: 3px -10px 0 8px; gap: 4px; font-size: 11px; line-height: 14px; font-weight: 500; color: rgba(255,255,255,.4); }
+  .sim .kck svg { flex: none; width: 11px; height: 11px; }
+  .sim .kck.fin { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+  .sim .kf { margin-top: 15px; gap: 21.75px; }
+  .sim .kr { padding-left: 8px; transition: none; }
+  .sim .k1l { align-items: flex-start; gap: 8px; }
+  .sim .kn { width: 22px; height: 22px; margin: 2px 0 -6px; background: var(--gris); font-size: 12px; font-weight: 700; line-height: 1; color: rgba(255,255,255,.92); }
+  .sim .kt { font-size: 13px; line-height: 18px; font-weight: 500; letter-spacing: -.005em; color: rgba(255,255,255,.68); }
+  .sim .kt.dos { line-height: 11px; }
+  .sim .kv { font-size: 13px; line-height: 18px; font-weight: 500; color: rgba(255,255,255,.68); }
+  .sim .kb { margin: 2px 0 0 30px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.11); overflow: hidden; }
+  .sim .kl { border-radius: 3px; background: var(--gris); }
+  .sim .kr.lid .kn { background: var(--ac); color: var(--sobre); }
+  .sim .kr.lid .kt, .sim .kr.lid .kv { color: #fff; }
+  .sim .kr.lid .kl { background: var(--ac); box-shadow: 0 0 5px color-mix(in srgb, var(--ac) 35%, transparent), 0 1px 9px color-mix(in srgb, var(--ac) 22%, transparent); }
+  .sim .kr.lid .kb { overflow: visible; clip-path: inset(-8px -8px -8px 0); }   /* 10 dic: el brillo sale por arriba/abajo/derecha; la izquierda se recorta para que la barra (translateX) no se pase del riel */
+  .sim .kh { margin-top: 18px; font-size: 10.5px; line-height: 14px; font-weight: 400; color: rgba(255,255,255,.42); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  @media (prefers-reduced-motion: reduce) { .kl, .kk, .kr { transition: none; } }
+  body.liviano .kl, body.liviano .kk, body.liviano .kr, body.vista .kl, body.vista .kk, body.vista .kr { transition: none; }
+
+  @media (prefers-reduced-motion: reduce) { .rel, .col .liq, .col .cap, .col .pe { transition: none; } }
+  body.liviano .rel, body.liviano .col .liq, body.liviano .col .cap, body.liviano .col .pe, body.vista .rel, body.vista .col .liq, body.vista .col .cap, body.vista .col .pe { transition: none; }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script>
+(function () {
+  'use strict';
+  const ID = 'encuesta';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  if (VISTA) document.body.classList.add('vista');
+
+  let LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV);
+  const oculto = () => (typeof window.__skxOculto === 'function' ? window.__skxOculto() : document.hidden);
+
+  const DIS = { horizontal: 566, columnas: 544, vertical: 381, linea: 426, franja: 438, simple: 320 };     // ancho de diseño (u), con 24 u de margen a cada lado para el brillo
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { estiloEncuesta: 'horizontal', piel: 'skalix', colorJuego: '' };
+  // 25 nov · Pro (Chucho: linea y franja son Pro). El servidor ya no deja GUARDARLOS sin Pro; este es el respaldo al DIBUJAR: una config vieja o un link
+  // con ?estilo= no muestran un estilo Pro a quien no lo tiene. Se guarda lo elegido y se calcula lo que se dibuja (como marco-camara).
+  // El plan (GET RUTA_PLAN → { pro }) se pide al abrir y cada 60 s, solo en OBS local (ni ?vista ni ?demo ni online). Sin dato (404, error, null) se respeta lo elegido.
+  const RUTA_PLAN = '/pro/estado';
+  const SOLO_PRO = ['linea', 'franja'];
+  let SIN_PRO = false, planTimer = 0, entrada = VISTA || DEMO;   // entrada: en OBS local se espera config y plan (tope 1,5 s) antes del primer dibujo
+  // piel: ?piel= manda; si no, la clave `piel` de la config del overlay; si tampoco, skalix. Va en <html data-piel>; solo cambia colores y fondo.
+  // 2 dic: ahora es COLOR. El overlay queda siempre con data-piel="skalix" y SkalixColor (colores-overlay.js) pone los tokens: ?color=rrggbb > config colorJuego > ?piel= viejo > config piel vieja (traducidos con DE_PIEL).
+  // 10 dic 2026 · estilo «simple»: el resalte usa el color elegido (?color= o colorJuego); sin color queda en blanco (var --sim-ac sin definir). El texto sobre el color se oscurece si el color es claro.
+  const simColor = () => {
+    const rs = document.documentElement.style, m = /^#?([0-9a-f]{6})$/i.exec(String(P.get('color') || CFG.colorJuego || '').trim());
+    if (!m) { rs.removeProperty('--sim-ac'); rs.removeProperty('--sim-sobre'); return; }
+    const n = parseInt(m[1], 16), lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    rs.setProperty('--sim-ac', '#' + m[1].toLowerCase()); rs.setProperty('--sim-sobre', lum > 0.6 ? '#0b0b0d' : '#ffffff');
+  };
+  const aplicarPiel = () => { document.documentElement.setAttribute('data-piel', 'skalix'); if (window.SkalixColor) SkalixColor.aplicar(SkalixColor.resolver(P, CFG)); simColor(); };
+  aplicarPiel();
+  const FIJO = 1e12;                          // reloj de ?vista: congelado en 1e12 ms (terminaEn = FIJO + 24 s → «0:24»)
+  const ahora = () => (VISTA ? FIJO : Date.now());
+  let estilo = 'horizontal', estado = null, firma = '', refs = null, ultimo = '', enLinea = false, es = null, cfgTimer = 0, relojT = 0;
+
+  const lienzo = document.getElementById('lienzo');
+  const miles = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const estiloElegido = () => { const q = P.get('estilo'); return DIS[q] ? q : (DIS[CFG.estiloEncuesta] ? CFG.estiloEncuesta : 'horizontal'); };
+  const estiloActual = () => { const e = estiloElegido(); return (SIN_PRO && SOLO_PRO.includes(e)) ? 'horizontal' : e; };   // lo que se dibuja
+
+  // % que suman 100 (método del resto mayor)
+  function porcentajes(vs) {
+    const tot = vs.reduce((a, b) => a + b, 0); if (!tot) return vs.map(() => 0);
+    const ex = vs.map((v) => v * 100 / tot), base = ex.map(Math.floor);
+    let falta = 100 - base.reduce((a, b) => a + b, 0);
+    ex.map((x, i) => [x - base[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (falta > 0) { base[i]++; falta--; } });
+    return base;
+  }
+  const hintTxt = (n) => n >= 4 ? 'Escribe 1 a ' + n + ' en\u00a0el\u00a0chat' : 'Escribe ' + Array.from({ length: n }, (_, i) => i + 1).reduce((a, x, i, arr) => a + (i === 0 ? x : (i === arr.length - 1 ? ' o ' + x : ', ' + x)), '') + ' en\u00a0el\u00a0chat';
+  const fmtReloj = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0'); };
+
+  // corona dorada: SVG plano y quieto (solo la ganadora de una votacion terminada)
+  const CORONA = '<svg viewBox="0 0 32 24" width="100%" height="100%" aria-hidden="true"><path class="k1" d="M2 8l7 6 7-11 7 11 7-6-3 15H5z"/><path class="k2" d="M5 20h22"/><circle class="k3" cx="2" cy="8" r="2"/><circle class="k3" cx="16" cy="3" r="2"/><circle class="k3" cx="30" cy="8" r="2"/></svg>';
+  function corona() { const c = el('span', 'crn'); c.innerHTML = CORONA; return c; }
+
+  // ---- estructura (solo se rehace si cambia la pregunta, los textos, la cantidad o el estilo) ----
+  function armar(e) {
+    lienzo.textContent = ''; refs = null;
+    const n = e.opciones.length;
+    if (estilo === 'linea' || estilo === 'franja') { armarCalido(e, n); return; }
+    if (estilo === 'simple') { armarSimple(e, n); return; }
+    const panel = el('div', 'panel ' + estilo + (estilo === 'columnas' ? ' n' + n : '')), vid = el('div', 'vid');
+    panel.appendChild(vid); panel.appendChild(el('span', 'chispa')); vid.appendChild(el('div', 'paisaje'));
+    const cab = el('div', 'cab'); cab.appendChild(el('div', 'ey', 'Encuesta del chat')); cab.appendChild(el('div', 'pg', e.pregunta)); vid.appendChild(cab);
+    const R = { n, ops: [], pie: null };
+    if (estilo === 'columnas') {
+      const cols = el('div', 'cols');
+      e.opciones.forEach((o, i) => {
+        const c = el('div', 'col'), hx = el('div', 'hx'); hx.appendChild(el('i', '', String(i + 1))); c.appendChild(corona());
+        const t = el('div', 't', o.texto), lw = el('div', 'lw'), liq = el('div', 'liq'), cap = el('div', 'cap'), pe = el('div', 'pe pc');
+        const nn = el('span', '', '0'), pc = el('small', '', '%'); pe.appendChild(nn); pe.appendChild(pc);
+        lw.appendChild(liq); lw.appendChild(cap); lw.appendChild(pe); c.appendChild(hx); c.appendChild(t); c.appendChild(lw); cols.appendChild(c);
+        R.ops.push({ raiz: c, liq, cap, pe, nn });
+      });
+      vid.appendChild(cols);
+    } else {
+      const ops = el('div', 'ops');
+      e.opciones.forEach((o, i) => {
+        const r = el('div', 'op'), b = el('div', 'bad'), cu = el('div', 'cu'), l1 = el('div', 'l1'), t = el('div', 't', o.texto), p = el('div', 'p pc');
+        b.appendChild(el('b', '', String(i + 1))); b.appendChild(corona());
+        const nn = el('span', '', '0'), pc = el('small', '', '%'); p.appendChild(nn); p.appendChild(pc);
+        const pista = el('div', 'pista'), rel = el('i', 'rel'); pista.appendChild(rel);
+        l1.appendChild(t); l1.appendChild(p); cu.appendChild(l1); cu.appendChild(pista); r.appendChild(b); r.appendChild(cu); ops.appendChild(r);
+        R.ops.push({ raiz: r, rel, nn });
+      });
+      vid.appendChild(ops);
+    }
+    const pie = el('div', 'pie'), hint = el('div', 'hint'), vt = el('div', 'vt'), vb = el('b', '', '0'), pill = el('div', 'pill'), pi = el('i', '');
+    vt.appendChild(vb); const vs = el('span', '', ' votos'); vt.appendChild(vs); pill.appendChild(pi);
+    pie.appendChild(hint); pie.appendChild(el('div', 'sp')); pie.appendChild(vt); const sp2 = el('div', 'sp'); pie.appendChild(sp2); pie.appendChild(pill);
+    vid.appendChild(pie); Object.assign(R, { pie, hint, vb, vs, pill, pi, sp2 });
+    refs = R; actualizar(e);                         // se llena ANTES de insertarlo: así no hay transición inicial
+    lienzo.appendChild(panel);
+    panel.querySelectorAll('.op .t').forEach(ajustar_nombre);
+  }
+  // ---- SIMPLE (10 dic 2026): sin caja ni fondo; reusa las clases base .kc (barra con translateX, nombres que se ajustan) ----
+  const RELOJ_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6V8l2.3 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function armarSimple(e, n) {
+    const card = el('div', 'kc sim'), cab = el('div', 'scab'), R = { n, ops: [], pie: null, card, sim: true };
+    const pill = el('div', 'kck'), ic = el('span'), pi = el('span', ''); ic.style.display = 'flex'; ic.innerHTML = RELOJ_SVG; pill.appendChild(ic); pill.appendChild(pi);
+    cab.appendChild(el('div', 'kp', e.pregunta)); cab.appendChild(pill); card.appendChild(cab);
+    const kf = el('div', 'kf');
+    e.opciones.forEach((o, i) => {
+      const r = el('div', 'kr'), l1 = el('div', 'k1l'), kn = el('div', 'kn', String(i + 1)), t = el('div', 'kt', o.texto), v = el('div', 'kv');
+      const nn = el('span', '', '0'); v.appendChild(nn); v.appendChild(el('small', '', '%'));
+      l1.appendChild(kn); l1.appendChild(t); l1.appendChild(v);
+      const kb = el('div', 'kb'), rel = el('i', 'kl'); kb.appendChild(rel);
+      r.appendChild(l1); r.appendChild(kb); kf.appendChild(r);
+      R.ops.push({ raiz: r, rel, cap: null, nn, t, tr: true, g: false });
+    });
+    card.appendChild(kf);
+    const hint = el('div', 'kh'); card.appendChild(hint);
+    Object.assign(R, { pie: el('div'), hint, vb: el('b'), vs: el('span'), pill, pi, sp2: { style: {} } });
+    refs = R; actualizar(e);
+    lienzo.appendChild(card);
+    card.querySelectorAll('.kt').forEach(ajustar_nombre_calido);
+  }
+  // ---- LÍNEA / FRANJA (25 nov 2026): estructura propia, sin paisaje ni piel ----
+  function armarCalido(e, n) {
+    const card = el('div', 'kc ' + (estilo === 'linea' ? 'lin' : 'fra'));
+    card.appendChild(el('div', 'ke', 'Encuesta')); card.appendChild(el('div', 'kp', e.pregunta));
+    const kf = el('div', 'kf'), R = { n, ops: [], pie: null, card };
+    e.opciones.forEach((o, i) => {
+      const r = el('div', 'kr'), l1 = el('div', 'k1l'), kn = el('div', 'kn', String(i + 1)), t = el('div', 'kt', o.texto), g = el('div', 'kg', 'GANÓ'), v = el('div', 'kv');
+      const nn = el('span', '', '0'); v.appendChild(nn); v.appendChild(el('small', '', '%'));
+      l1.appendChild(kn); l1.appendChild(t); if (estilo === 'franja') l1.appendChild(g); l1.appendChild(v);
+      const kb = el('div', 'kb'), rel = el('i', 'kl'); kb.appendChild(rel);
+      let cap = null; if (estilo === 'linea') { cap = el('i', 'kk'); kb.appendChild(cap); }
+      r.appendChild(l1); r.appendChild(kb); kf.appendChild(r);
+      R.ops.push({ raiz: r, rel, cap, nn, t, tr: true, g: false });
+    });
+    card.appendChild(kf);
+    const pie = el('div', 'kpie'), hint = el('div', 'kh'), vt = el('div', 'kvt'), vb = el('b', '', '0'), vs = el('span', '', ' votos'), pill = el('div', 'kck'), pi = el('i', ''); pi.style.fontStyle = 'normal';
+    vt.appendChild(vb); vt.appendChild(vs); pill.appendChild(pi); pie.appendChild(hint); pie.appendChild(vt); pie.appendChild(pill); card.appendChild(pie);
+    Object.assign(R, { pie, hint, vb, vs, pill, pi, sp2: { style: {} } });
+    refs = R; actualizar(e);
+    lienzo.appendChild(card);
+    card.querySelectorAll('.kt').forEach(ajustar_nombre_calido);
+  }
+  // nombres de linea/franja: achica hasta ~70 %; después 2 líneas cortando SOLO en espacios; si una palabra sola no entra, 1 línea con «…» (nunca partir una palabra)
+  function ajustar_nombre_calido(e) {
+    const cs = getComputedStyle(e), f0 = parseFloat(cs.fontSize), l0 = parseFloat(cs.lineHeight) || f0 * 1.2;
+    if (e.scrollWidth <= e.clientWidth + 1) return;
+    for (let k = 0.95; k >= 0.699; k -= 0.05) {
+      e.style.fontSize = (f0 * k) + 'px'; e.style.lineHeight = (l0 * k) + 'px';
+      if (e.scrollWidth <= e.clientWidth + 1) return;
+    }
+    e.classList.add('dos'); e.style.lineHeight = (l0 * 0.7) + 'px';
+    if (e.scrollWidth > e.clientWidth + 1) { e.classList.remove('dos'); e.style.lineHeight = (l0 * 0.7) + 'px'; }   // una palabra sola no entra: 1 línea con «…»
+  }
+  // achica hasta ~70 %; si no entra en 1 linea, 2 lineas con puntos suspensivos
+  function ajustar_nombre(e) {
+    const cs = getComputedStyle(e), f0 = parseFloat(cs.fontSize), l0 = parseFloat(cs.lineHeight) || f0 * 1.2;
+    if (e.scrollWidth <= e.clientWidth + 1) return;
+    for (let k = 0.95; k >= 0.699; k -= 0.05) {
+      e.style.fontSize = (f0 * k) + 'px'; e.style.lineHeight = (l0 * k) + 'px';
+      if (e.scrollWidth <= e.clientWidth + 1) return;
+    }
+    e.classList.add('dos'); e.style.lineHeight = (l0 * 0.7) + 'px';
+  }
+
+  // ---- lo que cambia con los votos (sin tocar el DOM de más) ----
+  function actualizar(e) {
+    const R = refs, n = e.opciones.length;
+    const vs = e.opciones.map((o) => Math.max(0, Number(o.votos) || 0)), pcs = porcentajes(vs), tot = vs.reduce((a, b) => a + b, 0);
+    const fin = !e.activa, gan = fin && Number.isInteger(e.ganadora) && e.ganadora >= 0 && e.ganadora < n ? e.ganadora : -1;
+    if (R.card) R.card.classList.toggle('hay', gan >= 0);
+    // simple: va ganando el de más votos (si hay uno solo arriba); al terminar, la ganadora oficial
+    let lider = -1;
+    if (R.sim) { const mx = Math.max(...vs); if (fin) lider = gan; else if (mx > 0 && vs.filter((x) => x === mx).length === 1) lider = vs.indexOf(mx); }
+    R.ops.forEach((o, i) => {
+      o.nn.textContent = String(pcs[i]);
+      o.raiz.classList.toggle('gana', i === gan);
+      if (R.sim) o.raiz.classList.toggle('lid', i === lider);
+      if (o.tr) {   // linea / franja: la barra entra con translateX (las puntas redondas no se deforman)
+        o.rel.style.transform = 'translateX(' + (pcs[i] - 100) + '%)';
+        if (o.cap) o.cap.style.opacity = pcs[i] > 0 ? '1' : '0';
+        if (o.g !== (i === gan)) { o.g = (i === gan); o.t.style.fontSize = ''; o.t.style.lineHeight = ''; o.t.classList.remove('dos'); ajustar_nombre_calido(o.t); }   // el «GANÓ» le quita ancho al nombre
+        return;
+      }
+      if (!o.rel) o.raiz.classList.toggle('cero', pcs[i] === 0);
+      if (o.rel) o.rel.style.transform = 'scaleX(' + (pcs[i] / 100) + ')';
+      else {
+        const h = 18 + pcs[i] * 1.3;                // alto del líquido en u (0 % deja un fondo mínimo; 100 % llega bajo el nombre)
+        o.liq.style.transform = 'scaleY(' + (h / 190) + ')';
+        o.cap.style.transform = 'translateY(' + (13 - h) + 'px)';
+        o.pe.style.transform = 'translateY(' + (-(Math.max(h / 2, 22) - 22)) + 'px)';
+      }
+    });
+    R.vb.textContent = miles(tot); R.vs.textContent = tot === 1 ? ' voto' : ' votos';
+    R.pie.classList.remove('sinhint');
+    if (!fin) R.hint.textContent = hintTxt(n);
+    else R.hint.textContent = gan >= 0 ? 'Resultado final' : (tot > 0 ? 'Empate' : 'Sin votos');
+    // reloj: solo si hay terminaEn y la encuesta sigue; al final, «Final»
+    const conReloj = fin || e.terminaEn != null;
+    R.pill.style.display = conReloj ? '' : 'none'; R.sp2.style.display = conReloj ? '' : 'none';
+    R.pill.classList.toggle('fin', fin);
+    if (fin) R.pi.textContent = 'Final';
+    else if (e.terminaEn != null) R.pi.textContent = fmtReloj(Math.ceil((e.terminaEn - ahora()) / 1000));
+    reloj(e);
+  }
+
+  // 1 tick por segundo con setTimeout (no rAF); se detiene en 0:00, al terminar o si el overlay está oculto
+  function reloj(e) {
+    clearTimeout(relojT);
+    if (VISTA || !e.activa || e.terminaEn == null || oculto()) return;
+    const resta = e.terminaEn - Date.now();
+    if (resta <= 0) { if (refs) refs.pi.textContent = '0:00'; return; }
+    relojT = setTimeout(() => { if (!estado || estado !== e || !refs) return; refs.pi.textContent = fmtReloj(Math.ceil((e.terminaEn - Date.now()) / 1000)); reloj(e); }, resta % 1000 || 1000);
+  }
+
+  // 16 dic 2026 · tarjeta 48 (medida fija por overlay): la página se acomoda a la ventana de la fuente de OBS y centra el estilo, sin agrandarlo para llenarla.
+  // VIEJA = la ventana recomendada de siempre de cada estilo (con ella se ve igual que antes); FIJA = la medida fija nueva (900 × 900 para los 6 estilos).
+  const VIEJA = { horizontal: [900, 760], columnas: [820, 720], vertical: [460, 640], linea: [640, 900], franja: [660, 880], simple: [640, 580] }, FIJA = {}; Object.keys(VIEJA).forEach((q) => { FIJA[q] = [900, 900]; });
+  function ajustar() {
+    const W = innerWidth, H = innerHeight; if (!W || !H) return;
+    const v = VIEJA[estilo], f = FIJA[estilo], dw = DIS[estilo], base = v[0] / dw, dh = v[1] / base;   // dh = alto de diseño (u) del estilo
+    const k = Math.min(W / dw, H / dh, base * Math.max(1, Math.min(W / v[0], H / v[1]), Math.min(W / f[0], H / f[1])));   // nunca más grande que su tamaño natural (× lo que el streamer agrande la ventana vieja o la fija)
+    lienzo.style.width = dw + 'px';
+    lienzo.style.transform = 'translate(' + ((W - dw * k) / 2) + 'px, ' + Math.max(0, (H - dh * k) / 2) + 'px) scale(' + k + ')';
+  }
+
+  function pintar() {
+    if (!entrada) return;   // 25 nov · todavía se espera el plan junto con la config: no entrar con un estilo y saltar a otro
+    const nuevoEstilo = estiloActual();
+    document.body.classList.toggle('liviano', !!liviano());
+    if (!estado) { lienzo.textContent = ''; refs = null; firma = ''; return; }
+    const e = estado;
+    if (!e.pregunta || e.opciones.length < 2) { lienzo.textContent = ''; refs = null; firma = ''; return; }   // sin encuesta: no se dibuja nada
+    const f = nuevoEstilo + '|' + e.pregunta + '|' + e.opciones.map((o) => o.texto).join('¦');
+    estilo = nuevoEstilo; ajustar();
+    if (f !== firma || !refs) { firma = f; armar(e); } else actualizar(e);
+  }
+
+  // ---- datos ----
+  function limpiar(x) {
+    if (!x || typeof x !== 'object') return null;
+    const ops = (Array.isArray(x.opciones) ? x.opciones : []).slice(0, 4).map((o) => ({ texto: String((o && o.texto) != null ? o.texto : '').trim() || '—', votos: Math.max(0, Number(o && o.votos) || 0) }));
+    return { activa: !!x.activa, pregunta: String(x.pregunta || '').trim(), opciones: ops, total: x.total, terminaEn: isFinite(x.terminaEn) && x.terminaEn != null ? Number(x.terminaEn) : null, ganadora: Number.isInteger(x.ganadora) ? x.ganadora : null };
+  }
+  function poner(x) {
+    const e = limpiar(x); if (!e) return;
+    const k = JSON.stringify(e) + estiloActual(); if (k === ultimo) return;
+    ultimo = k; estado = e; pintar();
+  }
+  function recargar() {
+    if (enLinea) return;
+    fetch('/encuesta/estado', { cache: 'no-store' }).then((r) => { if (r.status === 404) { enLinea = true; cerrarRed(); return null; } return r.json(); })
+      .then((j) => { if (j && !enLinea) poner(j); }).catch(() => { });
+  }
+  function cerrarRed() { if (es) { es.close(); es = null; } clearInterval(cfgTimer); clearInterval(planTimer); }
+  // 25 nov · plan: sin Pro (pro === false) linea y franja se dibujan como el de fábrica; si cambia lo que se dibuja, se redibuja
+  const leerPlan = () => (enLinea ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
+    if (enLinea || !d || typeof d.pro !== 'boolean') return;
+    const antes = estiloActual(); SIN_PRO = d.pro === false;
+    if (estiloActual() !== antes && estado) { ultimo = ''; pintar(); }
+  }).catch(() => { }));
+  function avisos() {
+    es = new EventSource('/encuesta/eventos?avisos=1');
+    es.onmessage = (ev) => { let d; try { d = JSON.parse(ev.data); } catch { return; } if (d && d.tipo === 'encuesta' && d.estado) poner(d.estado); };
+    es.onopen = recargar;
+  }
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : c;
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    const antes = estiloActual();
+    if (typeof m.estiloEncuesta === 'string' && DIS[m.estiloEncuesta]) CFG.estiloEncuesta = m.estiloEncuesta;
+    if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0) { CFG.piel = m.piel; aplicarPiel(); }
+    if (typeof m.colorJuego === 'string') { CFG.colorJuego = String(m.colorJuego).replace(/[^#0-9a-fA-F]/g, '').slice(0, 7).toLowerCase(); aplicarPiel(); }   // 2 dic: color (postMessage y config)
+    if (estiloActual() !== antes && estado) { ultimo = ''; pintar(); }
+  }
+
+  function demoEstado() {
+    const nops = Math.min(4, Math.max(2, Number(P.get('opciones')) || 2)), fin = P.get('final');
+    const BASE = [['Zero Build', 79], ['Recarga', 49], ['Sin construir', 30], ['Creativo', 12]];
+    let ops = BASE.slice(0, nops).map(([texto, votos]) => ({ texto, votos }));
+    if (nops === 3) ops = [{ texto: 'Zero Build', votos: 61 }, { texto: 'Recarga', votos: 37 }, { texto: 'Sin construir', votos: 30 }];
+    if (nops === 4) ops = [{ texto: 'Zero Build', votos: 52 }, { texto: 'Recarga', votos: 33 }, { texto: 'Sin construir', votos: 28 }, { texto: 'Creativo', votos: 15 }];
+    let tot = ops.reduce((a, o) => a + o.votos, 0), ganadora = null, activa = true;
+    if (fin) { activa = false; ganadora = 0; }
+    if (fin === 'empate') { ops = ops.map((o, i) => ({ texto: o.texto, votos: i < 2 ? 50 : 10 })); ganadora = null; tot = ops.reduce((a, o) => a + o.votos, 0); }
+    if (fin === 'sinvotos') { ops = ops.map((o) => ({ texto: o.texto, votos: 0 })); ganadora = null; tot = 0; }
+    return { activa, pregunta: P.get('pregunta') || '¿Qué jugamos ahora?', opciones: ops, total: tot, terminaEn: activa ? (VISTA ? FIJO : Date.now()) + 24000 : null, ganadora };
+  }
+
+  addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.config) tomarConfig(d.config);
+    if (d.encuesta) { enLinea = true; cerrarRed(); entrada = true; poner(d.encuesta); }
+  });
+  addEventListener('resize', () => { if (estado && refs) ajustar(); });
+  addEventListener('skx-liviano', () => { if (estado) pintar(); });
+  addEventListener('skx-oculto', () => { if (estado && refs) reloj(estado); });
+  document.addEventListener('visibilitychange', () => { if (estado && refs) { if (!document.hidden && estado.terminaEn != null && estado.activa) refs.pi.textContent = fmtReloj(Math.ceil((estado.terminaEn - ahora()) / 1000)); reloj(estado); } });
+
+  const arrancar = () => {
+    if (VISTA || DEMO) poner(demoEstado());
+    let kEj = 0;   // 9 dic 2026 · tarjeta 402: el evento de ejemplo suma votos a la segunda opción; sin la clase «vista» las barras se mueven
+    skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { const e = demoEstado(); kEj++; e.opciones[1].votos += 30 * kEj; e.total += 30 * kEj; if (!SKX_QUIETO) document.body.classList.remove('vista'); poner(e); }, ms: 1600 });
+    if (VISTA || DEMO) return;
+    recargar(); avisos();
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const c1 = cfg(), p1 = leerPlan();
+    cfgTimer = setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
+    Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { entrada = true; if (estado) pintar(); });
+  };
+  const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin;
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

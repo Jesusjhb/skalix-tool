@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Ruleta · Skalix</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Ruleta (25 nov 2026, sesión de Overlays para Skalix Tool; idea de Cami). Overlay de la app a partir del prototipo aprobado
+  (piel «grafito y dorado», lienzo 600 × 756): misma apariencia, mismas medidas, mismo giro (5-6 vueltas, freno easeOutQuart).
+  Alguien del chat la gira (regalo, puntos, bits o comando) y le toca un reto o premio. El resultado lo decide el motor ANTES
+  y lo manda; la ruleta solo anima hasta ese índice.
+    · Datos: GET /ruleta/estado → { segmentos:[{texto, color?}], giros:[{id, quien, por, resultado, cuando}] (últimos 10) }; `resultado` = índice.
+    · Aviso: SOLO EventSource('/ruleta/eventos?avisos=1') → { tipo:'giro', id, quien, por, resultado, cuando, duracionMs }.
+      ⛔ NUNCA abrir /ruleta/eventos sin ?avisos=1. NO se usa /api/ruleta (es de la pantalla de la app). Sin sondeo cada 1 s: el SSE avisa.
+      Antes de cada giro se vuelve a pedir /ruleta/estado (el índice es de los segmentos de ESE momento).
+    · Giros seguidos: en cola, uno tras otro, sin repetir ids. Al abrir NO se repite el último giro: se muestra quieto como resultado
+      (con ?siempre=1 queda a la vista; sin él se esconde a los 8 s y aparece sola al girar).
+    · Online (dentro de o.html, ?vista): postMessage { ruleta: estado }, { giro: {…} } y { config }, sin red.
+    · Rendimiento: en reposo 0 requestAnimationFrame y 0 animaciones. El giro es UNA animación CSS de transform (compositor) que termina;
+      el puntero y el tic salen de temporizadores calculados con la misma curva. _comun.js (opcional) da SKX.liviano / SKX.oculto; sin él
+      se lee ?liviano=1 y document.hidden. Con liviano, oculto o prefers-reduced-motion: sin giro, salta al resultado (sin papelitos).
+    · Config (config-overlays.js → 'ruleta'): no tiene ajustes propios; se pide cada 5 s para que la app sepa que el overlay está abierto.
+  Fuente de navegador en OBS: 600 x 756 (se ajusta sola).
+    ?vista         ruleta quieta con segmentos de ejemplo y un resultado marcado, CERO red (la vista previa de la app; acepta postMessage)
+    ?vista&demo    gira sola cada ~6 s a un resultado al azar (vista previa animada)
+    ?siempre=1     queda a la vista aunque nadie la gire (por defecto aparece solo al girar)
+    ?sonido=0      sin el tic-tic (para oírlo en OBS: «Controlar el audio a través de OBS»)
+    ?fondo         fondo negro (para probar)
+  Letra: Barlow Condensed 700 / 800 / 800 cursiva / 900 cursiva, local (fuentes/, licencia OFL). Nada de Google Fonts.
+
+  16 dic 2026 · tarjeta 616: 28 íconos más (microfono, musica, corazon, fuego, rayo, trofeo, diamante, diana, camara, comida, bebida, risa, susto, pregunta, reloj, calavera,
+    fantasma, cohete, escudo, luna, sol, gato, pulgar, aplauso, beso, ojo, candado, bomba), todos .svg dorados en img/ruleta/.
+  16 dic 2026 · tarjeta 215 · BARRA DE CARGA (apagada de fábrica; se prende en Juegos › Ruleta). El motor manda `barra` en GET /ruleta/estado y en el SSE ({tipo:'barra', barra}):
+    { activa, fuente: likes|seguidores|chat (NUNCA regalos), meta, valor, lista, textoLista, etiqueta, colorRelleno, colorFondo, colorTexto, letra }.
+    La barra va DEBAJO de la rueda (el lienzo crece 120 px) con «7.420 / 10.000 LIKES»; llena dice textoLista («LISTA PARA GIRAR») y la rueda se enciende; mientras carga la rueda queda apagada con un candado.
+    El giro lo hace el streamer desde la app (no hay giro automático). Tras girar la barra vuelve a 0, pero el overlay espera a que termine el giro para mostrarlo.
+    Vista previa: ?vista&barra=7420 (valor; meta con &meta=10000, fuente con &fuente=likes|seguidores|chat); con valor >= meta sale «lista».
+  24 nov 2026 · 3 ESTILOS NUEVOS (diseño de ChatGPT aprobado por Chucho) al lado del de hoy, que NO cambia:
+    estiloRuleta (config 'ruleta', o ?estilo=):  grafito (de fábrica, el de arriba) | iconos | medialuna | reloj
+      iconos     rueda violeta y dorada, cada porción con un ícono grande arriba del texto y el puntero de neón arriba. Lienzo 600 x 756.
+      medialuna  solo la mitad de arriba de la rueda, grande; el puntero abajo al centro y un botón «¡GIRA DESDE EL CHAT!» debajo. Lienzo 600 x 440.
+      reloj      rueda con un centro de vidrio grande: en reposo «PRÓXIMO GIRO» + cuenta atrás hasta `estado.proximo` (epoch ms); sin `proximo` o en 0
+                 dice «¡GIRA YA!»; tras un giro muestra el resultado en el centro. Lienzo 600 x 620.
+    · Íconos: segmentos[].icono (puntos, baile, construir, skin, canta, grita, ejercicio, pico, regalo, estrella, corona, mando; 2 dic: `dado` salió, un dado guardado cae en automático). Si no viene, se elige por
+      palabra clave del texto (x2/puntos, baile, construir, skin, canta, grita/gg, sentadilla/flexión, pico) y si no hay, estrella. Arte en img/ruleta/ (.webp recortados
+      del diseño; puntos, pico, regalo, corona y mando son .svg planos dorados).
+      2 dic · segmentos[].imagen (Pro, de «Tus imágenes»): reemplaza al dibujo, entera en el hueco (meet); si no carga, vuelve sola al dibujo.
+      2 dic · segmentos[].color en los estilos nuevos: degradé armado desde ese color (misma caída que n-vio), no un color plano.
+    · Reloj: `proximo` viene de GET /ruleta/estado (y, si el motor lo manda, del aviso de giro). 1 solo setTimeout por segundo, y solo mientras hay cuenta y el overlay se ve.
+      Con `proximo` el reloj queda a la vista aunque nadie gire. ?vista muestra 00:45 quieto; ?vista&demo cuenta de verdad; ?vista&proximo=SEG para probar.
+    · Mismo giro (5-6 vueltas, freno easeOutQuart), mismo orden de cola y mismo dedup que el grafito. Las etiquetas giran con la rueda («radial») y al frenar
+      se enderezan (hasta 8 porciones) o quedan a lo largo de la porción (9-12), como las del grafito.
+-->
+<style>
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-800.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-800-italic.woff2") format("woff2"); font-weight: 800; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-900-italic.woff2") format("woff2"); font-weight: 900; font-style: italic; font-display: swap; }
+  /* 16 dic · tarjeta 215: letras que se pueden elegir para la barra de carga (todas locales, licencia OFL) */
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Unbounded"; src: url("fuentes/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url("fuentes/lilita-one-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  :root { --curva: cubic-bezier(.16, 1, .3, 1); }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.fondo-prueba { background: #000; }
+  #lienzo { position: absolute; left: 0; top: 0; width: 600px; height: 756px; transform-origin: 0 0; }
+  /* 28 nov · aviso «te faltan N puntos» ({tipo:'sin-puntos'} del motor). Abajo del lienzo; se ve aunque la rueda esté escondida. Solo opacity/transform. */
+  .aviso-pts { position: absolute; left: 50%; bottom: 18px; z-index: 5; width: max-content; max-width: 560px; display: grid; justify-items: center; gap: 2px; padding: 12px 26px 14px; border-radius: 18px;
+    background: #15161D; box-shadow: 0 0 0 2px #9500FF, 0 10px 28px rgba(0, 0, 0, .5); font-family: "Barlow Condensed", system-ui, sans-serif; text-align: center;
+    opacity: 0; transform: translate(-50%, 16px); transition: opacity .25s ease, transform .35s cubic-bezier(.16, 1, .3, 1); pointer-events: none; }
+  .aviso-pts.ver { opacity: 1; transform: translate(-50%, 0); }
+  .aviso-pts.sin-anim { transition: none; }
+  .ap-quien { font-weight: 800; font-size: 34px; line-height: 1.05; color: #fff; max-width: 508px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ap-falta { font-weight: 700; font-size: 28px; line-height: 1.1; color: #FFC53D; }
+  .todo { position: absolute; inset: 0; opacity: 0; transform: scale(.9) translateY(18px); }
+
+  /* ---------- la rueda (540 x 540; arriba sobra lugar para el puntero) ---------- */
+  .rueda { position: absolute; left: 30px; top: 52px; width: 540px; height: 540px; }
+  .rueda > svg.disco { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .giro { transform-origin: 270px 270px; will-change: transform; }
+  .seg-txt { font: 800 34px "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .005em; }
+  .seg-txt.claro { filter: drop-shadow(0 1.5px 0 rgba(0, 0, 0, .35)); }
+  /* la etiqueta se da vuelta sola para leerse derecha cuando la rueda se detiene */
+  .rot { transform-box: fill-box; transform-origin: center; transition: transform .45s var(--curva); }
+  .rot.vuelta { transform: rotate(180deg); }
+  .sin-anim .rot { transition: none; }
+  .gana { opacity: 0; }
+  .fijo .gana { opacity: .2; }   /* resultado quieto (al abrir, o sin giro): marcado fijo, sin latir */
+  .gano .gana { animation: late .75s ease-in-out infinite alternate; }
+  @keyframes late { from { opacity: .06; } to { opacity: .26; } }
+  /* los 16 puntos del aro: un brillo encima que corre al girar y titila al salir el premio */
+  .luz { fill: #FFF6D6; opacity: 0; }
+  .girando .luz { animation: corre .5s linear infinite; animation-delay: calc(var(--i) * -.031s); }
+  @keyframes corre { 0%, 100% { opacity: 0; } 50% { opacity: .85; } }
+  .premio .luz { animation: titila .36s steps(1) infinite; animation-delay: calc(var(--p) * -.18s); }
+  @keyframes titila { 0% { opacity: .9; } 50% { opacity: 0; } }
+
+  /* el centro: Papoi (no gira) */
+  .centro { position: absolute; left: 50%; top: 50%; width: 136px; height: 136px; margin: -68px 0 0 -68px; pointer-events: none; }
+  .centro img { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 88%; }
+
+  /* el puntero: pin dorado, se golpea contra cada clavija */
+  .rueda svg.puntero { position: absolute; left: 244px; top: -38px; width: 52px; height: 92px; transform-origin: 26px 26px; z-index: 3; overflow: visible;
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
+
+  /* ---------- el cartel de abajo ---------- */
+  .cartel { position: absolute; left: 48px; top: 609px; width: 504px; height: 131px; }
+  .cartel svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .cartel .txt { position: absolute; inset: 0; text-align: center; }
+  .linea1 { position: absolute; left: 40px; right: 40px; top: 15px; font: 800 22px/26px "Barlow Condensed", sans-serif; letter-spacing: .07em; text-transform: uppercase;
+    color: #DCDAE0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .linea2 { position: absolute; left: 30px; right: 30px; top: 46px; height: 56px; font: italic 900 54px/56px "Barlow Condensed", sans-serif; letter-spacing: .005em; text-transform: uppercase;
+    color: #fff; white-space: nowrap; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .45)); }
+  .linea2 > span { display: inline-block; transform-origin: 50% 60%; background: linear-gradient(#fff 45%, #E4E4E8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .linea2.espera > span { background: none; color: #9C99A6; }
+  /* resultado largo: 2 líneas dentro de la misma placa (interlineado 27 px = 2 × 27 = 54 de los 56 que mide la línea), con «…» al final de la segunda */
+  .linea2.dos > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere;
+    width: calc(100% - 12px); margin: 0 auto; font-size: 28px; line-height: 27px; }
+
+  /* papelitos */
+  .papel { position: absolute; left: 300px; top: 322px; width: 9px; height: 13px; border-radius: 2px; pointer-events: none; z-index: 5; }
+
+  /* ---------- 16 dic · tarjeta 215: barra de carga (debajo de la rueda; colores y letra vienen del motor por variables) ---------- */
+  .barra { position: absolute; left: 30px; width: 540px; height: 104px; display: none; font-family: var(--b-fuente, "Barlow Condensed", sans-serif); font-synthesis: none; }
+  .barra.on { display: block; }
+  .b-pista { position: absolute; left: 0; right: 0; top: 0; height: 38px; border-radius: 19px; background: var(--b-fon, #1B2230); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .16), inset 0 3px 8px rgba(0, 0, 0, .45), 0 6px 14px rgba(0, 0, 0, .35); overflow: hidden; }
+  .b-llena { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 19px; background: linear-gradient(180deg, color-mix(in srgb, var(--b-rel, #3FA9FF) 70%, #fff) 0%, var(--b-rel, #3FA9FF) 45%, color-mix(in srgb, var(--b-rel, #3FA9FF) 78%, #000) 100%); transition: width .6s var(--curva); }
+  .sin-anim .b-llena { transition: none; }
+  .b-llena::after { content: ""; position: absolute; left: 8px; right: 8px; top: 4px; height: 9px; border-radius: 5px; background: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, 0)); }
+  .barra.lista .b-pista { box-shadow: inset 0 0 0 2px var(--b-rel, #3FA9FF), 0 0 18px var(--b-rel, #3FA9FF), 0 6px 14px rgba(0, 0, 0, .35); animation: b-brilla 1.4s ease-in-out infinite alternate; }
+  @keyframes b-brilla { from { filter: brightness(1); } to { filter: brightness(1.25); } }
+  .b-num { position: absolute; left: 0; right: 0; top: 46px; height: 52px; text-align: center; font-weight: 800; font-size: 40px; line-height: 52px; letter-spacing: .03em; text-transform: uppercase;
+    color: var(--b-txt, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 0 rgba(0, 0, 0, .55); font-variant-numeric: tabular-nums; }
+  .barra.lista .b-num { font-size: 44px; }
+  /* la rueda: apagada mientras carga (con candado) y encendida con la banda «LISTA PARA GIRAR» cuando se llena */
+  .todo.cargando .rueda { filter: saturate(.55) brightness(.7); }
+  .cand { display: none; position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; z-index: 4; pointer-events: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .6)); }
+  .todo.cargando .rueda:not(.girando):not(.premio) .cand { display: block; }
+  body.e-medialuna .cand { display: none !important; }
+  .banda { display: none; position: absolute; left: -6px; right: -6px; top: 50%; transform: translateY(-50%); z-index: 4; padding: 10px 14px 12px; text-align: center; pointer-events: none;
+    font-family: var(--b-fuente, "Barlow Condensed", sans-serif); font-synthesis: none; font-weight: 800; font-size: 50px; line-height: 56px; letter-spacing: .04em; text-transform: uppercase; color: var(--b-txt, #fff);
+    background: rgba(8, 12, 22, .82); border-top: 3px solid var(--b-rel, #3FA9FF); border-bottom: 3px solid var(--b-rel, #3FA9FF); box-shadow: 0 0 26px var(--b-rel, #3FA9FF); text-shadow: 0 2px 0 rgba(0, 0, 0, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .todo.lista .rueda:not(.girando):not(.premio) .banda { display: block; }
+  body.e-medialuna .banda { top: 70%; }
+  @media (prefers-reduced-motion: reduce) { .luz, .gana { animation: none !important; } .rot { transition: none; } .barra.lista .b-pista { animation: none; } .b-llena { transition: none; } }
+
+  /* ====================== estilos nuevos (24 nov): iconos | medialuna | reloj ======================
+     Sin clase en <body> = grafito (nada de esto lo toca). Con un estilo nuevo, <body> lleva `e-n` y `e-<estilo>`. */
+  .solo-n { display: none; }
+  body.e-n .solo-n { display: block; }
+  body.e-n svg.disco, body.e-n .centro, body.e-n svg.puntero, body.e-n .cartel svg.pl-g { display: none; }
+  .cartel svg.pl-a, .cartel svg.pl-b { display: none; }
+  body.e-iconos .cartel svg.pl-a, body.e-medialuna .cartel svg.pl-b { display: block; }
+  .rueda > svg.disco2 { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+  .seg-n { font: italic 900 20px "Barlow Condensed", sans-serif; text-transform: uppercase; fill: #fff; paint-order: stroke; stroke: #1B0A3A; stroke-width: 3.2px; stroke-linejoin: round; }
+  .seg-n.osc { fill: #26104A; stroke: none; }
+  /* el bloque (ícono + texto) se endereza o se acuesta con una transición; .sin-anim la apaga */
+  .rot2 { transform-origin: 0 0; transform-box: view-box; transition: transform .45s var(--curva); }
+  .sin-anim .rot2 { transition: none; }
+  .rueda svg.puntero2 { position: absolute; z-index: 3; overflow: visible; filter: drop-shadow(0 0 5px rgba(178, 107, 255, .85)) drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
+  .centro2 { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+  .centro2 > img { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; object-fit: contain; }
+
+  /* --- iconos: mismo lienzo y mismo cartel que el grafito, en violeta --- */
+  body.e-iconos .rueda svg.puntero2 { left: 240px; top: -36px; width: 60px; height: 64px; transform-origin: 30px 8px; }
+  /* --- medialuna: 600 x 440; solo se ve la mitad de arriba (la rueda entera gira dentro de una ventana recortada) --- */
+  body.e-medialuna #lienzo { height: 440px; }
+  body.e-medialuna .rueda { left: 10px; top: 0; width: 580px; height: 314px; overflow: hidden; }
+  body.e-medialuna .rueda > svg.disco2 { top: 24px; width: 580px; height: 580px; }
+  body.e-medialuna .rueda svg.puntero2 { left: 258px; top: 254px; width: 64px; height: 60px; transform-origin: 32px 56px; }
+  body.e-medialuna .cartel { left: 48px; top: 322px; width: 504px; height: 104px; }
+  body.e-medialuna .linea1 { top: 10px; left: 70px; right: 70px; font-size: 18px; line-height: 24px; }
+  body.e-medialuna .linea2 { top: 33px; left: 70px; right: 70px; height: 48px; font-size: 44px; line-height: 48px; }
+  body.e-medialuna .linea2.dos > span { font-size: 21px; line-height: 22px; }
+  body.e-medialuna .cartel.solo2 .linea2 { top: 24px; }
+  body.e-medialuna .linea2.espera > span { color: #fff; }
+  /* --- reloj: 600 x 620, sin cartel: el resultado va en el centro de vidrio --- */
+  body.e-reloj #lienzo { height: 620px; }
+  body.e-reloj .rueda { left: 20px; top: 36px; width: 560px; height: 560px; }
+  body.e-reloj .cartel { display: none; }
+  body.e-reloj .rueda svg.puntero2 { left: 254px; top: -22px; width: 52px; height: 56px; transform-origin: 26px 7px; }
+  body.e-iconos .linea1 { color: #E4D6FF; }
+  body.e-iconos .linea2.espera > span { color: #BBA6EE; }
+  .vidrio { position: absolute; left: -116px; top: -116px; width: 232px; height: 232px; border-radius: 50%; overflow: hidden; box-sizing: border-box; padding: 0 24px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(circle at 50% 34%, #5A22AE 0%, #35127A 52%, #170636 100%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .14), inset 0 -10px 24px rgba(0, 0, 0, .35); }
+  .vidrio::before { content: ""; position: absolute; left: 14%; right: 14%; top: 4%; height: 34%; border-radius: 50%; background: linear-gradient(rgba(255, 255, 255, .24), rgba(255, 255, 255, 0)); pointer-events: none; }
+  .v1 { position: relative; max-width: 100%; font: 800 30px/33px "Barlow Condensed", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
+  .v1:empty { display: none; }
+  .v2 { position: relative; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 2px;
+    font: italic 900 88px/.92 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .01em; font-variant-numeric: tabular-nums;
+    background: linear-gradient(#FFF3B8 8%, #F7BF2E 55%, #D68C12); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 4px 3px 0;
+    filter: drop-shadow(0 2px 0 rgba(60, 25, 0, .5)); }
+  .v2.res { background: linear-gradient(#fff 45%, #E4E4E8); -webkit-background-clip: text; background-clip: text; }
+</style>
+</head>
+<body>
+<div id="lienzo">
+  <div class="todo" id="todo">
+    <div class="rueda" id="rueda">
+      <svg class="disco" viewBox="0 0 540 540" aria-hidden="true">
+        <defs>
+          <linearGradient id="oro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4B562"/><stop offset=".5" stop-color="#C99042"/><stop offset="1" stop-color="#A9762F"/></linearGradient>
+          <linearGradient id="grafito" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#272B35"/><stop offset=".5" stop-color="#1E2129"/><stop offset="1" stop-color="#181A21"/></linearGradient>
+          <radialGradient id="punto" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#FFF7D8"/><stop offset=".35" stop-color="#F5C443"/><stop offset=".8" stop-color="#C58A1C"/><stop offset="1" stop-color="#7A520E"/></radialGradient>
+          <radialGradient id="clavija" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#FFFCEB"/><stop offset=".45" stop-color="#F1DFA6"/><stop offset=".85" stop-color="#B9944A"/><stop offset="1" stop-color="#6E5524"/></radialGradient>
+          <!-- viñeta de las porciones: más oscuro junto al aro y junto al centro -->
+          <radialGradient id="vineta" cx="270" cy="270" r="229" gradientUnits="userSpaceOnUse">
+            <stop offset=".37" stop-color="#000" stop-opacity=".42"/><stop offset=".47" stop-color="#000" stop-opacity="0"/>
+            <stop offset=".76" stop-color="#000" stop-opacity="0"/><stop offset=".93" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/>
+          </radialGradient>
+          <linearGradient id="anilloOro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAD35A"/><stop offset=".55" stop-color="#F0B02A"/><stop offset="1" stop-color="#C98E1E"/></linearGradient>
+          <radialGradient id="hub" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#1F242E"/><stop offset="1" stop-color="#0F1117"/></radialGradient>
+        </defs>
+        <circle cx="270" cy="276" r="270" fill="#000" opacity=".45"/>
+        <!-- aro: filo dorado y banda grafito -->
+        <circle cx="270" cy="270" r="270" fill="url(#oro)"/>
+        <circle cx="270" cy="270" r="264" fill="url(#grafito)"/>
+        <circle cx="270" cy="270" r="263" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.2"/>
+        <circle cx="270" cy="270" r="232.5" fill="none" stroke="#3A3F4B" stroke-width="1.6"/>
+        <g id="puntos"></g>
+        <g class="giro" id="giro"></g>
+        <!-- centro -->
+        <circle cx="270" cy="270" r="92" fill="#07070A"/>
+        <circle cx="270" cy="270" r="80" fill="url(#hub)" stroke="url(#anilloOro)" stroke-width="9"/>
+        <circle cx="270" cy="270" r="84.5" fill="none" stroke="#5C3F0C" stroke-opacity=".7" stroke-width="1"/>
+        <circle cx="270" cy="270" r="75.5" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1.2"/>
+      </svg>
+      <!-- estilos nuevos: el disco, el centro y el puntero se arman por JS según el estilo (construirDisco) -->
+      <svg class="disco2 solo-n" id="disco2" aria-hidden="true"></svg>
+      <div class="centro2 solo-n" id="centro2"></div>
+      <svg class="puntero2 solo-n" id="puntero2" aria-hidden="true"></svg>
+      <svg class="cand" viewBox="0 0 100 100" aria-hidden="true"><path d="M30 46 V32 C30 10 70 10 70 32 V46" fill="none" stroke="#0B1020" stroke-width="13" stroke-linecap="round"/><path d="M30 46 V32 C30 10 70 10 70 32 V46" fill="none" stroke="#C7CEDB" stroke-width="6" stroke-linecap="round"/><rect x="16" y="44" width="68" height="48" rx="8" fill="#AEB7C8" stroke="#0B1020" stroke-width="3.5"/><circle cx="50" cy="63" r="6.5" fill="#0B1020"/><path d="M50 66 V78" stroke="#0B1020" stroke-width="5" stroke-linecap="round"/></svg>
+      <div class="banda" id="banda"></div>
+      <div class="centro"><img id="papoi" alt="" src="papoi/mascota.png"></div>
+      <svg class="puntero" id="puntero" viewBox="0 0 52 92" aria-hidden="true">
+        <defs>
+          <linearGradient id="pin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset=".45" stop-color="#F4B221"/><stop offset="1" stop-color="#D38E0E"/></linearGradient>
+          <radialGradient id="ojo" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#8A52C8"/><stop offset=".45" stop-color="#3D1270"/><stop offset="1" stop-color="#16062A"/></radialGradient>
+        </defs>
+        <path d="M26 89 Q24.6 89 24 87.2 L3.8 35.2 A24 24 0 1 1 48.2 35.2 L28 87.2 Q27.4 89 26 89 Z" fill="url(#pin)" stroke="#4A2D06" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M7 22 A21 21 0 0 1 45 22" fill="none" stroke="#FFF1B8" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="26" cy="27" r="13.5" fill="#1A0B22"/>
+        <circle cx="26" cy="27" r="11" fill="url(#ojo)"/>
+        <circle cx="22.5" cy="23" r="3" fill="#fff" opacity=".85"/>
+      </svg>
+    </div>
+    <div class="cartel" id="cartel">
+      <!-- placa de los estilos nuevos: iconos (misma forma, en violeta) y medialuna (botón con flechas) -->
+      <svg class="pl-a" viewBox="0 0 504 131" aria-hidden="true">
+        <defs>
+          <linearGradient id="placaA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A1A8C"/><stop offset=".55" stop-color="#2E0F5E"/><stop offset="1" stop-color="#1D0A3F"/></linearGradient>
+          <linearGradient id="filoA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD76A"/><stop offset=".5" stop-color="#F3AE10"/><stop offset="1" stop-color="#B87E09"/></linearGradient>
+        </defs>
+        <path d="M34 6 H470 Q474 6 477 9 L500 36 Q504 40 504 45 V104 Q504 109 500 112 L476 132 Q473 135 468 135 H36 Q31 135 28 132 L4 112 Q0 109 0 104 V45 Q0 40 4 36 L27 9 Q30 6 34 6 Z" fill="#000" opacity=".6"/>
+        <path d="M34 0 H470 Q474 0 477 3 L500 30 Q504 34 504 39 V99 Q504 104 500 107 L476 127 Q473 130 468 130 H36 Q31 130 28 127 L4 107 Q0 104 0 99 V39 Q0 34 4 30 L27 3 Q30 0 34 0 Z" fill="url(#placaA)"/>
+        <path d="M5 33 L28 5 Q30.6 2 34 2 H470 Q473.4 2 476 5 L499 33" fill="none" stroke="#9A66E8" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M0.5 38 L7.5 38 L11 100 L31 120 L27 126 L3.5 106 Q1 103.5 1 100 Z" fill="url(#filoA)"/>
+        <path d="M503.5 38 L496.5 38 L493 100 L473 120 L477 126 L500.5 106 Q503 103.5 503 100 Z" fill="url(#filoA)"/>
+        <path d="M30 127.6 H474" stroke="#C99418" stroke-width="2.2" stroke-opacity=".85"/>
+      </svg>
+      <svg class="pl-b" viewBox="0 0 504 104" aria-hidden="true">
+        <defs>
+          <linearGradient id="placaB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A1A8C"/><stop offset="1" stop-color="#1D0A3F"/></linearGradient>
+          <linearGradient id="filoB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset=".5" stop-color="#F4B221"/><stop offset="1" stop-color="#C98E1E"/></linearGradient>
+        </defs>
+        <rect x="2" y="6" width="500" height="96" rx="48" fill="#000" opacity=".55"/>
+        <rect x="1.2" y="1.2" width="501.6" height="97.6" rx="48.8" fill="url(#placaB)" stroke="#B77CFF" stroke-width="2.4"/>
+        <rect x="62" y="12" width="380" height="75" rx="24" fill="#2A0B58" stroke="url(#filoB)" stroke-width="4.5"/>
+        <path d="M20 34 L38 49.5 L20 65 M38 34 L56 49.5 L38 65 M484 34 L466 49.5 L484 65 M466 34 L448 49.5 L466 65" fill="none" stroke="url(#filoB)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <svg class="pl-g" viewBox="0 0 504 131" aria-hidden="true">
+        <defs>
+          <linearGradient id="placa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#282C39"/><stop offset=".55" stop-color="#1D1F29"/><stop offset="1" stop-color="#15161D"/></linearGradient>
+          <linearGradient id="filo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD76A"/><stop offset=".5" stop-color="#F3AE10"/><stop offset="1" stop-color="#B87E09"/></linearGradient>
+        </defs>
+        <!-- espesor y sombra -->
+        <path d="M34 6 H470 Q474 6 477 9 L500 36 Q504 40 504 45 V104 Q504 109 500 112 L476 132 Q473 135 468 135 H36 Q31 135 28 132 L4 112 Q0 109 0 104 V45 Q0 40 4 36 L27 9 Q30 6 34 6 Z" fill="#000" opacity=".6"/>
+        <path d="M34 0 H470 Q474 0 477 3 L500 30 Q504 34 504 39 V99 Q504 104 500 107 L476 127 Q473 130 468 130 H36 Q31 130 28 127 L4 107 Q0 104 0 99 V39 Q0 34 4 30 L27 3 Q30 0 34 0 Z" fill="url(#placa)"/>
+        <!-- filo claro arriba -->
+        <path d="M5 33 L28 5 Q30.6 2 34 2 H470 Q473.4 2 476 5 L499 33" fill="none" stroke="#4A5164" stroke-width="2" stroke-linejoin="round"/>
+        <!-- detalles dorados: barras en los costados de abajo y línea fina en el borde inferior -->
+        <path d="M0.5 38 L7.5 38 L11 100 L31 120 L27 126 L3.5 106 Q1 103.5 1 100 Z" fill="url(#filo)"/>
+        <path d="M503.5 38 L496.5 38 L493 100 L473 120 L477 126 L500.5 106 Q503 103.5 503 100 Z" fill="url(#filo)"/>
+        <path d="M30 127.6 H474" stroke="#C99418" stroke-width="2.2" stroke-opacity=".85"/>
+      </svg>
+      <div class="txt"><div class="linea1" id="linea1">Ruleta de retos</div><div class="linea2 espera" id="linea2"><span>¡Gírala desde el chat!</span></div></div>
+    </div>
+  </div>
+  <!-- 16 dic · tarjeta 215: barra de carga (escondida si no está encendida); lo escribe aplicarBarra() -->
+  <div class="barra" id="barra" role="progressbar" aria-label="Barra de carga de la ruleta">
+    <div class="b-pista"><div class="b-llena" id="b-llena"></div></div>
+    <div class="b-num" id="b-num"></div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const ID = 'ruleta';
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const P = new URLSearchParams(location.search);
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || P.has('demo') || !!SKX_MU, SONIDO = !SKX_MU && (VISTA ? P.get('sonido') === '1' : P.get('sonido') !== '0');   // 9 dic 2026 · tarjeta 402: en muestra NUNCA hay sonido (ni con ?sonido=1) ni bucle de giros ·   // 24 nov: en ?vista/?demo (vista previa de la app) muda salvo &sonido=1
+  const SIEMPRE = P.get('siempre') === '1' || VISTA;
+  if (P.has('fondo')) document.body.classList.add('fondo-prueba');
+  const $ = (id) => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const lienzo = $('lienzo'), todo = $('todo'), rueda = $('rueda'), papoi = $('papoi');
+  let giro = $('giro'), puntero = $('puntero');   // 24 nov: con un estilo nuevo apuntan al disco y al puntero de ese estilo
+  const PAPOI = 'papoi/mascota.png', PAPOI_FIESTA = 'papoi/papoi-festejando.png';
+  let W = 600, H = 756;   // el lienzo cambia con el estilo
+  let barraAlto = 0;      // 16 dic · tarjeta 215: lo que suma la barra de carga debajo (120 con la barra encendida, 0 si no)
+
+  // ---------- rendimiento: _comun.js es opcional (SKX es `const` de _comun.js, no cuelga de window) ----------
+  const LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const liviano = () => (typeof SKX !== 'undefined' ? !!SKX.liviano : LIV);
+  const oculto = () => document.hidden || (typeof SKX !== 'undefined' && (typeof SKX.oculto === 'function' ? !!SKX.oculto() : !!SKX.oculto));
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const quieto = () => sinMov.matches || liviano();            // sin papelitos, sin entrada animada
+  const sinGiro = () => quieto() || oculto();                  // salta al resultado
+
+  function escalar() {
+    // 16 dic 2026 · tarjeta 48: medida fija 600 × 876 (el estilo más alto, 756, + 120 de la barra de carga). Se centra y NO pasa de su tamaño natural (× lo que el streamer agrande la caja).
+    const HT = H + barraAlto, k = Math.min(innerWidth / W, innerHeight / HT, Math.max(1, Math.min(innerWidth / W, innerHeight / H), Math.min(innerWidth / 600, innerHeight / 876))) || 1;
+    lienzo.style.transform = `translate(${(innerWidth - W * k) / 2}px, ${(innerHeight - HT * k) / 2}px) scale(${k})`;
+  }
+  addEventListener('resize', escalar); escalar();
+
+  // ---------- resorte (como el bloque MOV de los otros overlays) ----------
+  const LIN = CSS.supports('animation-timing-function', 'linear(0, 1)');
+  function resorte(rig, amort) {
+    let x = 0, v = 0, t = 0, calmo = 0; const p = [0], dt = 1 / 480;
+    while (t < 2.5) { for (let i = 0; i < 8; i++) { v += (-rig * (x - 1) - amort * v) * dt; x += v * dt; t += dt; } p.push(+x.toFixed(4)); if (Math.abs(x - 1) < .003 && Math.abs(v) < .03) { if (++calmo > 3) break; } else calmo = 0; }
+    p[p.length - 1] = 1;
+    return { easing: LIN ? 'linear(' + p.join(', ') + ')' : 'cubic-bezier(.2,1.3,.4,1)', duration: Math.round(t * 1000) };
+  }
+  // 25 nov: sin fill (al terminar no queda ninguna animación viva). `fin` = estilos finales que se dejan puestos
+  function anima(el, kf, o, fin) {
+    if (quieto()) { if (fin) Object.assign(el.style, fin); return null; }
+    const a = el.animate(kf, Object.assign({ fill: fin ? 'forwards' : 'none' }, o));
+    if (fin) a.onfinish = () => { Object.assign(el.style, fin); a.cancel(); };
+    return a;
+  }
+
+  // ---------- sonido: tic de clavija y fanfarria, generados (sin archivos) ----------
+  let ac = null;
+  const audio = () => { if (!SONIDO || oculto()) return null; try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); return ac; } catch { return null; } };
+  function tic(fuerza) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1500 + Math.random() * 300, t); o.frequency.exponentialRampToValueAtTime(600, t + .03);
+    g.gain.setValueAtTime(.18 * fuerza, t); g.gain.exponentialRampToValueAtTime(.001, t + .05);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + .06);
+  }
+  function fanfarria() {
+    const a = audio(); if (!a) return;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const t = a.currentTime + i * .1, o = a.createOscillator(), g = a.createGain();
+      o.type = 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + (i === 3 ? .6 : .18));
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + .65);
+    });
+  }
+
+  // ---------- estilos (24 nov 2026) ----------
+  const ESTILOS = ['grafito', 'iconos', 'medialuna', 'reloj'];
+  const MEDIDAS = { grafito: [600, 756], iconos: [600, 756], medialuna: [600, 440], reloj: [600, 620] };
+  let estilo = 'grafito', estPend = null;
+  // geometría de cada estilo nuevo: D = diámetro de la rueda, R = borde de las porciones, RC = borde del centro, aro = [exterior, banda, filo], luces = [radio, cantidad]
+  const GEO = {
+    iconos:    { D: 540, R: 229, RC: 64,  aro: [270, 258, 232.5], luces: [245, 16], isz: [104, 76, 50], tmax: 38 },
+    medialuna: { D: 580, R: 254, RC: 112, aro: [290, 277, 256.5], luces: [266, 22], isz: [100, 84, 58], tmax: 32 },
+    reloj:     { D: 560, R: 244, RC: 126, aro: [280, 267, 246.5], luces: [256, 20], isz: [82, 68, 48], tmax: 34 },
+  };
+  // íconos: el set fijo y, si el segmento no trae `icono`, la palabra clave del texto (si no hay, estrella)
+  const ICONOS = ['puntos', 'baile', 'construir', 'skin', 'canta', 'grita', 'ejercicio', 'pico', 'regalo', 'estrella', 'corona', 'mando',
+    'microfono', 'musica', 'corazon', 'fuego', 'rayo', 'trofeo', 'diamante', 'diana', 'camara', 'comida', 'bebida', 'risa', 'susto', 'pregunta', 'reloj', 'calavera', 'fantasma', 'cohete', 'escudo', 'luna', 'sol', 'gato', 'pulgar', 'aplauso', 'beso', 'ojo', 'candado', 'bomba'];   // 16 dic · tarjeta 616: + 28
+  const ICONO_SVG = new Set(['puntos', 'pico', 'regalo', 'corona', 'mando', 'microfono', 'musica', 'corazon', 'fuego', 'rayo', 'trofeo', 'diamante', 'diana', 'camara', 'comida', 'bebida', 'risa', 'susto', 'pregunta', 'reloj', 'calavera', 'fantasma', 'cohete', 'escudo', 'luna', 'sol', 'gato', 'pulgar', 'aplauso', 'beso', 'ojo', 'candado', 'bomba']);   // el resto es arte recortado (.webp)
+  // 2 dic · imagen propia de un premio: misma forma que valida config-overlays.js (IMAGEN_PROPIA); otra cosa se ignora
+  const IMAGEN_PROPIA = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/skalix-imagenes\/[a-f0-9]{24}\/[a-f0-9]{16}\.(png|webp|gif|jpg)$/;
+  const imagenDe = (v) => (typeof v === 'string' && v.length <= 500 && IMAGEN_PROPIA.test(v) ? v : undefined);
+  // 2 dic · degradé de un gajo con color propio: de más oscuro (borde del centro) al color pleno (borde de afuera), como n-vio; los claros se oscurecen menos
+  const oscurecer = (h, f) => { const n = parseInt(h.slice(1), 16); const x = (v) => Math.round(v * f).toString(16).padStart(2, '0'); return '#' + x(n >> 16) + x((n >> 8) & 255) + x(n & 255); };
+  const PALABRAS = [[/\bx\s?2\b|puntos?/i, 'puntos'], [/bail/i, 'baile'], [/constru/i, 'construir'], [/skin/i, 'skin'], [/cant/i, 'canta'],
+    [/grit|\bgg\b/i, 'grita'], [/sentadill|flexi[oó]n|flexiones/i, 'ejercicio'], [/pico/i, 'pico']];
+  const iconoDe = (s) => (ICONOS.includes(s.icono) ? s.icono : ((PALABRAS.find(([r]) => r.test(s.texto)) || [])[1] || 'estrella'));
+  const iconoUrl = (k) => 'img/ruleta/' + k + (ICONO_SVG.has(k) ? '.svg' : '.webp');
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function ponerEstilo(e) {
+    if (!ESTILOS.includes(e)) e = 'grafito';
+    if (e === estilo && (e === 'grafito' || giro.id === 'giro2')) return;
+    if (girando) { estPend = e; return; }   // en pleno giro no se cambia la rueda: se aplica al terminar
+    estPend = null; estilo = e;
+    const cl = document.body.classList;
+    cl.remove('e-n', 'e-iconos', 'e-medialuna', 'e-reloj');
+    if (e !== 'grafito') cl.add('e-n', 'e-' + e);
+    [W, H] = MEDIDAS[e]; lienzo.style.width = W + 'px'; lienzo.style.height = (H + barraAlto) + 'px'; $('barra').style.top = (H + 6) + 'px'; escalar();
+    if (e === 'grafito') { giro = $('giro'); puntero = $('puntero'); }
+    else { construirDisco(); giro = $('giro2'); puntero = $('puntero2'); }
+    if (e === 'reloj' && muestra) ultimo = null;
+    if (segs.length) {
+      armar(segs.map((s) => ({ texto: s.texto, color: s.color, icono: s.icono, imagen: s.imagen })));
+      if (!(ultimo && mostrarResultado(ultimo))) reposo();
+    }
+    if (visible && e === 'reloj') pintarReloj();
+  }
+
+  // el disco de un estilo nuevo: aro, luces, grupo que gira, centro y puntero
+  function construirDisco() {
+    const g = GEO[estilo], D = g.D, c = D / 2, [ro, rb, rf] = g.aro, [rl, nl] = g.luces, rc = g.RC;
+    const d2 = $('disco2'); d2.setAttribute('viewBox', `0 0 ${D} ${D}`);
+    let luces = '';
+    for (let i = 0; i < nl; i++) {
+      const a = (i / nl) * 2 * Math.PI - Math.PI / 2 + Math.PI / nl, x = (c + rl * Math.cos(a)).toFixed(1), y = c + rl * Math.sin(a);
+      luces += `<circle cx="${x}" cy="${(y + 1.3).toFixed(1)}" r="7" fill="#000" opacity=".5"/><circle cx="${x}" cy="${y.toFixed(1)}" r="6.6" fill="url(#n-punto)"/><circle class="luz" cx="${x}" cy="${y.toFixed(1)}" r="5" style="--i:${i};--p:${i % 2}"/>`;
+    }
+    let centro = '';
+    if (estilo === 'iconos') centro = `<circle cx="${c}" cy="${c}" r="${rc + 4}" fill="#0E0322"/><circle cx="${c}" cy="${c}" r="${rc - 8}" fill="url(#n-hub)" stroke="url(#n-filo)" stroke-width="9"/><circle cx="${c}" cy="${c}" r="${rc - 12.5}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.2"/>`;
+    else if (estilo === 'medialuna') {
+      centro = `<circle cx="${c}" cy="${c}" r="${rc}" fill="url(#n-hub)"/>`;
+      for (let i = 0; i < 12; i++) { const a = -Math.PI + (i + .5) * Math.PI / 12; centro += `<line x1="${c}" y1="${c}" x2="${(c + (rc - 3) * Math.cos(a)).toFixed(1)}" y2="${(c + (rc - 3) * Math.sin(a)).toFixed(1)}" stroke="#8D4DE0" stroke-opacity=".28" stroke-width="3"/>`; }
+      centro += `<circle cx="${c}" cy="${c}" r="${rc}" fill="none" stroke="url(#n-filo)" stroke-width="4"/>`;
+    } else centro = `<circle cx="${c}" cy="${c}" r="${rc}" fill="#0E0322"/><circle cx="${c}" cy="${c}" r="${rc - 5}" fill="none" stroke="url(#n-filo)" stroke-width="9"/><circle cx="${c}" cy="${c}" r="${rc - 11}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.2"/>`;
+    const k0 = (rc / g.R).toFixed(2), k1 = ((rc + 22) / g.R).toFixed(2);
+    d2.innerHTML = `<defs>
+      <radialGradient id="n-vio" cx="${c}" cy="${c}" r="${g.R}" gradientUnits="userSpaceOnUse"><stop offset="${k0}" stop-color="#4A1596"/><stop offset="1" stop-color="#7230D6"/></radialGradient>
+      <radialGradient id="n-oro" cx="${c}" cy="${c}" r="${g.R}" gradientUnits="userSpaceOnUse"><stop offset="${k0}" stop-color="#E3A01C"/><stop offset="1" stop-color="#FFC63A"/></radialGradient>
+      <radialGradient id="n-ter" cx="${c}" cy="${c}" r="${g.R}" gradientUnits="userSpaceOnUse"><stop offset="${k0}" stop-color="#8A3AE0"/><stop offset="1" stop-color="#A55CF0"/></radialGradient>
+      <linearGradient id="n-aro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset=".5" stop-color="#F4B221"/><stop offset="1" stop-color="#B8790F"/></linearGradient>
+      <linearGradient id="n-filo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAD35A"/><stop offset=".55" stop-color="#F0B02A"/><stop offset="1" stop-color="#C98E1E"/></linearGradient>
+      <radialGradient id="n-punto" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#FFF7D8"/><stop offset=".35" stop-color="#F5C443"/><stop offset=".8" stop-color="#C58A1C"/><stop offset="1" stop-color="#7A520E"/></radialGradient>
+      <radialGradient id="n-hub" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#3A1378"/><stop offset="1" stop-color="#12042A"/></radialGradient>
+      <radialGradient id="n-banda" cx="${c}" cy="${c}" r="${rb}" gradientUnits="userSpaceOnUse"><stop offset=".86" stop-color="#2B0B58"/><stop offset="1" stop-color="#4A1A9A"/></radialGradient>
+      <radialGradient id="n-glow" cx="${c}" cy="${c}" r="${c + 18}" gradientUnits="userSpaceOnUse"><stop offset="${(c / (c + 18)).toFixed(3)}" stop-color="#B25CFF" stop-opacity=".7"/><stop offset="1" stop-color="#A046FF" stop-opacity="0"/></radialGradient>
+      <radialGradient id="n-vin" cx="${c}" cy="${c}" r="${g.R}" gradientUnits="userSpaceOnUse"><stop offset="${k0}" stop-color="#000" stop-opacity=".3"/><stop offset="${k1}" stop-color="#000" stop-opacity="0"/><stop offset=".86" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
+    </defs>
+    <circle cx="${c}" cy="${c}" r="${c + 18}" fill="url(#n-glow)"/>
+    <circle cx="${c}" cy="${c + 6}" r="${ro}" fill="#000" opacity=".45"/>
+    <circle cx="${c}" cy="${c}" r="${ro}" fill="url(#n-aro)"/>
+    <circle cx="${c}" cy="${c}" r="${ro - .6}" fill="none" stroke="#5A3304" stroke-opacity=".8" stroke-width="1.4"/>
+    <circle cx="${c}" cy="${c}" r="${ro - 3}" fill="none" stroke="#FFF3B8" stroke-opacity=".85" stroke-width="2.4"/>
+    <circle cx="${c}" cy="${c}" r="${rb + 2}" fill="none" stroke="#8A5608" stroke-opacity=".9" stroke-width="3"/>
+    <circle cx="${c}" cy="${c}" r="${rb}" fill="url(#n-banda)"/>
+    <circle cx="${c}" cy="${c}" r="${rb - 1}" fill="none" stroke="#B26BFF" stroke-opacity=".55" stroke-width="1.6"/>
+    <circle cx="${c}" cy="${c}" r="${rf}" fill="none" stroke="#F0B02A" stroke-opacity=".8" stroke-width="2"/>
+    ${luces}
+    <g class="giro" id="giro2" style="transform-origin:${c}px ${c}px"></g>
+    ${centro}`;
+    // el centro: la estrella (iconos) o el vidrio con el reloj (reloj)
+    $('centro2').innerHTML = estilo === 'iconos' ? '<img alt="" src="img/ruleta/estrella.webp">' : estilo === 'reloj' ? '<div class="vidrio"><div class="v1" id="v1"></div><div class="v2" id="v2"></div></div>' : '';
+    // el puntero: neón (iconos y reloj apuntan hacia abajo; la medialuna, hacia arriba)
+    const pu = $('puntero2');
+    pu.setAttribute('viewBox', estilo === 'medialuna' ? '0 0 64 60' : '0 0 60 64');
+    const tri = estilo === 'medialuna' ? ['M32 4 L60 56 H4 Z', 'M32 17 L50 50 H14 Z'] : ['M5 8 H55 L30 58 Z', 'M13 13 H47 L30 46 Z'];
+    pu.innerHTML = `<defs><linearGradient id="n-pin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset=".5" stop-color="#F4B221"/><stop offset="1" stop-color="#D38E0E"/></linearGradient></defs>
+      <path d="${tri[0]}" fill="url(#n-pin)" stroke="#C79BFF" stroke-width="5" stroke-linejoin="round"/><path d="${tri[1]}" fill="#FFF1B8" opacity=".38"/>`;
+  }
+
+  // reparte el texto en 1-4 líneas y escoge la que deja la letra más grande; si la letra queda chica, el ícono se achica
+  function ajustarBloque(texto, bw, bh, isz0, tmax) {
+    const tk = texto.split(/\s+/).filter(Boolean);
+    let isz = isz0, mejor = null;
+    for (let it = 0; it < 5; it++) {
+      mejor = null; const cand = [];
+      for (let k = 1; k <= Math.min(4, tk.length); k++) {
+        const ls = repartir(tk, k), mw = Math.max(...ls.map((l) => ancho(l, 100))) / 100;
+        const fs = Math.min(tmax, bw / mw, (bh - isz - 3) / (k * .9));
+        cand.push({ ls, fs, k });
+        if (!mejor || fs > mejor.fs + .6) mejor = { ls, fs, k };
+      }
+      const dos = cand.find((c) => c.k === 2);   // como en el diseño: 2 líneas apiladas si no cuesta más del 15 % de letra
+      if (dos && mejor.k === 1 && dos.fs >= mejor.fs * .85) mejor = dos;
+      if (mejor.fs >= 15 || isz <= 26) break;
+      isz = Math.round(isz * .82);
+    }
+    return { isz, ls: mejor.ls, k: mejor.k, fs: Math.max(mejor.fs, 9) };
+  }
+
+  // la rueda de un estilo nuevo: porciones violeta y doradas (o el `color` del segmento), ícono arriba del texto
+  function armarNuevo(lista) {
+    segs = lista.slice(0, 12);
+    const g = GEO[estilo], n = segs.length, paso = 2 * Math.PI / n, c = g.D / 2, prof = g.R - g.RC;
+    const P = (a, r) => [c + r * Math.cos(a), c + r * Math.sin(a)];
+    const vertical = n <= 8;                                  // hasta 8: al frenar se enderezan; con más, quedan a lo largo de la porción
+    const rEf = (g.R + g.RC) / 2 - prof * .1, chord = 2 * rEf * Math.sin(Math.PI / n) * .92;
+    fuenteM = 'italic 900';
+    const chordM = 2 * ((g.R + g.RC) / 2) * Math.sin(Math.PI / n) * .94;   // ancho a mitad de la porción
+    const bw = vertical ? Math.min(chordM, prof - 14, 190) : chord, bh = vertical ? Math.min(prof - 8, Math.max(chordM * 1.2, 80)) : prof - 10;
+    const isz0 = g.isz[n <= 4 ? 0 : n <= 8 ? 1 : 2];
+    giro.innerHTML = ''; etiquetas = [];
+    let porciones = '', rayas = '', bloques = '', degs = '';
+    const rm = (g.R + g.RC) / 2 + 2;
+    // la letra de todas las porciones queda parecida (como en el diseño): ninguna pasa del 140 % de la más chica
+    const AJ = segs.map((s) => ajustarBloque(String(s.texto || '').trim(), bw, bh, isz0, g.tmax)), fmin = Math.min(...AJ.map((a) => a.fs));
+    AJ.forEach((a) => { a.fs = Math.min(a.fs, Math.max(fmin * 1.4, 12)); });
+    segs.forEach((s, i) => {
+      const a0 = -Math.PI / 2 - paso / 2 + i * paso, a1 = a0 + paso, am = (a0 + a1) / 2;
+      const [x0, y0] = P(a0, g.R), [x1, y1] = P(a1, g.R), [x2, y2] = P(a1, g.RC - 6), [x3, y3] = P(a0, g.RC - 6);
+      const d = `M${x3.toFixed(1)} ${y3.toFixed(1)} L${x0.toFixed(1)} ${y0.toFixed(1)} A${g.R} ${g.R} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} A${g.RC - 6} ${g.RC - 6} 0 0 0 ${x3.toFixed(1)} ${y3.toFixed(1)} Z`;
+      let fondo = s.color || (n % 2 === 1 && i === n - 1 ? 'url(#n-ter)' : i % 2 === 0 ? 'url(#n-vio)' : 'url(#n-oro)');
+      if (s.color) { degs += `<radialGradient id="n-s${i}" cx="${c}" cy="${c}" r="${g.R}" gradientUnits="userSpaceOnUse"><stop offset="${(g.RC / g.R).toFixed(2)}" stop-color="${oscurecer(s.color, lum(s.color) > 170 ? .8 : .66)}"/><stop offset="1" stop-color="${s.color}"/></radialGradient>`; fondo = `url(#n-s${i})`; }   // 2 dic
+      porciones += `<g><path d="${d}" fill="${fondo}"/><path class="gana" d="${d}" fill="#fff"/></g>`;
+      const [xa, ya] = P(a0, g.RC), [xb, yb] = P(a0, g.R);
+      rayas += `<line x1="${xa.toFixed(1)}" y1="${ya.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${yb.toFixed(1)}" stroke="#FFE7A6" stroke-opacity=".5" stroke-width="2.4"/>`;
+      // bloque: ícono arriba, texto abajo, centrado en (0,0) del grupo
+      const texto = String(s.texto || '').trim(), ic = iconoDe({ texto, icono: s.icono }), ajuste = AJ[i];
+      const lh = ajuste.fs * .9, alto = ajuste.isz + 3 + ajuste.k * lh, top = -alto / 2, oscuro = !!s.color && lum(s.color) > 170;
+      let tx = '';
+      ajuste.ls.forEach((l, j) => {
+        const w = ancho(l, ajuste.fs), y = top + ajuste.isz + 3 + j * lh + lh * .82;
+        tx += `<tspan x="0" y="${y.toFixed(1)}"${w > bw ? ` textLength="${bw.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(l)}</tspan>`;
+      });
+      const [px, py] = P(am, rm);
+      bloques += `<g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})"><g class="rot2" data-deg="${(am * 180 / Math.PI).toFixed(2)}">`
+        + `<image href="${esc(s.imagen || iconoUrl(ic))}"${s.imagen ? ` data-fb="${iconoUrl(ic)}"` : ''} x="${(-ajuste.isz / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${ajuste.isz}" height="${ajuste.isz}" preserveAspectRatio="xMidYMid meet"/>`
+        + `<text class="seg-n${oscuro ? ' osc' : ''}" text-anchor="middle" style="font-size:${ajuste.fs.toFixed(1)}px;stroke-width:${Math.max(2.6, ajuste.fs * .13).toFixed(1)}px">${tx}</text></g></g>`;
+      new Image().src = iconoUrl(ic);
+    });
+    giro.innerHTML = (degs ? `<defs>${degs}</defs>` : '') + porciones + `<circle cx="${c}" cy="${c}" r="${g.R}" fill="url(#n-vin)" pointer-events="none"/>` + rayas
+      + `<circle cx="${c}" cy="${c}" r="${g.R + 1}" fill="none" stroke="#1B0838" stroke-width="3"/><g>${bloques}</g>`;
+    // 2 dic · si la imagen propia no carga, el hueco vuelve solo al dibujo
+    giro.querySelectorAll('image[data-fb]').forEach((im) => im.addEventListener('error', () => { im.setAttribute('href', im.getAttribute('data-fb')); im.removeAttribute('data-fb'); }, { once: true }));
+    giro.querySelectorAll('.rot2').forEach((el) => etiquetas.push({ el, deg: parseFloat(el.dataset.deg), x: 0 }));
+    UPRIGHT = vertical; fuenteM = '800';
+    angulo = 0; dibujarAngulo(); orientarN(false, false);
+  }
+  let UPRIGHT = true;
+  // orienta los bloques: girando, a lo largo del radio; quieta, derechos (hasta 8 porciones) o a lo largo de la porción sin quedar cabeza abajo (9-12)
+  function orientarN(animado, girandoAhora) {
+    rueda.classList.toggle('sin-anim', !animado);
+    etiquetas.forEach((e) => {
+      let t = e.deg + 90;
+      if (!girandoAhora) {
+        if (UPRIGHT) t = -angulo;
+        else if (Math.cos((t + angulo) * Math.PI / 180) < -.02) t += 180;
+      }
+      e.x = t + 360 * Math.round((e.x - t) / 360);
+      e.el.style.transform = `rotate(${e.x}deg)`;
+    });
+  }
+
+  // ---------- armar la rueda ----------
+  // colores medidos de la imagen elegida (el del centro de cada porción)
+  const COLORES = ['#EC5A47', '#05B35A', '#F9700F', '#770CDC', '#00CDB8', '#DB10CB', '#F3AF14', '#2D6FE4'];
+  const R = 229, RC = 88, C = 270, R_TXT0 = 98, R_TXT1 = 221;
+  let segs = [], etiquetas = [];
+  const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000; };
+  const pt = (a, r) => [C + r * Math.cos(a), C + r * Math.sin(a)];
+  // medir texto con canvas (antes de que esté en el SVG)
+  const cv = document.createElement('canvas').getContext('2d');
+  let fuenteM = '800';   // 24 nov: los estilos nuevos miden con 900 cursiva
+  const ancho = (t, fs) => { cv.font = `${fuenteM} ${fs}px "Barlow Condensed"`; return cv.measureText(t.toUpperCase()).width; };
+  // reparte las palabras en k líneas, la más ancha lo más angosta posible
+  function repartir(tk, k) {
+    const n = tk.length, memo = new Map(), w = (i, j) => ancho(tk.slice(i, j).join(' '), 100);
+    const mejor = (i, kk) => {
+      if (kk === 1) return { m: w(i, n), l: [tk.slice(i).join(' ')] };
+      const clave = i * 10 + kk; if (memo.has(clave)) return memo.get(clave);
+      let best = null;
+      for (let j = i + 1; j <= n - kk + 1; j++) { const q = mejor(j, kk - 1), m = Math.max(w(i, j), q.m); if (!best || m < best.m) best = { m, l: [tk.slice(i, j).join(' '), ...q.l] }; }
+      memo.set(clave, best); return best;
+    };
+    return mejor(0, k).l;
+  }
+  function armarGrafito(lista) {
+    segs = lista.slice(0, 12);
+    const n = segs.length, paso = 2 * Math.PI / n, largo = R_TXT1 - R_TXT0;
+    giro.innerHTML = ''; etiquetas = [];
+    segs.forEach((s, i) => {
+      // el segmento 0 queda centrado arriba (bajo el puntero, que está a -90°)
+      const a0 = -Math.PI / 2 - paso / 2 + i * paso, a1 = a0 + paso;
+      const color = s.color || COLORES[i % COLORES.length];
+      const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [x2, y2] = pt(a1, RC - 6), [x3, y3] = pt(a0, RC - 6);
+      const d = `M${x3} ${y3} L${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${RC - 6} ${RC - 6} 0 0 0 ${x3} ${y3} Z`;
+      const g = document.createElementNS(NS, 'g');
+      g.innerHTML = `<path d="${d}" fill="${color}"/><path class="gana" d="${d}" fill="#fff"/>`;
+      // el texto, a lo largo del radio y centrado en la porción; una o dos líneas
+      const am = (a0 + a1) / 2, deg = am * 180 / Math.PI, texto = String(s.texto || '').trim();
+      const grueso = Math.max(Math.PI * 2 * 160 / n - 16, 20);   // lo que entra de ancho en el medio de la porción
+      const MAX = 35, APRIETA = .86;   // se aprieta hasta 86 % antes de achicar la letra
+      const tam = (l) => Math.min(MAX, largo / (ancho(l, 100) / 100) / APRIETA);
+      let lineas = [texto], fs = tam(texto);
+      const cortes = [...texto.matchAll(/ /g)].map((m) => m.index);
+      if ((fs < MAX - .5 || ancho(texto, fs) > largo) && cortes.length) {   // en dos líneas (si no, iría apretada), como "SIN / CONSTRUIR" en la imagen
+        const k = cortes.reduce((b, c) => Math.abs(c - texto.length / 2) < Math.abs(b - texto.length / 2) ? c : b, cortes[0]);
+        const dos = [texto.slice(0, k), texto.slice(k + 1)];
+        const fs2 = Math.min(33, ...dos.map(tam));
+        if (Math.min(...dos.map((l) => l.length)) >= 3 && fs2 >= fs - 2.5) { lineas = dos; fs = fs2; }
+      }
+      fs = Math.min(fs, (grueso / lineas.length) / .82);
+      // 25 nov · textos largos (hasta 40 caracteres): si con 1-2 líneas la letra queda chica, se prueba con 3 o 4 (más grande, sin salirse de la porción).
+      // Los textos cortos no pasan por acá: se ven igual que en el prototipo.
+      if (fs < 24) {
+        const trozos = texto.split(/\s+/).filter(Boolean).flatMap((w) => w.match(/.{1,12}/g) || []);
+        for (let k = 2; k <= Math.min(4, trozos.length); k++) {
+          const ls = repartir(trozos, k), fk = Math.min(33, ...ls.map(tam), (grueso / ls.length) / .82);
+          if (fk > fs + 1) { fs = fk; lineas = ls; }
+        }
+      }
+      const claro = lum(color) > 135;
+      const gg = document.createElementNS(NS, 'g');
+      gg.setAttribute('transform', `translate(${C} ${C}) rotate(${deg}) translate(${(R_TXT0 + R_TXT1) / 2} 0)`);
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('class', 'seg-txt rot' + (claro ? '' : ' claro'));
+      t.setAttribute('text-anchor', 'middle'); t.setAttribute('fill', claro ? '#141019' : '#fff');
+      t.style.fontSize = fs.toFixed(1) + 'px';
+      const alto = fs * .86;
+      lineas.forEach((l, k) => {
+        const ts = document.createElementNS(NS, 'tspan');
+        ts.setAttribute('x', 0); ts.setAttribute('y', ((k - (lineas.length - 1) / 2) * alto + fs * .35).toFixed(1));
+        ts.textContent = l; t.appendChild(ts);
+        const w = ancho(l, fs); if (w > largo) { ts.setAttribute('textLength', largo.toFixed(1)); ts.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+      });
+      gg.appendChild(t); g.appendChild(gg); giro.appendChild(g);
+      etiquetas.push({ t, deg });
+    });
+    // viñeta, divisiones y clavijas
+    giro.insertAdjacentHTML('beforeend', `<circle cx="${C}" cy="${C}" r="${R}" fill="url(#vineta)" pointer-events="none"/>`);
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 - paso / 2 + i * paso, [xa, ya] = pt(a, RC), [xb, yb] = pt(a, R), [xp, yp] = pt(a, 224.5);
+      giro.insertAdjacentHTML('beforeend', `<line x1="${xa}" y1="${ya}" x2="${xb}" y2="${yb}" stroke="#0B0A10" stroke-opacity=".7" stroke-width="2.6"/>`);
+      giro.insertAdjacentHTML('beforeend', `<circle cx="${xp}" cy="${yp + 1.2}" r="5.4" fill="#000" opacity=".45"/><circle cx="${xp}" cy="${yp}" r="5" fill="url(#clavija)"/>`);
+    }
+    giro.insertAdjacentHTML('beforeend', `<circle cx="${C}" cy="${C}" r="${R + 1}" fill="none" stroke="#07080B" stroke-width="3"/>`);
+    angulo = 0; dibujarAngulo(); orientar(false);
+  }
+  const armar = (lista) => (estilo === 'grafito' ? armarGrafito(lista) : armarNuevo(lista));
+  // las etiquetas que quedarían cabeza abajo se dan vuelta (solo con la rueda quieta)
+  function orientar(animado) {
+    if (estilo !== 'grafito') return orientarN(animado, false);
+    rueda.classList.toggle('sin-anim', !animado);
+    etiquetas.forEach(({ t, deg }) => { const a = (deg + angulo) * Math.PI / 180; t.classList.toggle('vuelta', Math.cos(a) < -.02); });
+  }
+  // los 16 puntos dorados del aro
+  (() => {
+    const L = $('puntos'), n = 16;   // a mitad de la banda
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI - Math.PI / 2 + Math.PI / n, [x, y] = pt(a, 248);
+      L.insertAdjacentHTML('beforeend', `<circle cx="${x}" cy="${y + 1.3}" r="6" fill="#000" opacity=".5"/><circle cx="${x}" cy="${y}" r="5.6" fill="url(#punto)"/><circle class="luz" cx="${x}" cy="${y}" r="4.2" style="--i:${i};--p:${i % 2}"/>`);
+    }
+  })();
+
+  // ---------- el reloj del estilo «reloj» (24 nov) ----------
+  // `proximo` = epoch ms del próximo giro posible (lo manda el motor en /ruleta/estado, y a veces en el aviso del giro); null = sin espera.
+  // Como mucho 1 setTimeout por segundo, y solo mientras hay cuenta, el overlay se ve y la pestaña no está oculta.
+  let proximo = null, relojLibre = true, relojT = 0, relojFijo = false;
+  const siempre = () => SIEMPRE || barraOn() || (estilo === 'reloj' && proximo != null);   // 16 dic · tarjeta 215: con la barra de carga la rueda queda a la vista   // con reloj en marcha queda a la vista aunque nadie gire
+  const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), p = (x) => String(x).padStart(2, '0'); return (h ? h + ':' : '') + p(m) + ':' + p(t % 60); };
+  // línea chica del vidrio: arranca en `tam` y se achica hasta entrar en 1 línea (mínimo 15 px; después «…»)
+  function ponerV1(texto, tam) {
+    const e = $('v1'); if (!e) return;
+    e.textContent = texto; let fs = tam; e.style.fontSize = fs + 'px'; e.style.lineHeight = (fs * 1.1).toFixed(1) + 'px';
+    while (fs > 15 && e.scrollWidth > e.clientWidth + 1) { fs -= 1; e.style.fontSize = fs + 'px'; e.style.lineHeight = (fs * 1.1).toFixed(1) + 'px'; }
+  }
+  // texto grande del vidrio: arranca en `tam` y baja hasta que entre en 3 líneas sin partir palabras
+  function ponerV2(texto, tam, res) {
+    const e = $('v2'); if (!e) return;
+    e.classList.toggle('res', !!res); e.textContent = texto;
+    let fs = tam; e.style.fontSize = fs + 'px';
+    while (fs > 15 && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > fs * .92 * 3 + 8)) { fs -= 2; e.style.fontSize = fs + 'px'; }
+  }
+  function pintarReloj() {
+    clearTimeout(relojT);
+    if (estilo !== 'reloj' || !relojLibre || !$('v2')) return;
+    const falta = relojFijo ? 45000 : proximo == null ? 0 : proximo - Date.now();   // ?vista quieto: 00:45 fijo
+    if (proximo != null && falta > 0) {
+      ponerV1('Próximo giro', 30); ponerV2(mmss(falta), 88, false);
+      if (!relojFijo && visible && !oculto()) relojT = setTimeout(pintarReloj, falta - (Math.ceil(falta / 1000) - 1) * 1000 + 15);
+    } else { ponerV1('', 26); ponerV2('¡Gira ya!', 62, false); }   // en 0 o sin espera
+  }
+  document.addEventListener('visibilitychange', pintarReloj);
+
+  // ---------- textos del cartel ----------
+  const linea1 = (quien, resto) => { if (estilo === 'reloj') { ponerV1('@' + quien + ' ' + resto, 26); return; } $('cartel').classList.remove('solo2'); const l = $('linea1'); l.textContent = ''; const b = document.createElement('b'); b.textContent = '@' + quien; l.appendChild(b); l.appendChild(document.createTextNode(' ' + resto)); };
+  const POR_TXT = { regalo: 'con un regalo', puntos: 'con puntos', bits: 'con bits', comando: 'con el comando' };
+  const textoPor = (por) => { const k = String(por || '').trim().slice(0, 30); if (!k || k === 'app') return '¡Suerte!'; return POR_TXT[k.toLowerCase()] || 'con ' + k; };
+  // la línea grande: se achica si no entra (sin cortar el reto)
+  function poner2(texto, espera) {
+    if (estilo === 'reloj') return ponerV2(texto, espera ? 44 : 58, !espera);
+    const l2 = $('linea2'), s = l2.firstElementChild;
+    l2.classList.toggle('espera', !!espera);
+    l2.classList.remove('dos'); s.textContent = texto; s.style.fontSize = '';
+    const max = l2.clientWidth - 12, w = s.scrollWidth;   // la cursiva se sale un poco por la derecha
+    // 25 nov · resultado largo: primero se achica hasta ~70 % (38 px); si aun así no entra, 2 líneas (CSS .dos) y recién ahí «…». Los cortos no cambian.
+    const base = parseFloat(getComputedStyle(l2).fontSize) || 54;   // 54 en grafito e iconos (idéntico a antes); 44 en medialuna
+    if (w > max) { const f = base * max / w; if (f >= base * .7) s.style.fontSize = f.toFixed(1) + 'px'; else l2.classList.add('dos'); }
+  }
+  function ponerEspera() {
+    if (estilo === 'reloj') { pintarReloj(); return; }
+    if (estilo === 'medialuna') { $('linea1').textContent = ''; $('cartel').classList.add('solo2'); poner2('¡Gira desde el chat!', true); return; }
+    $('linea1').textContent = 'Ruleta de retos'; poner2('¡Gírala desde el chat!', true);
+  }
+
+  // ---------- girar ----------
+  // El giro es UNA animación CSS de transform con la curva del prototipo (easeOutQuart: 1 - (1 - x)^4), muestreada en linear().
+  // Sin linear() (Chrome viejo) cae a cubic-bezier(.25, 1, .5, 1), que es casi igual.
+  const FRENO = (() => { if (!LIN) return 'cubic-bezier(.25,1,.5,1)'; const p = []; for (let i = 0; i <= 160; i++) p.push((1 - Math.pow(1 - i / 160, 4)).toFixed(4)); return 'linear(' + p.join(', ') + ')'; })();
+  let angulo = 0, girando = false, flap = null;
+  const dibujarAngulo = () => { giro.style.transform = `rotate(${angulo}deg)`; };
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // el puntero se golpea con cada clavija y vuelve (decae como el del prototipo, ~.84 por cuadro)
+  function golpe(f) {
+    if (flap) flap.cancel();
+    flap = puntero.animate([{ transform: `rotate(${-f}deg)` }, { transform: `rotate(${-f * .37}deg)`, offset: .33 }, { transform: `rotate(${-f * .135}deg)`, offset: .66 }, { transform: 'rotate(0deg)' }], { duration: 300, easing: 'linear' });
+    flap.onfinish = () => { flap = null; };
+  }
+
+  function girarRueda(res, g) {
+    return new Promise((listo) => {
+      const n = segs.length, p = 360 / n;
+      // dónde tiene que quedar: res bajo el puntero, con un corrimiento al azar dentro del segmento (nunca en la raya)
+      const dentro = sinGiro() ? 0 : (Math.random() - .5) * p * .7;
+      const base = ((angulo % 360) + 360) % 360;
+      const destino = -res * p + dentro;
+      let delta = ((destino - base) % 360 + 360) % 360;
+      const ini = angulo;
+      if (sinGiro()) { angulo = ini + delta; dibujarAngulo(); return listo(false); }
+      delta += 360 * (5 + Math.floor(Math.random() * 2));
+      const dur = Number.isFinite(g.duracionMs) && g.duracionMs >= 500 ? Math.min(g.duracionMs, 30000) : 6200 + Math.random() * 900;
+      const fin = ini + delta;
+      giro.style.transform = `rotate(${fin}deg)`;
+      const a = giro.animate([{ transform: `rotate(${ini}deg)` }, { transform: `rotate(${fin}deg)` }], { duration: dur, easing: FRENO, fill: 'none' });
+      // cada clavija que pasa golpea el puntero (y suena): se calcula cuándo con la misma curva y se corrige con el reloj de la animación
+      let k = Math.floor((ini + p / 2) / p) + 1, timer = 0, vivo = true;
+      const siguiente = () => {
+        if (!vivo) return;
+        const e = (k * p - p / 2 - ini) / delta;
+        if (e >= 1) return;
+        const x = LIN ? 1 - Math.pow(1 - e, .25) : e;   // (con bezier el aviso es aproximado)
+        const espera = x * dur - (a.currentTime || 0);
+        if (espera < -80) { k++; return siguiente(); }   // el hilo se atrasó: se salta ese tic en vez de juntarlos
+        timer = setTimeout(() => { const vel = 1 - x; golpe(Math.min(26, 9 + vel * 28)); tic(.4 + vel * .6); k++; siguiente(); }, Math.max(0, espera));
+      };
+      siguiente();
+      const termino = () => { vivo = false; clearTimeout(timer); angulo = ((fin % 360) + 360) % 360; dibujarAngulo(); listo(true); };
+      a.onfinish = termino; a.oncancel = termino;
+    });
+  }
+
+  const grupos = () => [...giro.children].filter((x) => x.tagName === 'g');
+  function marcar(res, clase) { grupos().forEach((x, i) => { x.classList.remove('gano', 'fijo'); if (i === res && clase) x.classList.add(clase); }); }
+  let ultimo = null;   // { quien, res } del último giro mostrado
+
+  async function girar(g) {
+    girando = true; relojLibre = false; clearTimeout(relojT);
+    const n = segs.length;
+    const res = Number.isInteger(g.resultado) && g.resultado >= 0 && g.resultado < n ? g.resultado : Math.floor(Math.random() * n);
+    const sg = sinGiro(), quien = String(g.quien || 'alguien').slice(0, 40);
+    marcar(-1, null);
+    if (!sg && estilo !== 'grafito') orientarN(true, true);   // girando, los bloques van a lo largo del radio; al frenar se enderezan
+    if (!sg) { rueda.classList.remove('premio'); rueda.classList.add('girando'); }
+    linea1(quien, 'está girando'); poner2(textoPor(g.por), true);
+    await girarRueda(res, g);
+    orientar(!sg);
+    rueda.classList.remove('girando');
+    // resultado
+    const s = segs[res], color = s.color || COLORES[res % COLORES.length];
+    linea1(quien, 'sacó'); poner2(s.texto, false);
+    if (sg) marcar(res, 'fijo');
+    else {
+      rueda.classList.add('premio'); marcar(res, 'gano');
+      const r = resorte(260, 13);
+      anima($('linea2').firstElementChild, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: r.duration, easing: r.easing });
+      anima($('cartel'), [{ transform: 'scale(1.045)' }, { transform: 'none' }], { duration: r.duration, easing: r.easing });
+      papoi.src = PAPOI_FIESTA;
+      anima(papoi, [{ transform: 'none' }, { transform: 'translateY(-10px) scale(1, 1.05)', offset: .25 }, { transform: 'none', offset: .5 }, { transform: 'translateY(-10px) scale(1, 1.05)', offset: .75 }, { transform: 'none' }], { duration: 760, easing: 'ease-in-out' });
+      fanfarria(); papelitos(color);
+    }
+    ultimo = { quien, res };
+    await esperar(DEMO ? 2400 : oculto() ? 0 : quieto() ? 3500 : 6000);
+    papoi.src = PAPOI;
+    rueda.classList.remove('premio');
+    marcar(-1, null);
+    if (estilo === 'reloj') { if (DEMO) { proximo = Date.now() + 14000; relojFijo = false; } else if (!VISTA && !Number.isFinite(g.proximo)) await refrescar(); }   // el motor ya sabe cuánto falta para el próximo
+    girando = false;
+  }
+
+  function papelitos(color) {
+    if (quieto() || oculto()) return;
+    const cols = [color, '#F3B12A', '#FFF3CF', color, '#E4B562'];
+    for (let i = 0; i < 30; i++) {
+      const p = document.createElement('i'); p.className = 'papel'; p.style.background = cols[i % cols.length];
+      todo.appendChild(p);
+      const a = Math.random() * Math.PI * 2, v = 170 + Math.random() * 230, dx = Math.cos(a) * v, dy = Math.sin(a) * v - 110, rot = (Math.random() - .5) * 900;
+      p.animate([{ transform: 'translate(0,0) rotate(0) scale(.6)', opacity: 1 },
+        { transform: `translate(${dx * .8}px, ${dy * .8}px) rotate(${rot * .6}deg) scale(1)`, opacity: 1, offset: .55 },
+        { transform: `translate(${dx}px, ${dy + 240}px) rotate(${rot}deg) scale(.9)`, opacity: 0 }],
+        { duration: 1500 + Math.random() * 800, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => p.remove();
+    }
+  }
+
+  // ---------- el resultado quieto (al abrir, y al terminar con ?siempre=1) ----------
+  function mostrarResultado(u) {
+    if (!segs.length || !u || !(u.res >= 0 && u.res < segs.length)) return false;
+    angulo = ((-u.res * 360 / segs.length) % 360 + 360) % 360; dibujarAngulo(); orientar(false);
+    relojLibre = false; marcar(u.res, 'fijo'); linea1(u.quien, 'sacó'); poner2(segs[u.res].texto, false);
+    return true;
+  }
+  function reposo() {   // lo que se ve cuando nadie está girando
+    if (estilo === 'reloj') { relojLibre = true; marcar(-1, null); pintarReloj(); return; }   // el reloj no repite el último resultado: cuenta o dice «¡Gira ya!»
+    if (!(ultimo && mostrarResultado(ultimo))) { marcar(-1, null); ponerEspera(); }
+  }
+
+  // ---------- mostrar / esconder y cola de giros ----------
+  let visible = false, animTodo = null, tOcultar = 0;
+  function mostrar(si, instante) {
+    if (si === visible) return; visible = si;
+    if (si) pintarReloj(); else clearTimeout(relojT);
+    if (animTodo) { animTodo.cancel(); animTodo = null; }
+    const fin = si ? { opacity: '1', transform: 'none' } : { opacity: '0', transform: '' };
+    if (instante || quieto()) { Object.assign(todo.style, fin); return; }
+    if (si) { const r = resorte(200, 16); animTodo = anima(todo, [{ opacity: 0, transform: 'scale(.9) translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: r.duration, easing: r.easing }, fin); }
+    else animTodo = anima(todo, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.93) translateY(12px)' }], { duration: 380, easing: 'cubic-bezier(.5,0,.75,0)' }, fin);
+  }
+  let cola = [], ocupada = false;
+  async function procesar() {
+    if (ocupada || !cola.length) return;
+    ocupada = true; clearTimeout(tOcultar);
+    try {
+      if (!segs.length) await refrescar();
+      while (cola.length && segs.length) {
+        await refrescar();   // el índice del motor es de los segmentos de este momento
+        const primera = !visible;
+        mostrar(true);
+        if (primera) await esperar(oculto() ? 0 : 450);
+        await girar(cola.shift());
+      }
+      if (estPend) ponerEstilo(estPend);   // cambió el estilo durante el giro
+      if (segPend) { const l = segPend; segPend = null; segClave = ''; ponerSegmentos(l); }   // cambiaron los segmentos durante el giro
+      if (segs.length) {
+        if (!siempre()) { mostrar(false); await esperar(quieto() ? 0 : 400); reposo(); }
+        else reposo();
+      }
+    } finally { ocupada = false; if (barraPend) aplicarBarra(barraPend); }   // 16 dic · tarjeta 215: terminó el giro: ahora sí se muestra la barra en 0
+    if (cola.length && segs.length) procesar();
+    else if (DEMO && demoVivo) setTimeout(lanzar, estilo === 'reloj' && proximo ? Math.max(300, proximo - Date.now() + 700) : 300);
+  }
+
+  // ---------- barra de carga (16 dic · tarjeta 215) ----------
+  const FUENTES_BARRA = { barlow: '"Barlow Condensed", sans-serif', geist: '"Geist", sans-serif', poppins: '"Poppins", sans-serif', unbounded: '"Unbounded", sans-serif', lilita: '"Lilita One", sans-serif' };
+  const NOM_BARRA = { likes: 'likes', seguidores: 'seguidores nuevos', chat: 'mensajes' };
+  let barra = { activa: false }, barraPend = null;
+  function barraOn() { return !!(barra && barra.activa); }
+  const milesB = (n) => String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const colB = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c.trim()) ? c.trim() : d);
+  function limpiarBarra(d) {
+    if (!d || typeof d !== 'object' || d.activa !== true) return { activa: false };
+    const meta = Math.max(1, Math.min(100000000, Math.round(Number(d.meta)) || 10000)), valor = Math.max(0, Math.min(meta, Math.round(Number(d.valor)) || 0));
+    return { activa: true, fuente: NOM_BARRA[d.fuente] ? d.fuente : 'likes', meta, valor, lista: d.lista === true || valor >= meta,
+      textoLista: String(d.textoLista || '').trim().slice(0, 30) || 'LISTA PARA GIRAR', etiqueta: String(d.etiqueta || '').trim().slice(0, 24),
+      colorRelleno: colB(d.colorRelleno, '#3FA9FF'), colorFondo: colB(d.colorFondo, '#1B2230'), colorTexto: colB(d.colorTexto, '#FFFFFF'), letra: FUENTES_BARRA[d.letra] ? d.letra : 'barlow' };
+  }
+  // durante un giro (o con giros esperando) la barra NO cambia: la que viene en 0 se muestra cuando la rueda termina
+  function tomarBarra(d) { const b = limpiarBarra(d); if (ocupada || cola.length) { barraPend = b; return; } aplicarBarra(b); }
+  function aplicarBarra(b) {
+    const antes = barraOn(); barra = b; barraPend = null;
+    const el = $('barra'), on = barraOn();
+    barraAlto = on ? 120 : 0; el.classList.toggle('on', on);
+    lienzo.style.height = (H + barraAlto) + 'px'; el.style.top = (H + 6) + 'px'; escalar();
+    if (on) {
+      const fr = Math.max(0, Math.min(1, b.valor / b.meta));
+      lienzo.style.setProperty('--b-rel', b.colorRelleno); lienzo.style.setProperty('--b-fon', b.colorFondo); lienzo.style.setProperty('--b-txt', b.colorTexto); lienzo.style.setProperty('--b-fuente', FUENTES_BARRA[b.letra]);
+      $('b-llena').style.width = (fr * 100).toFixed(2) + '%';
+      const txt = b.lista ? b.textoLista : milesB(b.valor) + ' / ' + milesB(b.meta) + ' ' + (b.etiqueta || NOM_BARRA[b.fuente]);
+      $('b-num').textContent = txt; $('banda').textContent = b.textoLista;
+      el.classList.toggle('lista', b.lista); el.setAttribute('aria-valuemin', '0'); el.setAttribute('aria-valuemax', String(b.meta)); el.setAttribute('aria-valuenow', String(b.valor)); el.setAttribute('aria-valuetext', txt);
+    }
+    todo.classList.toggle('cargando', on && !b.lista); todo.classList.toggle('lista', on && b.lista);
+    if (antes !== on && !ocupada) {
+      if (on && segs.length && !visible) { reposo(); mostrar(true); }
+      else if (!on && visible && !siempre()) mostrar(false);
+    }
+  }
+
+  // ---------- datos ----------
+  const vistos = new Set(); let primero = true, segClave = '', segPend = null;
+  const hex = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c.trim()) ? c.trim() : undefined);
+  function ponerSegmentos(lista) {
+    if (!Array.isArray(lista)) return;
+    const l = lista.filter((s) => s && typeof s === 'object' && String(s.texto || '').trim()).slice(0, 12).map((s) => ({ texto: String(s.texto).trim().slice(0, 40), color: hex(s.color), icono: ICONOS.includes(s.icono) ? s.icono : undefined, imagen: imagenDe(s.imagen) }));
+    if (l.length < 2) return;
+    const k = JSON.stringify(l); if (k === segClave) return;
+    if (girando) { segPend = l; return; }   // en pleno giro no se toca la rueda: se arma al terminar
+    segClave = k; segPend = null; armar(l);
+  }
+  // el id solo no alcanza: si la app se reinicia, los ids vuelven a 1; con `cuando` no chocan con los de antes
+  const clave = (g) => String(g.id) + '@' + String(g.cuando || '');
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  function encolar(g) {
+    if (!g || typeof g !== 'object' || g.id == null) return;
+    const id = clave(g); if (vistos.has(id)) return;
+    vistos.add(id); if (vistos.size > 300) vistos.delete(vistos.values().next().value);
+    if (Number.isFinite(g.proximo)) { proximo = g.proximo; relojFijo = false; }   // el aviso del giro puede traer el próximo
+    cola.push(g); procesar();
+  }
+  // estado = { segmentos, giros }. La primera vez: lo viejo no se repite, el último se muestra quieto. Después: lo que no se vio entra en cola
+  // (solo si es reciente: tras un corte largo no se repasa todo el historial)
+  function tomarEstado(d) {
+    if (!d || typeof d !== 'object') return;
+    if ('barra' in d) tomarBarra(d.barra);   // 16 dic · tarjeta 215
+    ponerSegmentos(d.segmentos);
+    if ('proximo' in d) {   // epoch ms del próximo giro posible, o null
+      proximo = Number.isFinite(d.proximo) ? d.proximo : null; relojFijo = false;
+      if (estilo === 'reloj') { if (proximo != null && !primero && !visible && !ocupada) mostrar(true); pintarReloj(); }
+    }
+    const giros = (Array.isArray(d.giros) ? d.giros : []).filter((g) => g && g.id != null).sort((a, b) => num(a.cuando) - num(b.cuando));
+    if (primero) {
+      primero = false; vistos.clear();
+      giros.forEach((g) => vistos.add(clave(g)));
+      const u = giros[giros.length - 1];
+      if (segs.length && !ocupada && !cola.length) {
+        if (u && Number.isInteger(u.resultado)) ultimo = { quien: String(u.quien || 'alguien').slice(0, 40), res: u.resultado };
+        const hay = estilo !== 'reloj' && !!ultimo && mostrarResultado(ultimo);
+        if (!hay && siempre()) reposo();
+        if (hay || siempre()) {
+          mostrar(true, true);
+          if (hay && !siempre()) { clearTimeout(tOcultar); tOcultar = setTimeout(() => { if (!ocupada) mostrar(false); }, 8000); }
+        }
+      }
+    } else {
+      const ahora = Date.now();
+      giros.forEach((g) => { if (!vistos.has(clave(g)) && (!g.cuando || ahora - g.cuando < 90000)) encolar(g); else vistos.add(clave(g)); });
+    }
+    if (cola.length) procesar();   // había giros esperando a que llegaran los segmentos
+  }
+
+  let pidiendo = null;
+  function refrescar() {
+    if (VISTA) return Promise.resolve();
+    if (pidiendo) return pidiendo;
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 1500);
+    pidiendo = fetch('/ruleta/estado', { cache: 'no-store', signal: c.signal }).then((r) => r.json()).then(tomarEstado).catch(() => { })
+      .then(() => { clearTimeout(t); pidiendo = null; });
+    return pidiendo;
+  }
+
+  // 28 nov · motor nuevo (ruleta-cobra-puntos): {tipo:'sin-puntos', quien, costo, tiene} cuando a alguien de TikTok no le alcanzan los Puntos.
+  // Cartel 4,5 s; el último manda. Nombre y número solo con textContent; número con punto de miles.
+  const milesPts = (n) => String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  let avisoEl = null, avisoT = 0;
+  function avisoPuntos(d) {
+    const falta = Math.max(0, Math.round(Number(d.costo) || 0) - Math.round(Number(d.tiene) || 0));
+    if (!falta) return;
+    if (!avisoEl) {
+      avisoEl = document.createElement('div'); avisoEl.className = 'aviso-pts'; avisoEl.setAttribute('role', 'status');
+      avisoEl.innerHTML = '<b class="ap-quien"></b><span class="ap-falta"></span>';
+      document.getElementById('lienzo').appendChild(avisoEl);
+    }
+    const q = String(d.quien || '').trim().slice(0, 40);
+    avisoEl.querySelector('.ap-quien').textContent = !q || q === 'Alguien' ? 'Alguien' : (q[0] === '@' ? q : '@' + q);
+    avisoEl.querySelector('.ap-falta').textContent = 'Todavía no puedes girar';
+    avisoEl.classList.toggle('sin-anim', quieto());
+    void avisoEl.offsetWidth; avisoEl.classList.add('ver');
+    clearTimeout(avisoT); avisoT = setTimeout(() => avisoEl.classList.remove('ver'), 4500);
+  }
+
+  function avisos() {
+    // ⛔ SOLO ?avisos=1 (ver el comentario de arriba)
+    let antes = false;
+    const es = new EventSource('/ruleta/eventos?avisos=1');
+    es.onmessage = (e) => {
+      let d; try { d = JSON.parse(e.data); } catch { return; }
+      if (d && d.tipo === 'giro') encolar(d);
+      else if (d && d.tipo === 'barra') tomarBarra(d.barra);   // 16 dic · tarjeta 215: avance de la barra de carga
+      else if (d && d.tipo === 'sin-puntos') avisoPuntos(d);   // 28 nov · motor nuevo: no le alcanzan los Puntos
+      else if (d && d.tipo === 'espera') { if (d.proximo !== undefined) { proximo = d.proximo == null ? null : Number(d.proximo) || null; pintarReloj(); } }   // 24 nov · §9.5: pidieron girar en espera → el reloj se pone al día
+      else if (d && Array.isArray(d.segmentos)) ponerSegmentos(d.segmentos);   // por si el motor avisa cambios de segmentos
+    };
+    es.onopen = () => { if (antes) refrescar(); antes = true; };   // al volver de un corte: lo que pasó mientras tanto
+  }
+
+  // ---------- config y mensajes de afuera ----------
+  function tomarConfig(c) {
+    const m = c && c[ID]; if (!m || typeof m !== 'object') return;
+    if (!P.get('estilo') && typeof m.estiloRuleta === 'string') ponerEstilo(m.estiloRuleta);   // grafito de fábrica
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig) SKX.aplicarConfig(c, ID);   // «liviano» de la config del overlay
+  }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.ruleta || e.data.giro) { demoVivo = false; }   // llegó el estado real: se deja el ejemplo
+    if (e.data.ruleta) { if (muestra) { muestra = false; primero = true; ultimo = null; vistos.clear(); } tomarEstado(e.data.ruleta); }
+    if (e.data.giro) { if (muestra) { muestra = false; primero = false; vistos.clear(); } encolar(e.data.giro); }
+    if (e.data.espera && e.data.espera.proximo !== undefined) { proximo = e.data.espera.proximo == null ? null : Number(e.data.espera.proximo) || null; pintarReloj(); }   // online: {espera:{esperaSeg, proximo}}
+  });
+
+  // ---------- modos ----------
+  const DEF = ['X2 puntos', 'Baile', 'Sin construir', 'Sentadillas', 'Canta', 'Solo pico', 'Mi skin', 'Grita GG'];
+  let muestra = false, demoVivo = false, demoId = 0;
+  const NOMBRES = ['cofre_lover', 'lucas.fn', 'mili_gg', 'el_bus_de_batalla', 'sofi99', 'papoi_fan'], POR = ['regalo', 'puntos', 'bits', 'comando'];
+  function lanzar() {
+    if (!demoVivo || ocupada || cola.length || !segs.length) return;
+    encolar({ id: 'demo' + (++demoId), quien: NOMBRES[demoId % NOMBRES.length], por: POR[demoId % POR.length], resultado: Math.floor(Math.random() * segs.length), duracionMs: 3600 });
+  }
+  const arrancar = () => {
+    if (VISTA) {
+      // vista previa: ejemplo quieto, cero red; si llega { ruleta } por postMessage (la app, o.html) se reemplaza por el estado real
+      muestra = true;
+      ponerEstilo(P.get('estilo'));
+      const pp = P.get('proximo');   // solo para probar el reloj: segundos que faltan ('no' = sin espera)
+      proximo = DEMO ? Date.now() + 45000 : pp === 'no' ? null : pp != null && pp !== '' && !isNaN(+pp) ? Date.now() + (+pp) * 1000 : 1; relojFijo = !DEMO && proximo === 1;
+      if (P.has('barra')) tomarBarra({ activa: true, valor: Number(P.get('barra')), meta: Number(P.get('meta')) || 10000, fuente: P.get('fuente') || 'likes' });   // 16 dic · tarjeta 215: ?vista&barra=7420 (valor) &meta= &fuente=
+      const ej = DEF.map((t) => ({ texto: t }));
+      armar(ej); segClave = JSON.stringify(ej.map((s) => ({ texto: s.texto, color: undefined })));
+      ultimo = estilo === 'reloj' ? null : { quien: 'cofre_lover', res: 2 };
+      if (ultimo) mostrarResultado(ultimo); else reposo();
+      mostrar(true, true);
+      if (DEMO) { demoVivo = true; setTimeout(lanzar, 1500); }
+      // 9 dic 2026 · tarjeta 402: el evento de ejemplo = un giro hasta un resultado al azar (con «menos movimiento», directo al resultado); nunca por el motor
+      skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { const r = Math.floor(Math.random() * segs.length), q = NOMBRES[(++demoId) % NOMBRES.length]; if (SKX_QUIETO) { ultimo = { quien: q, res: r }; mostrarResultado(ultimo); } else encolar({ id: 'demo' + demoId, quien: q, por: POR[demoId % POR.length], resultado: r, duracionMs: 3600 }); }, ms: 5200 });
+      return;
+    }
+    if (P.get('estilo')) ponerEstilo(P.get('estilo'));
+    refrescar().then(avisos);   // sin motor todavía: se reintenta cada 5 s con la config, hasta que conteste
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { });
+    cfg(); setInterval(() => { cfg(); if (primero) refrescar(); }, 5000);
+  };
+  // _comun.js: opcional. Se pide como script; si no existe (404) no pasa nada.
+  const fin = () => {
+    // precarga de Papoi festejando (si no, la primera vez parpadea al cambiar)
+    new Image().src = PAPOI_FIESTA;
+    // las medidas del texto necesitan la fuente cargada (con tope por si no baja)
+    const listo = document.fonts ? Promise.race([document.fonts.load('800 34px "Barlow Condensed"').then(() => document.fonts.ready), new Promise((r) => setTimeout(r, 2000))]) : Promise.resolve();
+    listo.then(arrancar, arrancar);
+  };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin;
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

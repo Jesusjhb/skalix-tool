@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat unificado · Skalix</title>
+<style>
+  /* Fuente de navegador de 440 x 760. El chat de Twitch y TikTok juntos, con
+     el logo de cada plataforma, y los regalos, seguidores y subs intercalados.
+       ?max=12        cuántos mensajes como mucho
+       ?ocultar=40    los mensajes se van solos a los N segundos (0 = nunca)
+       ?eventos=0     solo mensajes, sin seguidores ni regalos
+       ?plat=tiktok   solo una plataforma (twitch, tiktok o kick)
+       ?kick=1        (solo en ?demo / ?vista) suma mensajes de Kick de ejemplo; sin esto el ejemplo es el de siempre
+       ?fondo=verde   fondo verde, para usarlo sin OBS
+       ?panel         para un PANEL de OBS (Docks → Paneles de navegador): fondo
+                      oscuro, los mensajes no se borran y se puede subir a leer.
+                      1.9.40: también modera Twitch (borrar, silenciar, banear,
+                      comandos con /, modos) si la app está abierta en ESA PC.
+                      Online lo carga o.html con &oid=<id de los links>.
+       ?app=8752      (solo pruebas) en qué puerto está la app
+       ?demo          mensajes de ejemplo
+       ?estilo=       18 nov · clasico | limpio | neon | claro (o el ajuste `estiloChat` de la app). Chucho: «más versiones; una SIN
+                      fondo que solo se destaque con regalos y otros eventos» → limpio.
+                      24 nov: + burbuja | consola | tarjeta.
+                      24 nov (Ola 6): + pack-tecno | pack-energia | pack-fantasia | pack-neon (marco de ChatGPT con «CHAT» en la pestaña; ver el bloque de CSS «estilos pack»).
+                      25 nov (Ola 7): + linea (Línea cálida) | vidrio (Vidrio violeta) | cinta (Cinta inferior: chat HORIZONTAL de lado a lado; ver su bloque de CSS).
+                      5 dic: + simple (Chucho: «Un chat simple», calcado de su imagen; ver el bloque de CSS «SIMPLE»).
+       24 nov · «más estilos y opciones» (cada una: parámetro de la URL, o el ajuste del mismo nombre en config 'chat'; el de la URL manda):
+       ?fondoChat=    mensaje (hoy) | transparente (fondo de cada mensaje al 35 %) | sin (solo texto con sombra) | marco (un panel con borde
+                      alrededor de TODO el chat, mensajes sin caja)
+       ?letraChat=    chica | normal (hoy) | grande, o un número de 60 a 160 (porcentaje, ej. 80; letra y fotos juntas)
+       ?fotosChat=0   sin fotos de perfil (Tarjeta usa el ícono de la plataforma y Consola no lleva foto: ahí no cambia nada)
+       ?desvanecerChat=3  segundos: cada mensaje se va con fade tras N s (0 = como siempre: 40 s, o lo que diga ?ocultar)
+       ?comandosChat=0    oculta los mensajes que empiezan con «!»
+       ?largoChat=dos     5 dic · solo en Simple: cada mensaje ocupa como mucho 2 renglones (lo que sobra termina en «…»); completo = entero, como siempre
+       ?vidrioChat=claro|ahumado  5 dic · solo en Simple: el panel es de vidrio (no = el panel negro de la imagen) */
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url("fuentes/geist-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }   /* 24 nov: estilo Consola */
+  @font-face { font-family: "Noto Sans Tai Viet"; src: url("fuentes/noto-sans-tai-viet.woff2") format("woff2"); unicode-range: U+AA80-AADF; }   /* 1.9.80: nombres con letras Tai Viet */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font: 500 17px/1.4 "Geist", "Noto Sans Tai Viet", "Segoe UI", system-ui, sans-serif; color: #F4F2F8; }
+  body.verde { background: #00ff00; }
+  #lista { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 7px; }
+  .sk-m { padding: 8px 12px 9px; border-radius: 14px; background: rgba(9,8,13,.78); border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 8px 20px -10px rgba(0,0,0,.7); overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    animation: entra .45s cubic-bezier(.16,1,.3,1); }   /* sin "both": si la animación no corre, queda en su lugar */
+  .sk-m.sale { animation: sale .5s ease forwards; }
+  .sk-m.con-et { position: relative; }   /* 16 dic 2026 · tarjeta 660: etiqueta «Bot» / «Canje» en el panel */
+  .sk-m.con-et::after { content: attr(data-et); position: absolute; top: 4px; right: 8px; font: 700 10px/1 system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.18); padding: 3px 6px; border-radius: 999px; pointer-events: none; }
+  @keyframes entra { from { opacity: 0; transform: translateX(-18px); } }
+  @keyframes sale { to { opacity: 0; transform: translateY(-6px); } }
+  .sk-plat { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; vertical-align: -4px; margin-right: 6px; }
+  .sk-plat svg { width: 12px; height: 12px; fill: #fff; }
+  .sk-plat.twitch { background: #9146FF; } .sk-plat.tiktok { background: #FE2C55; }
+  .sk-ins { font: 700 10px "Geist", system-ui; font-style: normal; padding: 1px 5px; border-radius: 4px; margin-right: 5px; vertical-align: 2px; }
+  .sk-ins.mod { background: #27C08A; color: #04130d; } .sk-ins.vip { background: #E005B9; color: #fff; }
+  .sk-ins.sub { background: #FFC53D; color: #2a1d07; } .sk-ins.jefe { background: #F4F2F8; color: #0B0912; }
+  .sk-nom { font-weight: 700; margin-right: 7px; color: #C79BFF; }
+  .sk-m.tiktok .sk-nom { color: #FF7A93; }
+  .sk-txt { color: #F4F2F8; }
+  .sk-emote { height: 1.5em; vertical-align: -.4em; margin: 0 1px; }
+  .sk-m.ev { background: linear-gradient(90deg, rgba(255,197,61,.2), rgba(9,8,13,.82) 70%); border-color: rgba(255,197,61,.3); }
+  .sk-m.ev .sk-txt { color: #FFE4A3; }
+  .sk-m.ev b { color: #FFC53D; }
+  .sk-m.ev em { font-style: normal; color: #FFE4A3; opacity: .8; font-size: .85em; }
+  .sk-m.seguidor { background: linear-gradient(90deg, rgba(254,44,85,.2), rgba(9,8,13,.82) 70%); border-color: rgba(254,44,85,.3); }
+  .sk-reg { height: 1.4em; vertical-align: -.35em; margin: 0 3px; }
+  @media (prefers-reduced-motion: reduce) { .sk-m { animation: none; } }
+
+  /* ── 1.9.4 · Modo panel: el dock de OBS pinta de blanco lo transparente ── */
+  html.panel, html.panel body { background: #121016; overflow: hidden; }
+  html.panel body { font-size: 14px; }
+  html.panel #lista { position: absolute; inset: 0; padding: 8px 8px 10px; gap: 2px; overflow-y: auto; justify-content: flex-start;
+    scrollbar-width: thin; scrollbar-color: #2a2632 transparent; }
+  html.panel #lista > :first-child { margin-top: auto; }
+  html.panel .sk-m { padding: 5px 8px; border-radius: 8px; background: transparent; border: 0; box-shadow: none; text-shadow: none; animation: none; }
+  html.panel .sk-m:hover { background: rgba(255,255,255,.04); }
+  html.panel .sk-m.ev { background: rgba(255,197,61,.08); }
+  html.panel .sk-m.seguidor { background: rgba(254,44,85,.08); }
+  html.panel .sk-plat { width: 17px; height: 17px; border-radius: 5px; margin-right: 5px; }
+  html.panel .sk-plat svg { width: 10px; height: 10px; }
+  html.panel .sk-emote { height: 1.6em; }
+  #nuevo { display: none; }
+  html.panel #nuevo { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); display: none; padding: 6px 12px; border-radius: 999px;
+    background: #2a2632; color: #F4F2F8; border: 0; font: 600 12px "Geist", system-ui; cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+  html.panel #nuevo.ver { display: block; }
+  html.panel .vacio { margin: auto; text-align: center; color: #8E889A; font-size: 13px; line-height: 1.5; padding: 20px; }
+</style>
+<link rel="stylesheet" href="chat.css">
+<style>
+  /* 1.9.4: ajustes del overlay sobre chat.css */
+  .sk-m { padding: 9px 12px 10px; }
+  .sk-cab { font-size: .82em; }
+  .sk-m .sk-nom { font-weight: 700; }
+  .sk-txt { font-size: 1em; }
+  :root { --sk-borde: #0e0c13; }
+  /* ── 1.9.12 · Barra de abajo del panel: dónde estás en vivo y cuánta gente mira ── */
+  #aud { display: none; }
+  html.panel.con-aud #aud { position: fixed; left: 0; right: 0; bottom: 0; height: 32px; display: flex; align-items: center; gap: 6px;
+    padding: 0 10px; background: #0E0C13; border-top: 1px solid rgba(255,255,255,.07); font: 600 12.5px "Geist", "Segoe UI", system-ui, sans-serif;
+    color: #E9E6F0; z-index: 3; }
+  html.panel.con-aud { --aud-h: 32px; }
+  html.panel #lista { bottom: calc(var(--aud-h, 0px) + var(--mod-h, 0px)); }
+  html.panel #nuevo { bottom: calc(var(--aud-h, 0px) + var(--mod-h, 0px) + 10px); }
+  #aud .vivo { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; border-radius: 999px; background: rgba(255,255,255,.05); }
+  #aud .logo { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: none; }
+  #aud .logo svg { width: 10px; height: 10px; fill: #fff; }
+  #aud .twitch .logo { background: #9146FF; } #aud .tiktok .logo { background: #FE2C55; }
+  #aud .per { width: 13px; height: 13px; fill: none; stroke: #B7B1C4; stroke-width: 2; stroke-linecap: round; flex: none; }
+  #aud b { font-variant-numeric: tabular-nums; font-weight: 650; }
+  #aud .total { margin-left: auto; color: #8E889A; font-weight: 500; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+  #aud .pto { width: 7px; height: 7px; border-radius: 50%; background: #FF4D5E; box-shadow: 0 0 0 3px rgba(255,77,94,.18); }
+  html.panel { --sk-borde: #121016; }
+  html.panel .sk-m { padding: 7px 8px; gap: 9px; }
+  html.panel .sk-av { width: 30px; height: 30px; }
+  html.panel .sk-cab { font-size: 12.5px; }
+  html.panel .sk-txt { font-size: 14px; color: #E9E6F0; }
+  html.panel .sk-nom { color: #B7B1C4; font-weight: 600; }
+  html.panel .sk-m.twitch .sk-nom[style] { font-weight: 700; }
+  html.panel .sk-m.ev, html.panel .sk-m.seguidor { box-shadow: inset 3px 0 0 #FFC53D; }
+  html.panel .sk-m.seguidor { box-shadow: inset 3px 0 0 #FE2C55; }
+  /* 9 dic 2026 · tarjeta 78 · canje de puntos de canal de Twitch en el PANEL: una línea más del chat (la pinta chat-render.js solo con html.panel). Fondo con el acento al 12 %, barra de 2 px a la izquierda, estrella por máscara (sin emoji), «Nombre canjeó Recompensa» y el costo en mono a la derecha. El acento es el de la app (var(--acento)); sin él, el violeta de Skalix. El chat al aire no lo usa. */
+  html.panel .sk-m.canje-p { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--acento, #9500ff) 12%, transparent); box-shadow: inset 2px 0 0 var(--acento, #9500ff); font-size: 14px; line-height: 1.35; }
+  html.panel .sk-m.canje-p:hover { background: color-mix(in srgb, var(--acento, #9500ff) 17%, transparent); }
+  html.panel .sk-m.canje-p .cp-ico { flex: none; width: 16px; height: 16px; background: color-mix(in srgb, var(--acento, #9500ff) 55%, #fff); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z'/%3E%3C/svg%3E") center / contain no-repeat; }
+  html.panel .sk-m.canje-p .cp-t { flex: 1; min-width: 0; color: #E9E6F0; overflow-wrap: anywhere; }
+  html.panel .sk-m.canje-p .cp-nom { color: #fff; font-weight: 700; }
+  html.panel .sk-m.canje-p .cp-cost { flex: none; margin-left: auto; padding-left: 6px; font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--acento, #9500ff) 55%, #fff); white-space: nowrap; }
+
+  /* ── 1.9.40 · Moderar Twitch desde el panel (moderar.css + vivo-moderar.js) ──
+     Solo existe en ?panel: el overlay del directo nunca lo muestra. Estas son
+     las variables de la app (tema.css) que usa moderar.css. */
+  html.panel { --txt: #F4F2F8; --txt-2: #C9C4D3; --txt-3: #A19BAD; --txt-4: #8E889A; --s-elevado: #0E0C13;
+    --linea-media: rgba(255,255,255,.09); --relleno: rgba(255,255,255,.035);
+    --f-mono: "Geist Mono", "Cascadia Mono", Consolas, monospace; }
+  #mod { display: none; }
+  html.panel #mod { display: block; position: fixed; left: 0; right: 0; bottom: var(--aud-h, 0px); z-index: 2; padding: 0 8px 8px;
+    background: #121016; border-top: 1px solid rgba(255,255,255,.07); font-size: 13px; }
+  html.panel #mod:not(:has(> :not([hidden]))) { display: none; }       /* sin app en esta PC: el panel queda como siempre */
+  html.panel #mod button, html.panel #mod input, html.panel #mod select { font-family: inherit; }
+  html.panel #mod button { cursor: pointer; }
+  html.panel #mod button:disabled { opacity: .45; cursor: not-allowed; }
+  html.panel #mod .vm-banda, html.panel #mod .vm-caja { margin-top: 8px; }
+  html.panel #mod .vm-escribir .principal { border: 0; border-radius: 10px; font-weight: 700; padding: 8px 14px; }
+  html.panel #mod .vm-deshacer button { border: 1px solid rgba(255,255,255,.14); border-radius: 999px; background: rgba(255,255,255,.06); color: #F4F2F8; font-weight: 600; }
+  html.panel #mod .vm-fila { gap: 4px; }
+  html.panel #mod .vm-chip { padding: 3px 8px; font-size: 11px; min-height: 24px; }
+  html.panel #mod .vm-et { display: none; }
+  html.panel #mod .vm-sug { max-height: min(300px, 55vh); }
+  html.panel #mod .vm-sug button { grid-template-columns: 1fr; gap: 1px; padding: 6px 9px; }      /* angosto: la ayuda va debajo */
+  html.panel #mod .vm-sug b { white-space: normal; }
+  html.panel #mod .vm-banda { font-size: 12px; padding: 8px 10px; }
+  #aviso { display: none; }
+  html.panel #aviso { display: block; position: fixed; left: 10px; right: 10px; z-index: 4; margin: 0;
+    bottom: calc(var(--aud-h, 0px) + var(--mod-h, 0px) + 8px); padding: 8px 11px; border-radius: 10px;
+    background: #1d1927; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 8px 22px rgba(0,0,0,.5);
+    font-size: 12.5px; line-height: 1.4; color: #C9C4D3; }
+  html.panel #aviso:empty { display: none; }
+  html.panel #aviso.bueno { color: #6EE7B7; } html.panel #aviso.malo { color: #fca5a5; }
+
+  /* ── 18 nov · ESTILOS del overlay (el panel de OBS no los usa) ── */
+  /* LIMPIO: sin burbujas, letra con contorno para leerse sobre el juego; solo los eventos llevan tarjeta y «saltan» */
+  html:not(.panel) body.e-limpio .sk-m { background: none; border: 0; box-shadow: none; padding: 3px 4px;
+    text-shadow: 0 1px 1px #000, 0 0 2px #000, 0 0 3px #000, 0 0 10px rgba(0,0,0,.9); }
+  html:not(.panel) body.e-limpio .sk-m .sk-av { width: 28px; height: 28px; box-shadow: 0 0 0 2px rgba(0,0,0,.6); }
+  html:not(.panel) body.e-limpio .sk-txt { font-weight: 600; }
+  html:not(.panel) body.e-limpio .sk-m.ev { padding: 9px 12px 10px; border-radius: 14px; text-shadow: none; animation: entra .45s cubic-bezier(.16,1,.3,1), destaca 1.1s ease-out; }
+  html:not(.panel) body.e-limpio .sk-m.ev.regalo, html:not(.panel) body.e-limpio .sk-m.ev.bits {
+    background: linear-gradient(95deg, #ffd45a, #ff9a1f); box-shadow: 0 0 24px rgba(255,170,40,.6), 0 10px 20px -10px rgba(0,0,0,.7); }
+  html:not(.panel) body.e-limpio .sk-m.ev.seguidor, html:not(.panel) body.e-limpio .sk-m.ev.compartido {
+    background: linear-gradient(95deg, #ff5f95, #ff2c55); box-shadow: 0 0 22px rgba(255,44,85,.55), 0 10px 20px -10px rgba(0,0,0,.7); }
+  html:not(.panel) body.e-limpio .sk-m.ev.sub, html:not(.panel) body.e-limpio .sk-m.ev.raid {
+    background: linear-gradient(95deg, #a66bff, #6a2bd9); box-shadow: 0 0 22px rgba(145,70,255,.6), 0 10px 20px -10px rgba(0,0,0,.7); }
+  html:not(.panel) body.e-limpio .sk-m.ev :is(.sk-txt, b, em, .sk-nom) { color: #fff !important; }
+  html:not(.panel) body.e-limpio .sk-m.ev:is(.regalo, .bits) :is(.sk-txt, b, em, .sk-nom) { color: #2a1500 !important; }
+  @keyframes destaca { 0% { transform: scale(.88); filter: brightness(1.7); } 45% { transform: scale(1.05); } 100% { transform: none; filter: none; } }
+  /* NEÓN: vidrio oscuro con borde de luz del color de la plataforma */
+  html:not(.panel) body.e-neon .sk-m { background: rgba(10,6,20,.84); border: 0; border-left: 3px solid #b15bff; border-radius: 5px 14px 14px 5px;
+    box-shadow: -5px 0 16px -6px rgba(177,91,255,.9), 0 8px 20px -10px rgba(0,0,0,.7); }
+  html:not(.panel) body.e-neon .sk-m.tiktok { border-left-color: #ff3d7f; box-shadow: -5px 0 16px -6px rgba(255,61,127,.9), 0 8px 20px -10px rgba(0,0,0,.7); }
+  html:not(.panel) body.e-neon .sk-nom { text-transform: uppercase; letter-spacing: .05em; font-size: .88em; }
+  html:not(.panel) body.e-neon .sk-m.ev { background: linear-gradient(90deg, rgba(255,197,61,.3), rgba(10,6,20,.86) 75%); border-left-color: #ffc53d;
+    box-shadow: -5px 0 20px -5px rgba(255,197,61,.95), 0 8px 20px -10px rgba(0,0,0,.7); }
+  /* CLARO: tarjetas blancas (para fondos oscuros o un estilo más limpio) */
+  html:not(.panel) body.e-claro .sk-m { background: rgba(255,255,255,.95); border: 0; color: #15121c; text-shadow: none; box-shadow: 0 10px 22px -10px rgba(0,0,0,.6); }
+  html:not(.panel) body.e-claro .sk-txt { color: #15121c; }
+  html:not(.panel) body.e-claro .sk-nom { filter: brightness(.72) saturate(1.3); }
+  html:not(.panel) body.e-claro .sk-m.tiktok .sk-nom { color: #e11d48; }
+  html:not(.panel) body.e-claro .sk-m.ev { background: linear-gradient(90deg, #fff0c2, #fff 72%); }
+  html:not(.panel) body.e-claro .sk-m.ev .sk-txt, html:not(.panel) body.e-claro .sk-m.ev em { color: #5a3b00; }
+  html:not(.panel) body.e-claro .sk-m.ev b { color: #c27400; }
+  html:not(.panel) body.e-claro .sk-m.seguidor { background: linear-gradient(90deg, #ffe0ea, #fff 72%); }
+  @media (prefers-reduced-motion: reduce) { body.e-limpio .sk-m.ev { animation: none !important; } }
+  /* ══ 24 nov · Ola 2 · estilos nuevos y opciones del chat (solo el overlay del directo; el panel de OBS no los usa) ══ */
+  /* Nada se anima en reposo: solo la entrada (transform/opacity). Los eventos de cada estilo conservan su color de acento. */
+
+  /* ── BURBUJA: globos de mensajería; nombre arriba chico, texto blanco sobre gris oscuro ── */
+  html:not(.panel) body.e-burbuja .sk-m { background: none; border: 0; box-shadow: none; padding: 0 2px; gap: 9px; align-items: flex-end;
+    text-shadow: none; animation: entraB .18s ease-out; }
+  @keyframes entraB { from { opacity: 0; transform: translateY(10px); } }
+  html:not(.panel) body.e-burbuja .sk-av { width: 32px; height: 32px; margin-top: 0; }
+  html:not(.panel) body.e-burbuja .sk-c { flex: 0 1 auto; max-width: calc(100% - 44px); align-items: flex-start; gap: 3px; }
+  html:not(.panel) body.e-burbuja .sk-cab { font-size: 12.5px; padding-left: 6px; max-width: 100%; }
+  html:not(.panel) body.e-burbuja .sk-nom { font-weight: 650; }
+  html:not(.panel) body.e-burbuja .sk-txt { display: block; box-sizing: border-box; max-width: 100%; padding: 8px 14px 9px; border-radius: 5px 18px 18px 18px;
+    background: #1d1b24; color: #fff; border: 1px solid rgba(255,255,255,.07); box-shadow: 0 6px 14px -8px rgba(0,0,0,.7); line-height: 1.36; }
+  html:not(.panel) body.e-burbuja .sk-m.ev .sk-txt { background: linear-gradient(135deg, #4a3813, #1d1b24 78%); border-color: rgba(255,197,61,.4); color: #FFE4A3; }
+  html:not(.panel) body.e-burbuja .sk-m.seguidor .sk-txt { background: linear-gradient(135deg, #4a1626, #1d1b24 78%); border-color: rgba(254,44,85,.4); color: #FFD3DD; }
+  html:not(.panel) body.e-burbuja .sk-m.ev .sk-emote, html:not(.panel) body.e-burbuja .sk-m.ev .sk-reg { height: 1.4em !important; }
+
+  /* ── CONSOLA: mono, una línea por mensaje «hh:mm nombre › texto» sobre franja negra al 70 % ── */
+  html:not(.panel) body.e-consola #lista { gap: 0; }
+  html:not(.panel) body.e-consola .sk-m { display: block; border-radius: 0; border: 0; box-shadow: none; text-shadow: none; animation: none;
+    background: rgba(0,0,0,.7); padding: 3px 12px 3px calc(12px + 6ch); text-indent: -6ch;
+    font: 500 14px/1.5 "Geist Mono", "Cascadia Mono", Consolas, monospace; color: #E9E6F0; }
+  html:not(.panel) body.e-consola .sk-m::before { content: attr(data-h); display: inline-block; width: 6ch; text-indent: 0; color: #8E889A; }
+  html:not(.panel) body.e-consola .sk-av, html:not(.panel) body.e-consola .sk-ins.nivel, html:not(.panel) body.e-consola .sk-ins.club { display: none; }
+  html:not(.panel) body.e-consola .sk-c, html:not(.panel) body.e-consola .sk-cab { display: inline; }
+  html:not(.panel) body.e-consola .sk-cab { font-size: 1em; }
+  html:not(.panel) body.e-consola .sk-cab::after { content: " ›"; color: #8E889A; margin-right: 4px; }
+  html:not(.panel) body.e-consola .sk-nom { display: inline-block; max-width: 17ch; vertical-align: bottom; text-indent: 0; font-weight: 700; color: #a970ff !important; }
+  html:not(.panel) body.e-consola .sk-m.tiktok .sk-nom { color: #25f4ee !important; }
+  html:not(.panel) body.e-consola .sk-ins { height: 14px; font-size: 10px; vertical-align: 1px; margin-right: 4px !important; text-indent: 0; }
+  html:not(.panel) body.e-consola .sk-txt { display: inline; font-size: 1em; font-weight: 500; color: #E9E6F0; }
+  html:not(.panel) body.e-consola .sk-emote { height: 1.3em !important; vertical-align: -.3em !important; }
+  html:not(.panel) body.e-consola .sk-reg { height: 1.2em !important; vertical-align: -.25em !important; }
+  html:not(.panel) body.e-consola .sk-m.ev { background: rgba(0,0,0,.7); box-shadow: inset 3px 0 0 #FFC53D; }
+  html:not(.panel) body.e-consola .sk-m.seguidor { box-shadow: inset 3px 0 0 #25f4ee; }
+  html:not(.panel) body.e-consola .sk-m.ev .sk-txt { color: #FFE4A3; }
+
+  /* ── TARJETA: tarjeta blanca, texto oscuro, ícono propio de la plataforma a la izquierda ── */
+  html:not(.panel) body.e-tarjeta .sk-m { align-items: center; gap: 12px; padding: 10px 15px 11px 10px; border: 0; border-radius: 14px; background: #fff; color: #15121c; text-shadow: none;
+    box-shadow: 0 8px 20px -8px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.25); }
+  html:not(.panel) body.e-tarjeta .sk-av { display: none; }
+  html:not(.panel) body.e-tarjeta .sk-m::before { content: ""; flex: none; width: 36px; height: 36px; border-radius: 11px; background-position: center; background-repeat: no-repeat; background-size: 22px 22px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 -2px 4px rgba(0,0,0,.14); }
+  html:not(.panel) body.e-tarjeta .sk-m.twitch::before { background-color: #8a5cf0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-4 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/%3E%3C/svg%3E") }
+  html:not(.panel) body.e-tarjeta .sk-m.tiktok::before { background-color: #1ed8d2; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230b0912' d='M13 3h2.2v11.6a3.6 3.6 0 1 1-2.2-3.3z'/%3E%3C/svg%3E"); }
+  html:not(.panel) body.e-tarjeta .sk-c { gap: 0; }
+  html:not(.panel) body.e-tarjeta .sk-cab { font-size: .8em; }
+  html:not(.panel) body.e-tarjeta .sk-nom { color: #5b2bd6 !important; font-weight: 750; }
+  html:not(.panel) body.e-tarjeta .sk-m.tiktok .sk-nom { color: #be123c !important; }
+  html:not(.panel) body.e-tarjeta .sk-txt { color: #15121c; font-weight: 600; }
+  html:not(.panel) body.e-tarjeta .sk-m.ev { background: linear-gradient(90deg, #fff0c2, #fff 72%); }
+  html:not(.panel) body.e-tarjeta .sk-m.ev .sk-txt, html:not(.panel) body.e-tarjeta .sk-m.ev em { color: #5a3b00; }
+  html:not(.panel) body.e-tarjeta .sk-m.ev b { color: #b86a00; }
+  html:not(.panel) body.e-tarjeta .sk-m.seguidor { background: linear-gradient(90deg, #ffe0ea, #fff 72%); }
+
+  /* ── fondoChat ─────────────────────────────────────────────────────────────────────────────────── */
+  /* transparente: el fondo de cada mensaje al 35 % (Claro y Tarjeta: blanco al 78 %, que con texto oscuro al 35 % no se lee; Limpio ya no tiene fondo: queda igual; Consola pasa de 70 a 25 %) */
+  html:not(.panel) body.f-transparente.e-clasico .sk-m { background: rgba(9,8,13,.27) !important; box-shadow: none; }
+  html:not(.panel) body.f-transparente.e-clasico .sk-m.ev { background: linear-gradient(90deg, rgba(255,197,61,.07), rgba(9,8,13,.29) 70%) !important; }
+  html:not(.panel) body.f-transparente.e-clasico .sk-m.seguidor { background: linear-gradient(90deg, rgba(254,44,85,.07), rgba(9,8,13,.29) 70%) !important; }
+  html:not(.panel) body.f-transparente.e-neon .sk-m { background: rgba(10,6,20,.29) !important; }
+  html:not(.panel) body.f-transparente.e-neon .sk-m.ev { background: linear-gradient(90deg, rgba(255,197,61,.1), rgba(10,6,20,.3) 75%) !important; }
+  html:not(.panel) body.f-transparente.e-claro .sk-m, html:not(.panel) body.f-transparente.e-tarjeta .sk-m { background: rgba(255,255,255,.78) !important; box-shadow: 0 6px 16px -8px rgba(0,0,0,.5); }
+  html:not(.panel) body.f-transparente.e-claro .sk-m.ev, html:not(.panel) body.f-transparente.e-tarjeta .sk-m.ev { background: linear-gradient(90deg, rgba(255,240,194,.85), rgba(255,255,255,.78) 72%) !important; }
+  html:not(.panel) body.f-transparente.e-claro .sk-m.seguidor, html:not(.panel) body.f-transparente.e-tarjeta .sk-m.seguidor { background: linear-gradient(90deg, rgba(255,224,234,.85), rgba(255,255,255,.78) 72%) !important; }
+  html:not(.panel) body.f-transparente.e-burbuja .sk-txt { background: rgba(29,27,36,.35) !important; box-shadow: none; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+  html:not(.panel) body.f-transparente.e-burbuja .sk-m.ev .sk-txt { background: linear-gradient(135deg, rgba(74,56,19,.4), rgba(29,27,36,.35) 78%) !important; }
+  html:not(.panel) body.f-transparente.e-burbuja .sk-m.seguidor .sk-txt { background: linear-gradient(135deg, rgba(74,22,38,.4), rgba(29,27,36,.35) 78%) !important; }
+  html:not(.panel) body.f-transparente.e-consola .sk-m { background: rgba(0,0,0,.25) !important; text-shadow: 0 1px 2px rgba(0,0,0,.9); }
+
+  /* sin: ningún fondo; solo el texto con sombra fuerte para leerse sobre el juego (Limpio ya es así: sus eventos conservan la tarjeta) */
+  html:not(.panel) body.f-sin:not(.e-limpio) .sk-m { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
+    text-shadow: 0 1px 1px #000, 0 0 2px #000, 0 0 3px #000, 0 0 10px rgba(0,0,0,.9); }
+  html:not(.panel) body.f-sin:not(.e-limpio) .sk-m .sk-av { box-shadow: 0 0 0 2px rgba(0,0,0,.6); }
+  html:not(.panel) body.f-sin:not(.e-limpio) .sk-txt { background: none !important; border: 0 !important; box-shadow: none !important; padding-left: 0; padding-right: 0;
+    color: #F4F2F8; font-weight: 600; text-shadow: inherit; }
+  html:not(.panel) body.f-sin:not(.e-limpio) .sk-m.ev .sk-txt, html:not(.panel) body.f-sin:not(.e-limpio) .sk-m.ev em { color: #FFE4A3; }
+  html:not(.panel) body.f-sin:not(.e-limpio) .sk-m.ev b { color: #FFC53D; }
+  html:not(.panel) body.f-sin:not(.e-limpio) .sk-m:not(.ev) .sk-nom { filter: none; }
+  html:not(.panel) body.f-sin.e-claro .sk-m.tiktok .sk-nom { color: #FF7A93; }
+  html:not(.panel) body.f-sin.e-tarjeta .sk-nom { color: #C79BFF !important; }
+  html:not(.panel) body.f-sin.e-tarjeta .sk-m.tiktok .sk-nom { color: #FF7A93 !important; }
+  html:not(.panel) body.f-sin.e-tarjeta .sk-m::before { box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  html:not(.panel) body.f-sin.e-consola .sk-m::before, html:not(.panel) body.f-sin.e-consola .sk-cab::after { color: #C9C4D3; }
+  html:not(.panel) body.f-sin.e-consola .sk-m { padding-left: calc(4px + 6ch); }
+  html:not(.panel) body.f-sin.e-burbuja .sk-cab { padding-left: 0; }
+  html:not(.panel) body.f-sin.e-burbuja .sk-nom, html:not(.panel) body.f-sin.e-neon .sk-nom { text-shadow: inherit; }
+
+  /* marco: un solo panel con borde alrededor de TODO el chat; los mensajes pierden su caja */
+  html:not(.panel) body.f-marco #lista { top: 12px; justify-content: flex-end; box-sizing: border-box; padding: 12px; overflow: hidden; border-radius: 20px;
+    background: linear-gradient(180deg, rgba(20,17,28,.82), rgba(9,8,13,.88)); border: 1px solid rgba(255,255,255,.16);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 14px 34px -14px rgba(0,0,0,.8); }
+  html:not(.panel) body.f-marco:not(.e-limpio) .sk-m { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 8px; }
+  html:not(.panel) body.f-marco.e-limpio .sk-m:not(.ev) { padding: 3px 4px; }
+  html:not(.panel) body.f-marco.e-neon #lista { border-color: rgba(177,91,255,.6); box-shadow: inset 0 0 0 1px rgba(177,91,255,.12), 0 0 22px -6px rgba(177,91,255,.55), 0 14px 34px -14px rgba(0,0,0,.8); }
+  html:not(.panel) body.f-marco.e-neon .sk-m { border-left: 3px solid #b15bff !important; border-radius: 3px 10px 10px 3px; }
+  html:not(.panel) body.f-marco.e-neon .sk-m.tiktok { border-left-color: #ff3d7f !important; }
+  html:not(.panel) body.f-marco.e-neon .sk-m.ev { border-left-color: #ffc53d !important; }
+  html:not(.panel) body.f-marco:is(.e-claro, .e-tarjeta) #lista { background: rgba(255,255,255,.95); border-color: rgba(255,255,255,.9); }
+  html:not(.panel) body.f-marco.e-consola #lista { background: rgba(0,0,0,.72); padding: 8px 0; }
+  html:not(.panel) body.f-marco.e-consola .sk-m { border-radius: 0; }
+  html:not(.panel) body.f-marco.e-burbuja .sk-m { background: none !important; }
+  html:not(.panel) body.f-marco.e-burbuja .sk-txt { background: #2a2733; }
+  html:not(.panel) body.f-marco.e-tarjeta .sk-m + .sk-m, html:not(.panel) body.f-marco.e-claro .sk-m + .sk-m { border-top: 1px solid rgba(21,18,28,.1) !important; border-radius: 0; }
+  html:not(.panel) body.f-marco.e-claro .sk-m, html:not(.panel) body.f-marco.e-tarjeta .sk-m { border-radius: 0; padding: 8px 6px 9px; }
+  html:not(.panel) body.f-marco.e-claro .sk-m.ev, html:not(.panel) body.f-marco.e-tarjeta .sk-m.ev { background: linear-gradient(90deg, #fff0c2, rgba(255,255,255,0) 72%) !important; }
+  html:not(.panel) body.f-marco.e-claro .sk-m.seguidor, html:not(.panel) body.f-marco.e-tarjeta .sk-m.seguidor { background: linear-gradient(90deg, #ffe0ea, rgba(255,255,255,0) 72%) !important; }
+  html:not(.panel) body.f-marco.e-limpio .sk-m.ev { border-radius: 14px; }
+  html:not(.panel) body.f-marco.e-clasico .sk-m.ev, html:not(.panel) body.f-marco.e-neon .sk-m.ev { background: linear-gradient(90deg, rgba(255,197,61,.14), rgba(255,197,61,0) 70%) !important; }
+  html:not(.panel) body.f-marco.e-clasico .sk-m.seguidor { background: linear-gradient(90deg, rgba(254,44,85,.14), rgba(254,44,85,0) 70%) !important; }
+
+  /* ── 5 dic · Chat Simple (estilo SIMPLE) · Chucho: «Un chat simple» (su imagen chat-simple-5dic.png, calcada) ──
+     Un panel negro al 20 % de ancho fijo (como mucho 27,5 em = 468 px: ~45 letras por renglón; en la fuente de 440 ocupa todo el ancho) con los
+     mensajes pegados abajo. Cada mensaje es una línea corrida: logo de la plataforma · insignias · nombre de su color · texto blanco. Si no entra,
+     sigue en el renglón de abajo desde el borde (debajo del logo), como el chat de Twitch. Arial 400, sin fotos. Medidas de la imagen (letra 24 px):
+     renglón 33 px (1,375), entre mensajes 9,6 px (.4em), logo 20,5 px (.86em), logo→nombre 10 px, nombre→texto 16 px (.67em).
+     fondoChat: mensaje = el panel de la imagen · transparente = panel al 10 % · sin = sin panel, letra con sombra fuerte · marco = el marco de todos.
+     largoChat «dos» (lg-dos): como mucho 2 renglones por mensaje; lo que sobra termina en «…». */
+  html:not(.panel) body.e-simple #lista { top: 12px; max-width: 27.5em; box-sizing: border-box; padding: .6em .75em .65em; gap: .4em; justify-content: flex-end; overflow: hidden; }
+  html:not(.panel) body.e-simple:not(.f-marco) #lista { background: rgba(0,0,0,.2); }
+  html:not(.panel) body.e-simple.f-transparente #lista { background: rgba(0,0,0,.1); }
+  html:not(.panel) body.e-simple.f-sin #lista { background: none; }
+  html:not(.panel) body.e-simple .sk-m { display: block; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff;
+    font: 400 1em/1.375 Arial, Helvetica, "Liberation Sans", sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.55); animation: entraS .2s ease-out; }
+  @keyframes entraS { from { opacity: 0; transform: translateY(6px); } }
+  html:not(.panel) body.e-simple .sk-m::before { content: ""; display: inline-block; width: .86em; height: .86em; margin-right: .14em; vertical-align: -.1em;
+    background: center / contain no-repeat; }   /* .14em + el espacio que deja el HTML antes del nombre (.28em en Arial) = los 10 px de la imagen */
+  html:not(.panel) body.e-simple .sk-m.twitch::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M6.857 1.714h13.714v9.429l-3.428 3.428h-3.429l-3 3v-3H6.857z'/%3E%3Cpath fill='%239146FF' d='M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0 1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z'/%3E%3C/svg%3E"); }
+  html:not(.panel) body.e-simple .sk-m.tiktok::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1.5 -1.5 27 27'%3E%3Cdefs%3E%3Cpath id='n' d='M12.53.02C13.84 0 15.14.01 16.44 0c.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z'/%3E%3C/defs%3E%3Cuse href='%23n' x='-1.1' y='-1.1' fill='%2325F4EE'/%3E%3Cuse href='%23n' x='1.1' y='1.1' fill='%23FE2C55'/%3E%3Cuse href='%23n' fill='%23fff'/%3E%3C/svg%3E"); }
+  html:not(.panel) body.e-simple .sk-av, html:not(.panel) body.e-simple .sk-ins.nivel, html:not(.panel) body.e-simple .sk-ins.club { display: none; }
+  html:not(.panel) body.e-simple .sk-c { display: inline; }
+  html:not(.panel) body.e-simple .sk-cab { display: inline-flex; align-items: baseline; gap: .3em; margin-right: .67em; font-size: 1em; line-height: inherit; }
+  html:not(.panel) body.e-simple .sk-ins { order: -1; align-self: center; margin: 0; }   /* las insignias van antes del nombre, como en la imagen */
+  html:not(.panel) body.e-simple .sk-nom { margin: 0 !important; overflow: visible; font-weight: 400; color: var(--sc, #C79BFF) !important; }   /* --sc: lo pone poner() */
+  html:not(.panel) body.e-simple .sk-txt { display: inline; font-size: 1em; line-height: inherit; color: #fff; }
+  html:not(.panel) body.e-simple .sk-m.ev .sk-txt, html:not(.panel) body.e-simple .sk-m.ev em { color: #FFE4A3; }
+  html:not(.panel) body.e-simple .sk-m.ev b { color: #FFC53D; }
+  html:not(.panel) body.e-simple.lg-dos .sk-m { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* vidrioChat (5 dic · Chucho eligió A = claro y B = ahumado de su ChatGPT): el panel pasa a ser de vidrio, redondeado y con más aire.
+     En OBS el vidrio no puede desenfocar el juego: se arma con un tinte, un borde fino brillante, un brillo arriba y una sombra suave.
+     Con vidrio, «Fondo de los mensajes» no se usa (aplicarChat lo deja en «mensaje»). El panel se aparta más del borde (24 px a los lados y 28 abajo)
+     para que la sombra no quede recortada en el borde de la fuente de OBS. */
+  html:not(.panel) body.e-simple.vd #lista { left: 24px; right: 24px; top: 16px; bottom: 28px; padding: .95em 1.1em 1em; border-radius: 14px; }
+  html:not(.panel) body.e-simple.vd-claro #lista { background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.07) 40%, rgba(255,255,255,.1));
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.8), inset 0 0 0 3.5px rgba(255,255,255,.12), inset 0 3px 8px rgba(255,255,255,.16), 0 6px 18px rgba(0,0,0,.16); }
+  html:not(.panel) body.e-simple.vd-claro #lista::before { content: ""; position: absolute; left: 40%; right: 6%; top: 0; height: 2px; border-radius: 2px; pointer-events: none;
+    background: linear-gradient(90deg, rgba(255,255,255,0), #fff 70%, rgba(255,255,255,0)); box-shadow: 0 0 6px rgba(255,255,255,.7); }   /* el brillo del borde de arriba */
+  html:not(.panel) body.e-simple.vd-ahumado #lista { background: linear-gradient(180deg, rgba(46,50,56,.62), rgba(14,16,20,.66));
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3), inset 0 1.5px 0 rgba(255,255,255,.32), 0 6px 18px rgba(0,0,0,.3); }
+  html:not(.panel) body.e-simple.vd-claro .sk-m { text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 7px rgba(0,0,0,.4); }   /* vidrio claro sobre un juego de día: nombres y texto se despegan del fondo */
+  @media (prefers-reduced-motion: reduce) { html:not(.panel) body.e-simple .sk-m { animation: none; } }
+
+  /* ── letraChat: escala la letra y las fotos juntas (zoom del mensaje) ── */
+  html:not(.panel) body.l-chica .sk-m { zoom: .88; }
+  html:not(.panel) body.l-grande .sk-m { zoom: 1.25; }
+  /* 10 dic 2026 · letraChat numérico (60 a 160 %): aplicarChat pone --zl (= n / 100) y la clase l-num; con 100 no se pone nada (sin zoom) */
+  html:not(.panel) body.l-num .sk-m { zoom: var(--zl, 1); }
+  /* ── fotosChat: false ── */
+  html:not(.panel) body.sin-fotos .sk-av { display: none; }
+  html:not(.panel) body.sin-fotos.e-burbuja .sk-c { max-width: 100%; }
+  html:not(.panel) body.sin-fotos.e-burbuja .sk-cab { padding-left: 6px; }
+  /* un mensaje que se va por desvanecerChat (o por ?ocultar) lo hace con la animación «sale» de arriba */
+  @media (prefers-reduced-motion: reduce) { body.e-burbuja .sk-m { animation: none; } }
+  /* ══ 24 nov · Ola 6 · estilos «pack» del chat: tecno | energia | fantasia | neon (arte de ChatGPT aprobado; el marco es una IMAGEN) ══
+     La caja del pack (app/img/packs/<x>-chat.webp, centro transparente, pestaña vacía) se dibuja con border-image a todo el ancho de la ventana: las
+     esquinas y la pestaña salen sin deformar (1 px de imagen = 100vw / --w) y solo los lados se estiran hacia abajo, así que sirve para cualquier alto.
+     Los mensajes van dentro del hueco (con margen) y «CHAT» en la pestaña. Tamaños recomendados (ancho × alto): tecno 440 × 640 · energia 440 × 640 · fantasia 360 × 700 · neon 440 × 620.
+     Opciones que NO aplican a estos estilos: fondoChat «marco» (el marco ya es del pack; cuenta como «mensaje»). Sí funcionan: fotosChat, letraChat, desvanecerChat, comandosChat, fondoChat «sin» y «transparente».
+     Nada se anima en reposo: solo la entrada de cada mensaje (transform/opacity). El panel de OBS (?panel) no usa estos estilos. */
+  @font-face { font-family: "Unbounded"; src: url("fuentes/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-800-italic.woff2") format("woff2"); font-weight: 800; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Cinzel"; src: url("fuentes/cinzel-latin-wght.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }   /* 24 nov · Ola 6: serifa del pack fantasía (OFL) */
+  #pk { display: none; }
+  html:not(.panel) body.pk #pk { display: block; position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  /* medidas del arte en px de imagen: w/h = caja; t/b/l/r = cuánto se corta para las esquinas; x0/x1/y0/y1 = el hueco seguro (y1 medido desde ARRIBA); tx/ty/tf = centro y tamaño de letra de la pestaña */
+  body.e-pack-tecno    { --pk: url("img/packs/tecno-chat.webp");    --w: 678; --h: 746; --t: 130; --b: 110; --l: 100; --r: 100; --x0: 85;  --x1: 592; --y0: 117; --y1: 660; --tx: 340; --ty: 52;  --tf: 42; }
+  body.e-pack-energia  { --pk: url("img/packs/energia-chat.webp");  --w: 655; --h: 791; --t: 140; --b: 100; --l: 110; --r: 120; --x0: 107; --x1: 520; --y0: 142; --y1: 705; --tx: 335; --ty: 77;  --tf: 70; }
+  body.e-pack-fantasia { --pk: url("img/packs/fantasia-chat.webp"); --w: 503; --h: 919; --t: 245; --b: 125; --l: 100; --r: 100; --x0: 97;  --x1: 400; --y0: 241; --y1: 805; --tx: 250; --ty: 155; --tf: 46; }
+  body.e-pack-neon     { --pk: url("img/packs/neon-chat.webp");     --w: 590; --h: 825; --t: 125; --b: 95;  --l: 60;  --r: 60;  --x0: 48;  --x1: 546; --y0: 121; --y1: 770; --tx: 295; --ty: 62;  --tf: 46; }
+  #pk-marco { position: absolute; inset: 0; box-sizing: border-box; border-style: solid; border-color: transparent;
+    border-width: calc(100vw * var(--t) / var(--w)) calc(100vw * var(--r) / var(--w)) calc(100vw * var(--b) / var(--w)) calc(100vw * var(--l) / var(--w));
+    border-image-source: var(--pk); border-image-slice: var(--t) var(--r) var(--b) var(--l); border-image-repeat: stretch; }
+  #pk-tit { position: absolute; left: calc(100vw * var(--tx) / var(--w)); top: calc(100vw * var(--ty) / var(--w)); transform: translate(-50%, -50%); white-space: nowrap;
+    font-size: calc(100vw * var(--tf) / var(--w)); line-height: 1; text-transform: uppercase; }
+  html:not(.panel) body.pk #lista { --pad: 14; left: calc(100vw * (var(--x0) + var(--pad)) / var(--w)); right: calc(100vw * (var(--w) - var(--x1) + var(--pad)) / var(--w));
+    top: calc(100vw * (var(--y0) + 6) / var(--w)); bottom: calc(100vw * (var(--h) - var(--y1) + 8) / var(--w)); overflow: hidden; gap: 5px; justify-content: flex-end;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px); mask-image: linear-gradient(180deg, transparent 0, #000 22px); }
+  html:not(.panel) body.pk .sk-m { border-radius: 8px; padding: 7px 10px 8px; box-shadow: none; text-shadow: 0 1px 2px rgba(0,0,0,.7); animation: entraPk .22s ease-out; }
+  @keyframes entraPk { from { opacity: 0; transform: translateY(8px); } }
+  html:not(.panel) body.pk .sk-av { width: 30px; height: 30px; }
+  html:not(.panel) body.pk .sk-cab { font-size: .8em; }
+  html:not(.panel) body.pk .sk-txt { font-size: .93em; line-height: 1.32; }
+  html:not(.panel) body.pk .sk-m.ev .sk-txt, html:not(.panel) body.pk .sk-m.ev em { color: #FFE4A3; }
+  html:not(.panel) body.pk .sk-m.ev b { color: #FFC53D; }
+  @media (prefers-reduced-motion: reduce) { html:not(.panel) body.pk .sk-m { animation: none; } }
+  /* ── TECNO: sans ancha, plata y oro sobre violeta ── */
+  body.e-pack-tecno #pk-tit { font: 700 calc(100vw * var(--tf) / var(--w)) / 1 "Unbounded", "Geist", system-ui, sans-serif; letter-spacing: .05em; color: #EDEAF2; text-shadow: 0 0 .5em rgba(149,0,255,.6); }
+  html:not(.panel) body.e-pack-tecno .sk-m { background: rgba(14,9,28,.66); border-left: 2px solid #9500ff; font-family: "Geist", system-ui, sans-serif; }
+  html:not(.panel) body.e-pack-tecno .sk-nom { color: #F5B52A; text-transform: uppercase; letter-spacing: .06em; font-size: .86em; }
+  html:not(.panel) body.e-pack-tecno .sk-txt { color: #EDEAF2; font-weight: 600; }
+  html:not(.panel) body.e-pack-tecno .sk-m.ev { background: linear-gradient(90deg, rgba(245,181,42,.26), rgba(14,9,28,.7) 75%); border-left-color: #F5B52A; }
+  html:not(.panel) body.e-pack-tecno .sk-m.seguidor { background: linear-gradient(90deg, rgba(185,60,255,.3), rgba(14,9,28,.7) 75%); border-left-color: #c46bff; }
+  /* ── ENERGÍA: cursiva condensada pesada, relámpago violeta y oro ── */
+  body.e-pack-energia #pk-tit { font: italic 800 calc(100vw * var(--tf) / var(--w)) / 1 "Barlow Condensed", "Geist", sans-serif; letter-spacing: .06em; color: #F1EEF7; text-shadow: 0 0 .4em rgba(190,90,255,.8); }
+  html:not(.panel) body.e-pack-energia .sk-m { background: rgba(10,4,22,.62); border-bottom: 1px solid rgba(190,90,255,.55); border-radius: 4px 12px 4px 12px; font-family: "Geist", system-ui, sans-serif; }
+  html:not(.panel) body.e-pack-energia .sk-nom { font: italic 800 1.12em "Barlow Condensed", "Geist", sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #F7B733; }
+  html:not(.panel) body.e-pack-energia .sk-txt { color: #F1EEF7; font-weight: 600; }
+  html:not(.panel) body.e-pack-energia .sk-m.ev { background: linear-gradient(90deg, rgba(247,183,51,.28), rgba(10,4,22,.7) 75%); border-bottom-color: #F7B733; }
+  html:not(.panel) body.e-pack-energia .sk-m.seguidor { background: linear-gradient(90deg, rgba(190,90,255,.34), rgba(10,4,22,.7) 75%); }
+  /* ── FANTASÍA: serifa de pergamino, oro viejo y amatista (usa la serifa del sistema; ver nota de fuentes) ── */
+  body.e-pack-fantasia #pk-tit { font: 600 calc(100vw * var(--tf) / var(--w)) / 1 "Cinzel", "Trajan Pro 3", "Palatino Linotype", "Book Antiqua", Georgia, serif; letter-spacing: .14em; color: #F1EAF9; text-shadow: 0 0 .4em rgba(180,110,255,.7); }
+  html:not(.panel) body.e-pack-fantasia .sk-m { background: rgba(18,9,32,.6); border: 1px solid rgba(212,175,92,.35); border-radius: 6px; font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif; }
+  html:not(.panel) body.e-pack-fantasia .sk-nom { color: #E5C56E; font-variant: small-caps; letter-spacing: .08em; font-size: 1.04em; }
+  html:not(.panel) body.e-pack-fantasia .sk-txt { color: #EBE3F5; font-weight: 500; }
+  html:not(.panel) body.e-pack-fantasia .sk-m.ev { background: linear-gradient(90deg, rgba(229,197,110,.26), rgba(18,9,32,.66) 75%); border-color: rgba(229,197,110,.6); }
+  html:not(.panel) body.e-pack-fantasia .sk-m.seguidor { background: linear-gradient(90deg, rgba(166,90,240,.34), rgba(18,9,32,.66) 75%); }
+  /* ── NEÓN: cursiva limpia, magenta y oro sobre vidrio negro ── */
+  body.e-pack-neon #pk-tit { font: italic 800 calc(100vw * var(--tf) / var(--w)) / 1 "Poppins", "Geist", sans-serif; letter-spacing: .03em; color: #fff; text-shadow: 0 0 .35em rgba(255,70,255,.8); }
+  html:not(.panel) body.e-pack-neon .sk-m { background: rgba(8,4,18,.55); border-left: 2px solid #e23bff; border-radius: 3px 10px 10px 3px; font-family: "Poppins", "Geist", sans-serif; }
+  html:not(.panel) body.e-pack-neon .sk-nom { font-style: italic; font-weight: 800; color: #F25CFF; text-shadow: 0 0 8px rgba(242,92,255,.6); }
+  html:not(.panel) body.e-pack-neon .sk-txt { color: #fff; font-weight: 600; font-size: .88em; }
+  html:not(.panel) body.e-pack-neon .sk-m.ev { background: linear-gradient(90deg, rgba(255,181,40,.28), rgba(8,4,18,.62) 75%); border-left-color: #FFB528; }
+  html:not(.panel) body.e-pack-neon .sk-m.seguidor { background: linear-gradient(90deg, rgba(226,59,255,.32), rgba(8,4,18,.62) 75%); }
+  /* fondoChat con packs: «sin» = solo texto con sombra (regla general de arriba, con !important); «transparente» = el fondo de cada mensaje a la mitad */
+  html:not(.panel) body.pk.f-transparente .sk-m { background-color: rgba(8,5,18,.3); }
+  html:not(.panel) body.pk.f-transparente .sk-m.ev, html:not(.panel) body.pk.f-transparente .sk-m.seguidor { background-image: none; background-color: rgba(8,5,18,.3); }
+  /* ══ 25 nov · Ola 7 · estilos nuevos del chat (diseños de ChatGPT que eligió Chucho: «Las 3») ══ */
+  /* ══ LINEA · inicio ══ */
+  /* 25 nov · «Línea cálida» (calco de la imagen de ChatGPT que eligió Chucho). Misma familia que la meta y la encuesta «linea»: paleta naranja FIJA
+     (la piel no la cambia): #ff5a14 / #ff6a1a contorno, #ffa066 claro, #0c0806 casi negro, #a99d96 gris cálido y los mismos brillos (0 0 9px .38 + 0 0 24px .16).
+     Cada mensaje es una pastilla con foto redonda (aro naranja) + línea vertical fina + nombre naranja y texto blanco. Brillos FIJOS; solo se anima la entrada.
+     Lienzo recomendado 440 × 760. Los nombres largos los achica el ayudante de la base (hasta 70 %) y recién ahí «…». */
+  html:not(.panel) body.e-linea #lista { left: 16px; right: 16px; gap: 12px; }
+  html:not(.panel) body.e-linea .sk-m { position: relative; align-items: center; gap: 13px; box-sizing: border-box; padding: 12px 20px 12px 13px; border-radius: 46px;
+    font-size: 20px; border: 1.5px solid #ff6a1a; text-shadow: none;
+    background: radial-gradient(130% 70% at 50% 135%, rgba(255,90,20,.2), rgba(255,90,20,0) 72%), rgba(14,9,6,.82);
+    box-shadow: 0 0 9px rgba(255,90,20,.38), 0 0 24px rgba(255,90,20,.16), 0 8px 16px -10px rgba(0,0,0,.8);
+    overflow-wrap: break-word; word-break: normal; animation: entraLinea .38s cubic-bezier(.16,1,.3,1); }
+  html:not(.panel) body.e-linea .sk-m.sale { animation: saleLinea .2s cubic-bezier(.7,0,.84,0) forwards; }
+  @keyframes entraLinea { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes saleLinea { to { opacity: 0; transform: translateY(-6px); } }
+  /* foto redonda con aro naranja; el logo de la plataforma queda chico en la esquina */
+  html:not(.panel) body.e-linea .sk-av { width: 72px; height: 72px; margin: 0; background: #1a0f0a; box-shadow: 0 0 0 2px #ff6a1a, 0 0 10px rgba(255,90,20,.45); --sk-borde: #0c0806; }
+  html:not(.panel) body.e-linea .sk-av.twitch, html:not(.panel) body.e-linea .sk-av.tiktok { background: #1a0f0a; }
+  html:not(.panel) body.e-linea .sk-av > b { font-size: 26px; color: #ffa066; }
+  html:not(.panel) body.e-linea .sk-av .sk-plat { right: -4px; bottom: -3px; width: 20px !important; height: 20px !important; }
+  html:not(.panel) body.e-linea .sk-av .sk-plat svg { width: 12px !important; height: 12px !important; }
+  /* línea vertical fina entre la foto y el texto */
+  html:not(.panel) body.e-linea .sk-c { gap: 2px; align-self: stretch; justify-content: center; padding-left: 14px; border-left: 1.5px solid rgba(255,106,26,.55); }
+  html:not(.panel) body.e-linea .sk-cab { flex-wrap: nowrap; gap: 6px; font-size: 1.14em; }
+  html:not(.panel) body.e-linea .sk-nom { display: inline-block; flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-weight: 700; color: #ff6a1a !important; text-shadow: 0 0 10px rgba(255,90,20,.45); }
+  html:not(.panel) body.e-linea .sk-txt { font-size: 1em; font-weight: 500; line-height: 1.3; color: #fff; overflow-wrap: break-word; word-break: normal; }
+  html:not(.panel) body.e-linea .sk-emote { height: 1.5em !important; vertical-align: -.4em !important; }
+  html:not(.panel) body.e-linea .sk-nada { color: #a99d96; }
+  /* insignias: contorno naranja, sin relleno fuerte */
+  html:not(.panel) body.e-linea .sk-ins { flex: none; height: 19px; padding: 0 6px; border-radius: 6px; font-size: 11px; letter-spacing: .04em;
+    background: transparent; color: #ffa066; border: 1.5px solid #ff6a1a; box-sizing: border-box; }
+  html:not(.panel) body.e-linea .sk-ins.vip { border-color: #ffb347; color: #ffc98a; }
+  html:not(.panel) body.e-linea .sk-ins.sub { background: rgba(255,106,26,.2); color: #ffa066; }
+  html:not(.panel) body.e-linea .sk-ins.nivel { border-color: rgba(255,106,26,.6); color: #f3ebe7; }
+  html:not(.panel) body.e-linea .sk-ins.nivel::before { color: #ff6a1a; opacity: 1; }
+  html:not(.panel) body.e-linea .sk-ins.club { border-color: #ff8a4a; color: #ffa066; background: rgba(255,90,20,.12); }
+  html:not(.panel) body.e-linea .sk-ins.jefe { background: #ff6a1a; border-color: #ff6a1a; color: #0c0806; }
+  /* eventos: misma pastilla; lo que cambia es el texto (ámbar en lo importante) */
+  html:not(.panel) body.e-linea .sk-m.ev { background: radial-gradient(130% 70% at 50% 135%, rgba(255,90,20,.2), rgba(255,90,20,0) 72%), rgba(14,9,6,.82); border-color: #ff6a1a; }
+  html:not(.panel) body.e-linea .sk-m.ev .sk-txt { color: #fff; }
+  html:not(.panel) body.e-linea .sk-m.ev b { color: #ffa066; }
+  html:not(.panel) body.e-linea .sk-m.ev .sk-nom { color: #ff6a1a !important; }
+  html:not(.panel) body.e-linea .sk-m.ev em { font-style: normal; color: #a99d96; font-size: .8em; opacity: 1; }
+  /* seguidor: ícono propio (persona con «+») naranja a la derecha */
+  html:not(.panel) body.e-linea .sk-m.seguidor::after { content: ""; flex: none; width: 34px; height: 34px; margin-left: 2px; background: no-repeat center / contain
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='10' r='5.2' fill='%23ff8a2a'/%3E%3Cpath d='M2.5 26c0-5.6 4.2-9.4 9.5-9.4 2.4 0 4.4.7 6 2.1-1.2 1.2-1.9 2.8-1.9 4.7 0 .9.2 1.8.6 2.6H4.4a1.9 1.9 0 0 1-1.9-1.9z' fill='%23ff8a2a'/%3E%3Cpath d='M25 14v10M20 19h10' stroke='%23ff8a2a' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"); }
+  /* regalo: la pastilla más destacada: aro más grueso y luminoso, texto grande y la imagen del regalo grande a la derecha */
+  html:not(.panel) body.e-linea .sk-m.ev.regalo { border-width: 2.5px; border-color: #ff7a2a; padding-top: 14px; padding-bottom: 14px;
+    box-shadow: 0 0 0 1px rgba(255,106,26,.35), 0 0 12px rgba(255,90,20,.75), 0 0 30px rgba(255,90,20,.38), inset 0 0 18px rgba(255,90,20,.16); }
+  html:not(.panel) body.e-linea .sk-m.ev.regalo .sk-txt { font-size: 1.16em; font-weight: 700; }
+  html:not(.panel) body.e-linea .sk-m.ev.regalo .sk-txt b { color: #fff; }
+  html:not(.panel) body.e-linea .sk-m.ev.regalo:has(.sk-reg) .sk-c { padding-right: 86px; }
+  html:not(.panel) body.e-linea .sk-m.ev.regalo .sk-reg { position: absolute; right: 14px; top: 50%; height: 84px !important; width: auto; margin: 0; vertical-align: 0 !important;
+    transform: translateY(-50%); filter: drop-shadow(0 4px 6px rgba(0,0,0,.55)); }
+  /* fotosChat=0: sin foto tampoco hay línea */
+  html:not(.panel) body.e-linea.sin-fotos .sk-m { padding-left: 24px; }
+  html:not(.panel) body.e-linea.sin-fotos .sk-c { border-left: 0; padding-left: 0; }
+  /* fondoChat · transparente: el fondo de cada pastilla más tenue (el contorno se queda) */
+  html:not(.panel) body.f-transparente.e-linea .sk-m, html:not(.panel) body.f-transparente.e-linea .sk-m.ev { background: rgba(14,9,6,.34) !important; }
+  /* fondoChat · sin: solo la foto, el texto con sombra y la línea fina; sin pastilla */
+  html:not(.panel) body.f-sin.e-linea .sk-m { border-radius: 0; padding-top: 6px; padding-bottom: 6px; text-shadow: 0 1px 1px #000, 0 0 3px #000, 0 0 10px rgba(0,0,0,.9); }
+  html:not(.panel) body.f-sin.e-linea .sk-nom { text-shadow: 0 1px 1px #000, 0 0 3px #000, 0 0 10px rgba(255,90,20,.5); }
+  html:not(.panel) body.f-sin.e-linea .sk-txt { color: #fff; font-weight: 600; padding: 0; }
+  html:not(.panel) body.f-sin.e-linea .sk-m.ev .sk-txt { color: #fff; }
+  html:not(.panel) body.f-sin.e-linea .sk-m.ev.regalo { box-shadow: none !important; }
+  /* fondoChat · marco: un panel naranja alrededor de todo el chat; las pastillas pierden la caja y quedan separadas por una línea fina */
+  html:not(.panel) body.f-marco.e-linea #lista { gap: 0; padding: 10px 12px; border-radius: 30px; border: 1.5px solid #ff6a1a;
+    background: radial-gradient(130% 40% at 50% 112%, rgba(255,90,20,.2), rgba(255,90,20,0) 72%), rgba(14,9,6,.84);
+    box-shadow: 0 0 9px rgba(255,90,20,.38), 0 0 24px rgba(255,90,20,.16); }
+  html:not(.panel) body.f-marco.e-linea .sk-m { border-radius: 0; padding-top: 9px; padding-bottom: 9px; }
+  html:not(.panel) body.f-marco.e-linea .sk-m + .sk-m { border-top: 1px solid rgba(255,106,26,.28) !important; }
+  html:not(.panel) body.f-marco.e-linea .sk-m.ev.regalo { box-shadow: none !important; }
+  /* letra: la base ya escala todo el mensaje con zoom (l-chica / l-grande) */
+  @media (prefers-reduced-motion: reduce) { html:not(.panel) body.e-linea .sk-m, html:not(.panel) body.e-linea .sk-m.sale { animation: none !important; } html:not(.panel) body.e-linea .sk-m.sale { opacity: 0; } }
+  /* ══ LINEA · fin ══ */
+  /* ══ VIDRIO · inicio ══ */
+  /* 25 nov · Ola 7 · «Vidrio violeta» (diseño de ChatGPT aprobado por Chucho). Sin backdrop-filter (en OBS no hay nada detrás que
+     desenfocar y cuesta): el «vidrio» es un degradado fijo + un borde con luz arriba. Todo quieto: solo la entrada anima transform/opacity.
+     La foto grande sobresale ~42 px a la izquierda de la tarjeta (#lista deja 12 px de aire, así nada toca el borde del lienzo). */
+  html:not(.panel) body.e-vidrio { --sk-borde: #1a0d2e; --vd-linea: rgba(176,110,255,.30); --vd-nom: #E27DFF; --vd-acc: #9500FF; }
+  html:not(.panel) body.e-vidrio .sk-m { flex: none; position: relative; margin-left: 42px; padding: 14px 16px 15px 60px; min-height: 98px; box-sizing: border-box;
+    border-radius: 14px; border: 1px solid var(--vd-linea);
+    background: linear-gradient(180deg, rgba(44,22,78,.86) 0%, rgba(20,10,36,.90) 46%, rgba(12,6,22,.92) 100%);
+    box-shadow: inset 0 1px 0 rgba(236,214,255,.16), 0 8px 20px -10px rgba(0,0,0,.75); text-shadow: 0 1px 2px rgba(0,0,0,.55);
+    overflow-wrap: break-word; word-break: normal; gap: 0; align-items: center;
+    animation: vd-entra .38s cubic-bezier(.16,1,.3,1); }
+  html:not(.panel) body.e-vidrio .sk-m.sale { animation: vd-sale .2s cubic-bezier(.7,0,.84,0) forwards; }
+  @keyframes vd-entra { from { opacity: 0; transform: translateX(-16px); } }
+  @keyframes vd-sale { to { opacity: 0; transform: translateY(-6px); } }
+  html:not(.panel) body.e-vidrio #lista { gap: 18px; }   /* 25 nov: calco a escala 440 px del diseño (tarjeta ~91 px, foto 84, nombre ~23, texto ~20) */
+  html:not(.panel) body.e-vidrio .sk-c { min-width: 0; flex: 1; gap: 2px; }
+  html:not(.panel) body.e-vidrio .sk-cab { font-size: 1.38em; gap: 5px 8px; flex-wrap: wrap; }
+  html:not(.panel) body.e-vidrio .sk-txt { color: #fff; font-size: 1.18em; overflow-wrap: break-word; word-break: normal; min-width: 0; }
+
+  /* foto grande, redonda, con aro claro fino; sobresale a la izquierda */
+  html:not(.panel) body.e-vidrio .sk-av { position: absolute; left: -44px; top: 50%; margin: -42px 0 0; width: 84px; height: 84px; background: #2a1646;
+    box-shadow: 0 0 0 2px rgba(236,220,255,.88), 0 5px 12px -2px rgba(0,0,0,.6); }
+  html:not(.panel) body.e-vidrio .sk-av > b { font-size: 32px; }
+  html:not(.panel) body.e-vidrio .sk-av.twitch { background: #3b2470; } html:not(.panel) body.e-vidrio .sk-av.tiktok { background: #4a1a5e; }
+  html:not(.panel) body.e-vidrio .sk-av .sk-plat { right: -1px; bottom: -1px; width: 22px !important; height: 22px !important; border-radius: 7px; box-shadow: 0 0 0 2px #1a0d2e; }
+  html:not(.panel) body.e-vidrio .sk-av .sk-plat svg { width: 13px !important; height: 13px !important; }
+
+  /* nombre violeta-magenta claro (también el de Twitch, que trae color propio: aquí manda el estilo), siempre en 1 línea (el ayudante lo achica hasta 70 %) */
+  html:not(.panel) body.e-vidrio .sk-nom, html:not(.panel) body.e-vidrio .sk-m.tiktok .sk-nom { display: inline-block; flex: 0 1 auto; min-width: 0; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--vd-nom) !important; }
+
+  /* insignias: píldoras con contorno violeta y texto blanco */
+  html:not(.panel) body.e-vidrio .sk-ins, html:not(.panel) body.e-vidrio .sk-m.seguidor .sk-cab::after { display: inline-flex; align-items: center; flex: none; height: 26px; padding: 0 12px;
+    border-radius: 999px; border: 1px solid rgba(190,130,255,.85); background: rgba(149,0,255,.22); color: #fff; font: 700 13.5px/1 "Geist", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: .04em; text-shadow: none; box-sizing: border-box; }
+  html:not(.panel) body.e-vidrio .sk-ins.mod, html:not(.panel) body.e-vidrio .sk-ins.sub, html:not(.panel) body.e-vidrio .sk-ins.nivel,
+  html:not(.panel) body.e-vidrio .sk-ins.club { background: rgba(149,0,255,.22); color: #fff; }
+  html:not(.panel) body.e-vidrio .sk-ins.vip { background: rgba(224,5,185,.26); border-color: rgba(240,120,225,.85); color: #fff; }
+  html:not(.panel) body.e-vidrio .sk-ins.jefe { background: rgba(149,0,255,.7); border-color: rgba(230,205,255,.95); color: #fff; }
+  html:not(.panel) body.e-vidrio .sk-ins.nivel::before { color: #D9A8FF; opacity: 1; }
+  html:not(.panel) body.e-vidrio .sk-m.seguidor .sk-cab::after { content: 'NUEVO'; background: rgba(149,0,255,.5); border-color: rgba(214,170,255,.95); }
+
+  /* eventos: el texto ya no va dorado, va blanco; las cifras en blanco y lo secundario en lavanda */
+  html:not(.panel) body.e-vidrio .sk-m.ev .sk-txt { color: #fff; }
+  html:not(.panel) body.e-vidrio .sk-m.ev b { color: #fff; }
+  html:not(.panel) body.e-vidrio .sk-m.ev em { color: #D8C2F5; opacity: 1; }
+
+  /* seguidor, sub, bits, compartido, raid: tarjeta destacada con franja violeta sólida a la izquierda (el borde izquierdo curvo la dibuja) */
+  html:not(.panel) body.e-vidrio .sk-m.ev { margin-left: 0; padding: 14px 16px 15px 104px; min-height: 97px; border-left: 4px solid var(--vd-acc);
+    background: linear-gradient(180deg, rgba(52,24,92,.9) 0%, rgba(24,10,44,.92) 100%); border-color: rgba(176,110,255,.42); border-left-color: var(--vd-acc);
+    box-shadow: inset 0 1px 0 rgba(236,214,255,.18), 0 8px 20px -10px rgba(0,0,0,.75); }
+  html:not(.panel) body.e-vidrio .sk-m.ev .sk-av { left: 20px; margin-top: -35px; width: 70px; height: 70px; }
+  html:not(.panel) body.e-vidrio .sk-m.ev .sk-emote { height: 1.4em !important; }
+
+  /* regalo: el más destacado — borde violeta brillante, glow fijo, texto más grande y la imagen del regalo grande a la derecha */
+  html:not(.panel) body.e-vidrio .sk-m.regalo { padding: 9px 104px 10px 108px; min-height: 100px; border-color: rgba(204,140,255,.9); border-left-color: #B84DFF;
+    background: linear-gradient(180deg, rgba(78,28,142,.92) 0%, rgba(30,10,58,.94) 100%);
+    box-shadow: inset 0 1px 0 rgba(240,224,255,.28), 0 0 0 1px rgba(149,0,255,.4), 0 0 20px -2px rgba(149,0,255,.6), 0 8px 20px -8px rgba(0,0,0,.8); }
+  html:not(.panel) body.e-vidrio .sk-m.regalo .sk-av { left: 22px; margin-top: -38px; width: 76px; height: 76px; }
+  html:not(.panel) body.e-vidrio .sk-m.regalo .sk-txt { font-size: 1.32em; line-height: 1.3; }
+  html:not(.panel) body.e-vidrio .sk-m.regalo .sk-txt b { font-weight: 800; }
+  html:not(.panel) body.e-vidrio .sk-m.regalo .sk-txt em { font-size: .72em; display: inline-block; }
+  html:not(.panel) body.e-vidrio .sk-m.regalo .sk-reg { position: absolute; right: 14px; top: 50%; height: 88px !important; width: auto; margin: -44px 0 0 !important;
+    vertical-align: baseline !important; object-fit: contain; }
+
+  /* fondoChat · transparente: el fondo al ~40 % */
+  html:not(.panel) body.f-transparente.e-vidrio .sk-m { background: linear-gradient(180deg, rgba(44,22,78,.40), rgba(12,6,22,.42)); box-shadow: inset 0 1px 0 rgba(236,214,255,.12); }
+  html:not(.panel) body.f-transparente.e-vidrio .sk-m.ev { background: linear-gradient(180deg, rgba(52,24,92,.48), rgba(24,10,44,.46)); }
+  html:not(.panel) body.f-transparente.e-vidrio .sk-m.regalo { background: linear-gradient(180deg, rgba(78,28,142,.55), rgba(30,10,58,.5));
+    box-shadow: inset 0 1px 0 rgba(240,224,255,.22), 0 0 0 1px rgba(149,0,255,.35), 0 0 20px -2px rgba(149,0,255,.5); }
+  html:not(.panel) body.f-transparente.e-vidrio .sk-txt, html:not(.panel) body.f-transparente.e-vidrio .sk-nom { text-shadow: 0 1px 2px rgba(0,0,0,.85); }
+
+  /* fondoChat · sin: solo texto con sombra; los eventos conservan una barra violeta para destacarse */
+  html:not(.panel) body.f-sin.e-vidrio .sk-m { border-radius: 0; }
+  html:not(.panel) body.f-sin.e-vidrio .sk-av { box-shadow: 0 0 0 2px rgba(236,220,255,.88), 0 2px 8px rgba(0,0,0,.7) !important; }
+  html:not(.panel) body.f-sin.e-vidrio .sk-m.ev .sk-txt, html:not(.panel) body.f-sin.e-vidrio .sk-m.ev b { color: #fff; }
+  html:not(.panel) body.f-sin.e-vidrio .sk-m.ev em { color: #E4D3FA; }
+  html:not(.panel) body.f-sin.e-vidrio .sk-m:not(.ev) .sk-nom { color: var(--vd-nom) !important; }
+  html:not(.panel) body.f-sin.e-vidrio .sk-txt { padding-left: 0; padding-right: 0; }
+  html:not(.panel) body.f-sin.e-vidrio .sk-m.ev::before, html:not(.panel) body.f-marco.e-vidrio .sk-m.ev::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 4px;
+    border-radius: 2px; background: var(--vd-acc); box-shadow: 0 0 8px rgba(149,0,255,.7); }
+
+  /* fondoChat · marco: un solo panel de vidrio alrededor de todo el chat; los mensajes pierden su caja (la franja pasa a ser una barra) */
+  html:not(.panel) body.f-marco.e-vidrio #lista { border-radius: 18px; border: 1px solid rgba(176,110,255,.45);
+    background: linear-gradient(180deg, rgba(36,18,64,.84) 0%, rgba(12,6,22,.9) 100%);
+    box-shadow: inset 0 1px 0 rgba(236,214,255,.16), 0 14px 34px -14px rgba(0,0,0,.8); }
+  html:not(.panel) body.f-marco.e-vidrio .sk-m { border-radius: 10px; }
+  html:not(.panel) body.f-marco.e-vidrio .sk-m.ev { background: rgba(149,0,255,.12) !important; border-radius: 0; }
+  html:not(.panel) body.f-marco.e-vidrio .sk-m.regalo { background: rgba(149,0,255,.2) !important; box-shadow: 0 0 0 1px rgba(184,77,255,.55) !important; border-radius: 14px; }
+
+  /* letraChat: la escala la hace el zoom de la base. fotosChat=0: la tarjeta pierde la foto que sobresale */
+  html:not(.panel) body.sin-fotos.e-vidrio .sk-m { margin-left: 0; padding-left: 18px; min-height: 0; }
+  html:not(.panel) body.sin-fotos.e-vidrio .sk-m.ev, html:not(.panel) body.sin-fotos.e-vidrio .sk-m.regalo { padding-left: 20px; }
+
+  /* ══ 10 dic 2026 · CHAT MÁS CHICO (Chucho, 9 dic: «Más pequeños y los veo muy feo») ══
+     Solo Línea cálida y Vidrio violeta: eran los dos gigantes (foto de 72 y 84 px, letra de 20 a 23 px, ~100 px por mensaje).
+     Ahora cada mensaje mide ~62 px: foto de 44-54 px, letra de 16-19 px, menos relleno y brillo más suave. Mismo diseño, mismos colores.
+     Los demás estilos ya eran compactos y no cambian. «Tamaño de letra» (chica/normal/grande) sigue escalando sobre esta base. */
+  html:not(.panel) body.e-linea #lista { gap: 8px; }
+  html:not(.panel) body.e-linea .sk-m { gap: 10px; padding: 7px 15px 7px 8px; border-radius: 30px; font-size: 16px;
+    box-shadow: 0 0 6px rgba(255,90,20,.3), 0 0 14px rgba(255,90,20,.1), 0 6px 12px -8px rgba(0,0,0,.8); }
+  html:not(.panel) body.e-linea .sk-av { width: 44px; height: 44px; box-shadow: 0 0 0 1.5px #ff6a1a, 0 0 6px rgba(255,90,20,.35); }
+  html:not(.panel) body.e-linea .sk-av > b { font-size: 17px; }
+  html:not(.panel) body.e-linea .sk-av .sk-plat { right: -3px; bottom: -2px; width: 16px !important; height: 16px !important; border-radius: 5px; }
+  html:not(.panel) body.e-linea .sk-av .sk-plat svg { width: 10px !important; height: 10px !important; }
+  html:not(.panel) body.e-linea .sk-c { padding-left: 10px; }
+  html:not(.panel) body.e-linea .sk-cab { font-size: 1.08em; }
+  html:not(.panel) body.e-linea .sk-ins { height: 16px; padding: 0 5px; font-size: 10px; }
+  html:not(.panel) body.e-linea .sk-m.seguidor::after { width: 24px; height: 24px; }
+  html:not(.panel) body.e-linea .sk-m.ev.regalo { border-width: 2px; padding-top: 8px; padding-bottom: 8px;
+    box-shadow: 0 0 0 1px rgba(255,106,26,.3), 0 0 8px rgba(255,90,20,.55), 0 0 18px rgba(255,90,20,.25), inset 0 0 12px rgba(255,90,20,.12); }
+  html:not(.panel) body.e-linea .sk-m.ev.regalo .sk-txt { font-size: 1.1em; }
+  html:not(.panel) body.e-linea .sk-m.ev.regalo:has(.sk-reg) .sk-c { padding-right: 56px; }
+  html:not(.panel) body.e-linea .sk-m.ev.regalo .sk-reg { right: 12px; height: 50px !important; }
+  html:not(.panel) body.e-linea.sin-fotos .sk-m { padding-left: 18px; }
+
+  html:not(.panel) body.e-vidrio #lista { gap: 10px; }
+  html:not(.panel) body.e-vidrio .sk-m { margin-left: 28px; padding: 8px 14px 9px 38px; min-height: 60px; }
+  html:not(.panel) body.e-vidrio .sk-cab { font-size: 1.12em; gap: 4px 6px; }
+  html:not(.panel) body.e-vidrio .sk-txt { font-size: 1em; }
+  html:not(.panel) body.e-vidrio .sk-av { left: -28px; margin-top: -27px; width: 54px; height: 54px; box-shadow: 0 0 0 1.5px rgba(236,220,255,.85), 0 3px 8px -2px rgba(0,0,0,.6); }
+  html:not(.panel) body.e-vidrio .sk-av > b { font-size: 21px; }
+  html:not(.panel) body.e-vidrio .sk-av .sk-plat { width: 17px !important; height: 17px !important; border-radius: 5px; }
+  html:not(.panel) body.e-vidrio .sk-av .sk-plat svg { width: 10px !important; height: 10px !important; }
+  html:not(.panel) body.e-vidrio .sk-ins, html:not(.panel) body.e-vidrio .sk-m.seguidor .sk-cab::after { height: 19px; padding: 0 8px; font-size: 11px; }
+  html:not(.panel) body.e-vidrio .sk-m.ev { padding: 8px 14px 9px 68px; min-height: 60px; }
+  html:not(.panel) body.e-vidrio .sk-m.ev .sk-av { left: 12px; margin-top: -23px; width: 46px; height: 46px; }
+  html:not(.panel) body.e-vidrio .sk-m.regalo { padding: 6px 66px 7px 70px; min-height: 62px;
+    box-shadow: inset 0 1px 0 rgba(240,224,255,.24), 0 0 0 1px rgba(149,0,255,.35), 0 0 12px -2px rgba(149,0,255,.5), 0 6px 14px -8px rgba(0,0,0,.8); }
+  html:not(.panel) body.e-vidrio .sk-m.regalo .sk-av { left: 13px; margin-top: -24px; width: 48px; height: 48px; }
+  html:not(.panel) body.e-vidrio .sk-m.regalo .sk-txt { font-size: 1.12em; }
+  html:not(.panel) body.e-vidrio .sk-m.regalo .sk-reg { right: 10px; height: 54px !important; margin: -27px 0 0 !important; }
+  /* ══ CHAT MÁS CHICO · fin ══ */
+  @media (prefers-reduced-motion: reduce) { html:not(.panel) body.e-vidrio .sk-m, html:not(.panel) body.e-vidrio .sk-m.sale { animation: none; } }
+  /* ══ VIDRIO · fin ══ */
+  /* ══ CINTA · inicio ══ */
+  /* ── CINTA · 25 nov (Ola 7) · «Cinta inferior»: franja oscura de lado a lado, anclada ABAJO, con la pestaña CHAT a la izquierda y los últimos 3 mensajes
+     uno al lado del otro en tarjetas de igual ancho. El más nuevo va a la izquierda, pegado a la pestaña (flex row-reverse); del 4.º en adelante se esconden (CSS).
+     26 nov: todo escala con el ALTO del lienzo (--u = 1/200 del alto: a 200 px de alto 1 u = 1 px) y con --k (letraChat: chica .85 · normal 1 · grande 1.07), así 1280 × 134
+     o 1920 × 160 se ven igual que 1920 × 200 (RECOMENDADO), solo más chicos. El texto va en hasta 2 líneas y recién ahí «…». El panel de OBS (?panel) no cambia.
+     Nada se anima en reposo: solo la entrada de cada mensaje (transform/opacity) y el corrimiento FLIP de los demás (JS de CINTA). */
+  #cinta-franja { display: none; }
+  html:not(.panel) body.e-cinta { --k: 1; --p: calc(100vh / 200 * var(--k)); --pad: calc(14 * var(--p)); --alto: calc(168 * var(--p)); --tabw: calc(235 * var(--p)); --sep: calc(22 * var(--p)); }
+  html:not(.panel) body.e-cinta.l-chica { --k: .85; }
+  html:not(.panel) body.e-cinta.l-grande { --k: 1.07; }
+  html:not(.panel) body.e-cinta.l-chica .sk-m, html:not(.panel) body.e-cinta.l-grande .sk-m { zoom: 1; }
+  html:not(.panel) body.e-cinta.l-num { --k: var(--zk, 1); }   /* 10 dic · letraChat numérico en la cinta: --zk lo calcula aplicarChat (pasa por .85 · 1 · 1.07 como las 3 letras de siempre) */
+  html:not(.panel) body.e-cinta.l-num .sk-m { zoom: 1; }
+  /* la franja (fondo) y la pestaña */
+  html:not(.panel) body.e-cinta #cinta-franja { display: block; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--alto) + 2 * var(--pad)); z-index: 1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(24,17,36,.94), rgba(8,6,13,.97)); border-top: calc(2 * var(--p)) solid rgba(255,255,255,.13); box-shadow: 0 -10px 28px -12px rgba(0,0,0,.7); }
+  html:not(.panel) body.e-cinta #cinta-tab { position: absolute; left: var(--pad); top: var(--pad); width: var(--tabw); height: var(--alto); display: grid; place-items: center;
+    filter: drop-shadow(0 0 calc(16 * var(--p)) rgba(149,0,255,.55)); }
+  html:not(.panel) body.e-cinta #cinta-tab::before { content: ""; position: absolute; inset: 0; border-radius: calc(24 * var(--p)) 0 0 calc(24 * var(--p));
+    background: linear-gradient(180deg, #AE45FF, #7A00DC); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -4px 8px rgba(40,0,90,.35);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 30 * var(--p)) 100%, 0 100%); }
+  html:not(.panel) body.e-cinta #cinta-tab b { position: relative; padding-right: calc(16 * var(--p)); font: 800 calc(46 * var(--p)) / 1 "Poppins", "Geist", system-ui, sans-serif; letter-spacing: .03em; color: #fff; text-shadow: 0 2px 4px rgba(40,0,90,.6); }
+  /* la fila de tarjetas: row-reverse deja el último mensaje (el más nuevo) a la IZQUIERDA; justify-content: flex-end = pegados a la pestaña */
+  html:not(.panel) body.e-cinta #lista { position: fixed; top: auto; left: calc(var(--pad) + var(--tabw) + var(--sep) * .75); right: var(--pad); bottom: var(--pad); height: var(--alto); z-index: 2;
+    display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: stretch; gap: var(--sep); overflow: hidden; padding: 0; font-size: calc(34 * var(--p)); }
+  html:not(.panel) body.e-cinta #lista > .sk-m:nth-last-child(n+4) { display: none; }      /* solo los últimos 3 */
+  html:not(.panel) body.e-cinta .sk-m { position: relative; box-sizing: border-box; flex: 0 0 calc((100% - 2 * var(--sep)) / 3); min-width: 0; height: var(--alto);
+    display: flex; align-items: center; gap: calc(20 * var(--p)); padding: 0 calc(26 * var(--p)); border-radius: calc(26 * var(--p));
+    background: linear-gradient(180deg, rgba(22,16,33,.94), rgba(10,8,16,.96)); border: calc(2 * var(--p)) solid rgba(255,255,255,.14); box-shadow: none; text-shadow: 0 1px 3px rgba(0,0,0,.55);
+    overflow-wrap: break-word; word-break: normal; animation: entraCinta .38s cubic-bezier(.16,1,.3,1); }
+  @keyframes entraCinta { from { opacity: 0; transform: translateX(-40px); } }
+  html:not(.panel) body.e-cinta .sk-m.sale { animation: saleCinta .2s cubic-bezier(.7,0,.84,0) forwards; }
+  @keyframes saleCinta { to { opacity: 0; transform: translateY(8px); } }
+  html:not(.panel) body.e-cinta .sk-av { width: calc(112 * var(--p)); height: calc(112 * var(--p)); margin: 0; box-shadow: 0 0 0 calc(3 * var(--p)) rgba(255,255,255,.8); }
+  html:not(.panel) body.e-cinta .sk-av > b { font-size: calc(44 * var(--p)); }
+  html:not(.panel) body.e-cinta .sk-av .sk-plat { width: calc(28 * var(--p)) !important; height: calc(28 * var(--p)) !important; right: calc(-4 * var(--p)); bottom: calc(-4 * var(--p)); border-radius: calc(9 * var(--p)); box-shadow: 0 0 0 calc(3 * var(--p)) #0d0a14; }
+  html:not(.panel) body.e-cinta .sk-av .sk-plat svg { width: calc(16 * var(--p)) !important; height: calc(16 * var(--p)) !important; }
+  html:not(.panel) body.e-cinta .sk-c { flex: 1 1 0; min-width: 0; gap: calc(4 * var(--p)); justify-content: center; }
+  html:not(.panel) body.e-cinta .sk-cab { flex-wrap: nowrap; gap: calc(10 * var(--p)); overflow: hidden; font-size: calc(38 * var(--p)); line-height: 1.2; }
+  html:not(.panel) body.e-cinta .sk-nom { display: inline-block; flex: 0 1 auto; min-width: 4ch; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-weight: 800; color: #F2A6FF; }
+  html:not(.panel) body.e-cinta .sk-m.tiktok .sk-nom { color: #F2A6FF; }
+  /* texto: hasta 2 líneas y recién ahí «…»; nunca se parte una palabra (salvo una que no entra sola en la línea) */
+  html:not(.panel) body.e-cinta .sk-txt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: break-word; word-break: normal;
+    font-size: calc(34 * var(--p)); font-weight: 600; line-height: 1.2; color: #F4F2F8; }
+  html:not(.panel) body.e-cinta .sk-emote, html:not(.panel) body.e-cinta .sk-emote.tk { height: 1.2em !important; vertical-align: -.25em !important; }
+  /* insignias: píldoras chicas violetas */
+  html:not(.panel) body.e-cinta .sk-ins { flex: none; box-sizing: border-box; height: calc(28 * var(--p)); padding: 0 calc(11 * var(--p)); border-radius: 999px; font-size: calc(18 * var(--p));
+    background: rgba(149,0,255,.28); border: calc(2 * var(--p)) solid rgba(190,120,255,.55); color: #EBD7FF; text-shadow: none; }
+  html:not(.panel) body.e-cinta .sk-ins.mod, html:not(.panel) body.e-cinta .sk-ins.vip, html:not(.panel) body.e-cinta .sk-ins.sub, html:not(.panel) body.e-cinta .sk-ins.nivel, html:not(.panel) body.e-cinta .sk-ins.club { background: rgba(149,0,255,.28); color: #EBD7FF; }
+  html:not(.panel) body.e-cinta .sk-ins.nivel::before { font-size: .8em; }
+  html:not(.panel) body.e-cinta .sk-ins.jefe { background: #9500FF; border-color: #C58BFF; color: #fff; }
+  /* eventos */
+  html:not(.panel) body.e-cinta .sk-m.ev .sk-txt, html:not(.panel) body.e-cinta .sk-m.ev em { color: #F4F2F8; }
+  html:not(.panel) body.e-cinta .sk-m.ev b { color: #F0D9FF; }
+  html:not(.panel) body.e-cinta .sk-m.ev em { opacity: .75; font-size: .88em; color: #DDBBFF; }
+  html:not(.panel) body.e-cinta .sk-m.seguidor, html:not(.panel) body.e-cinta .sk-m.compartido { background: linear-gradient(180deg, rgba(60,14,104,.5), rgba(10,8,16,.96) 70%); box-shadow: inset 0 calc(5 * var(--p)) 0 0 #A33CFF; }
+  html:not(.panel) body.e-cinta .sk-m.sub, html:not(.panel) body.e-cinta .sk-m.bits, html:not(.panel) body.e-cinta .sk-m.raid { background: linear-gradient(180deg, rgba(80,18,140,.5), rgba(10,8,16,.96)); border-color: rgba(190,120,255,.6); }
+  /* regalo: la más destacada (borde violeta brillante, glow FIJO, la imagen a la derecha) */
+  html:not(.panel) body.e-cinta .sk-m.regalo { padding-right: calc(18 * var(--p) + var(--alto) * .72); border: calc(3 * var(--p)) solid #C25CFF;
+    background: linear-gradient(135deg, rgba(120,24,210,.62), rgba(38,10,70,.94) 80%);
+    box-shadow: 0 0 calc(30 * var(--p)) rgba(149,0,255,.7), inset 0 0 calc(26 * var(--p)) rgba(190,110,255,.28); }
+  html:not(.panel) body.e-cinta .sk-m.regalo .sk-txt { color: #fff; font-weight: 700; font-size: calc(30 * var(--p)); }
+  html:not(.panel) body.e-cinta .sk-m.regalo b { color: #fff; }
+  html:not(.panel) body.e-cinta .sk-m.regalo .sk-reg { position: absolute; right: calc(14 * var(--p)); top: 50%; transform: translateY(-50%); height: calc(var(--alto) * .7) !important; width: auto;
+    max-width: calc(var(--alto) * .7); margin: 0; vertical-align: 0 !important; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45)); }
+  /* fondoChat: transparente = todo más tenue; sin = solo texto con sombra, sin franja ni tarjetas (la pestaña CHAT queda). «marco» se vuelve «mensaje» (aplicarChat) */
+  html:not(.panel) body.e-cinta.f-transparente #cinta-franja { background: rgba(8,6,13,.34); border-top-color: rgba(255,255,255,.07); box-shadow: none; }
+  html:not(.panel) body.e-cinta.f-transparente .sk-m { background: rgba(10,8,16,.32); border-color: rgba(255,255,255,.08); }
+  html:not(.panel) body.e-cinta.f-transparente .sk-m.seguidor, html:not(.panel) body.e-cinta.f-transparente .sk-m.compartido { background: rgba(60,14,104,.26); }
+  html:not(.panel) body.e-cinta.f-transparente .sk-m.sub, html:not(.panel) body.e-cinta.f-transparente .sk-m.bits, html:not(.panel) body.e-cinta.f-transparente .sk-m.raid { background: rgba(80,18,140,.28); }
+  html:not(.panel) body.e-cinta.f-transparente .sk-m.regalo { background: rgba(120,24,210,.3); }
+  html:not(.panel) body.e-cinta.f-transparente #cinta-tab { opacity: .85; }
+  html:not(.panel) body.e-cinta.f-sin #cinta-franja { background: none; border-top: 0; box-shadow: none; }
+  html:not(.panel) body.e-cinta.f-sin .sk-m { padding-left: calc(14 * var(--p)); padding-right: calc(14 * var(--p)); }
+  html:not(.panel) body.e-cinta.f-sin .sk-m.regalo { padding-right: calc(10 * var(--p) + var(--alto) * .72); }
+  html:not(.panel) body.e-cinta.f-sin .sk-m.regalo .sk-reg { right: calc(10 * var(--p)); }
+  html:not(.panel) body.e-cinta.f-sin .sk-nom { color: #F2A6FF; text-shadow: inherit; }
+  html:not(.panel) body.e-cinta.f-sin .sk-m.ev .sk-txt { color: #fff; }
+  html:not(.panel) body.e-cinta.f-sin .sk-m.ev b { color: #F0D9FF; }
+  html:not(.panel) body.e-cinta.f-sin .sk-m.ev em { color: #E6CCFF; }
+  html:not(.panel) body.e-cinta.f-sin .sk-m.regalo b { color: #fff; }
+  html:not(.panel) body.e-cinta.f-sin .sk-ins { background: rgba(60,10,110,.75); }
+  @media (prefers-reduced-motion: reduce) { html:not(.panel) body.e-cinta .sk-m, html:not(.panel) body.e-cinta .sk-m.sale { animation: none; } html:not(.panel) body.e-cinta .sk-m.sale { opacity: 0; } }
+  /* ══ CINTA · fin ══ */
+  /* ══ KICK · fase 1 (16 dic 2026) ══ Mensajes con plat:'kick'. Distintivo propio: píldora #53FC18 con la palabra KICK (800, letras #0B0B0B); NUNCA el logo de Kick. Lo base (.sk-plat.kick) está en chat.css. */
+  html:not(.panel) body[class] .sk-av .sk-plat.kick, html.panel .sk-av .sk-plat.kick { width: auto !important; height: 13px !important; border-radius: 999px !important; right: -6px; }
+  html.panel .sk-av .sk-plat.kick { margin: 0 5px 0 0 !important; }
+  #aud .kick .logo { width: auto; padding: 0 6px; border-radius: 999px; background: #53FC18; color: #0B0B0B; font: 800 9px/18px "Poppins", "Geist", system-ui, sans-serif; letter-spacing: .02em; }
+  html:not(.panel) body.e-neon .sk-m.kick:not(.ev) { border-left-color: #53FC18; box-shadow: -5px 0 16px -6px rgba(83,252,24,.85), 0 8px 20px -10px rgba(0,0,0,.7); }
+  html:not(.panel) body.f-marco.e-neon .sk-m.kick:not(.ev) { border-left-color: #53FC18 !important; }
+  html:not(.panel) body.e-claro .sk-m.kick .sk-nom { color: #2a8f00; }
+  html:not(.panel) body.e-tarjeta .sk-m.kick::before { width: 58px; height: 34px; border-radius: 999px; background-color: #53FC18; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 102 62'%3E%3Crect width='102' height='62' rx='31' fill='%2353FC18'/%3E%3Ctext x='51' y='42' text-anchor='middle' font-family='Poppins,Arial,sans-serif' font-weight='800' font-size='29' fill='%230B0B0B'%3EKICK%3C/text%3E%3C/svg%3E"); background-size: 100% 100%; box-shadow: none; }
+  html:not(.panel) body.e-tarjeta .sk-m.kick .sk-nom { color: #1d7a00 !important; }
+  html:not(.panel) body.f-sin.e-tarjeta .sk-m.kick .sk-nom { color: #7DFF4A !important; }
+  html:not(.panel) body.e-simple .sk-m.kick::before { width: 1.5em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 102 62'%3E%3Crect width='102' height='62' rx='31' fill='%2353FC18'/%3E%3Ctext x='51' y='42' text-anchor='middle' font-family='Poppins,Arial,sans-serif' font-weight='800' font-size='29' fill='%230B0B0B'%3EKICK%3C/text%3E%3C/svg%3E"); }
+</style>
+</head>
+<body>
+  <div id="lista"></div>
+  <!-- ══ HTML ola 7 · inicio ══ --><div id="cinta-franja" aria-hidden="true"><span id="cinta-tab"><b>CHAT</b></span></div><!-- ══ HTML ola 7 · fin ══ -->
+  <div id="pk" aria-hidden="true"><i id="pk-marco"></i><span id="pk-tit">CHAT</span></div><!-- 24 nov · Ola 6: marco de los estilos pack (solo con body.pk) -->
+  <button id="nuevo" type="button">Ver lo nuevo ↓</button>
+  <div id="aud" aria-live="polite"></div>
+  <div id="mod"></div>
+  <p id="aviso" class="aviso" role="status" aria-live="polite"></p>
+<script src="chat-render.js"></script>
+<script src="panel-directo.js"></script><!-- 14 nov 2026 · diseño E del panel de OBS: solo hace algo con ?panel -->
+<script src="quienes-simple.js"></script><!-- 15 nov 2026 · «Quiénes están» de TikTok simple (lista real de quién mira); solo con ?panel -->
+<script>
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const P =new URLSearchParams(location.search);
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const MAX = Math.max(3, Math.min(30, Number(P.get('max')) || 12));
+  const OCULTAR = P.has('ocultar') ? Math.max(0, Number(P.get('ocultar'))) : (SKX_MU ? 0 : 40);   // 9 dic 2026 · tarjeta 402: en muestra los mensajes no se desvanecen
+  const EVENTOS = P.get('eventos') !== '0';
+  // 9 dic · para-tiktok-config-9dic · «Para un LIVE de TikTok»: solo mensajes de TikTok. Lo prende el interruptor del editor (paraTiktok en la configuración;
+  // el link de OBS no cambia). tiktok=1 o tiktok=0 en el link manda sobre la configuración. El panel del streamer no cambia nunca; la demo, la vista y el online: solo el link.
+  const PT_LINK = P.has('tiktok'), PT_LOCAL = !P.has('panel') && !P.has('remoto') && !P.has('demo') && !P.has('vista') && !SKX_MU, PT_K = 'skalix-para-tiktok-chat';
+  const ptGuardado = () => { if (P.has('ptc')) return P.get('ptc') === '1'; try { return localStorage.getItem(PT_K) === '1'; } catch { return false; } };
+  const TK = !P.has('panel') && (PT_LINK ? P.get('tiktok') === '1' : PT_LOCAL && ptGuardado());
+  let ptNo = 0;
+  const ptConfig = (v) => {   // la configuración dice otra cosa: lo anota y se recarga con ptc= (lo pone el overlay; el link de OBS sigue igual)
+    if (PT_LINK || !PT_LOCAL) return;
+    const on = v === true; if (on === TK) { ptNo = 0; return; }
+    if (!on && ++ptNo < 2) return;   // apagarlo pide 2 lecturas seguidas: una lectura a medias no deja ver Twitch en un LIVE de TikTok
+    try { localStorage.setItem(PT_K, on ? '1' : '0'); } catch { }
+    const u = new URL(location.href); u.searchParams.set('ptc', on ? '1' : '0'); location.replace(u.href);
+  };
+  const SOLO = TK ? 'tiktok' : ['twitch', 'tiktok', 'kick'].includes(P.get('plat')) ? P.get('plat') : null;
+  const lista = document.getElementById('lista');
+  let desde = null;
+  // 1.9.4: modo panel. Se guardan muchos, no se borran y se puede subir a leer.
+  const PANEL = P.has('panel');
+  if (PANEL) document.documentElement.classList.add('panel');
+  const MAXP = PANEL ? 200 : MAX;
+  const OCULTARP = PANEL ? 0 : OCULTAR;
+  const vistos = new Set();
+  const pegado = () => lista.scrollHeight - lista.scrollTop - lista.clientHeight < 30;
+  if (PANEL) {
+    lista.innerHTML = '<p class="vacio">Aquí aparece el chat de Twitch y TikTok juntos, con los regalos, seguidores y subs.<br>Esperando el primer mensaje…</p>';
+    lista.addEventListener('scroll', () => { if (pegado()) document.getElementById('nuevo').classList.remove('ver'); });
+    document.getElementById('nuevo').onclick = () => { lista.scrollTop = lista.scrollHeight; document.getElementById('nuevo').classList.remove('ver'); };
+  }
+
+  // 1.9.12: barra de abajo (solo en el panel). Muestra cada plataforma donde
+  // estás en vivo con la gente que mira ahora; si no estás en vivo, no se ve.
+  const LOGO_A = {
+    twitch: '<svg viewBox="0 0 24 24"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0 1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>',
+    kick: 'KICK',   // 16 dic 2026 · Kick fase 1: palabra en píldora (CSS #aud .kick .logo), nunca su logo
+    tiktok: '<svg viewBox="0 0 24 24"><path d="M12.53.02C13.84 0 15.14.01 16.44 0c.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+  };
+  const PERSONA = '<svg class="per" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
+  const milesA = (n) => Number(n || 0).toLocaleString('es-AR');
+  function pintarAudiencia(a) {
+    if (!PANEL || !a) return;
+    const vivos = ['twitch', 'tiktok', 'kick'].filter(p => a[p] && a[p].enVivo);   // 16 dic 2026 · + kick (solo si llega en vivo)
+    // Si estaba abajo del todo, sigue abajo: la barra achica la lista 32 px y
+    // sin esto aparecía el botón de 'Ver lo nuevo' sin que hubiera nada nuevo.
+    const abajo = pegado();
+    document.documentElement.classList.toggle('con-aud', vivos.length > 0);
+    if (abajo) lista.scrollTop = lista.scrollHeight;
+    if (!vivos.length) { document.getElementById('aud').innerHTML = ''; return; }
+    const total = vivos.reduce((t, p) => t + (Number(a[p].viendo) || 0), 0);
+    document.getElementById('aud').innerHTML = vivos.map(p =>
+      `<span class="vivo ${p}" title="${p === 'twitch' ? 'Twitch' : p === 'kick' ? 'Kick' : 'TikTok'}: ${milesA(a[p].viendo)} mirando"><span class="logo">${LOGO_A[p]}</span>${PERSONA}<b>${milesA(a[p].viendo)}</b></span>`).join('') +
+      (vivos.length > 1 ? `<span class="total"><span class="pto"></span>${milesA(total)} en total</span>` : '<span class="total"><span class="pto"></span>En vivo</span>');
+  }
+
+  // 24 nov · saca un mensaje del DOM y cancela lo que tenía programado (si no, cada mensaje borrado por el tope dejaba un temporizador vivo hasta los 40 s)
+  function sacar(el) { clearTimeout(el._t1); clearTimeout(el._t2); el.remove(); }
+  // 5 dic · estilo Simple: cada nombre con su color, como en Twitch. El de Twitch si lo trae; si no (TikTok, o Twitch sin color), uno de los
+  // 15 de fábrica de Twitch, siempre el mismo para el mismo nombre. Se aclara hasta que se lee sobre el juego (luminancia de 0,2 o más).
+  const COLORES_S = ['#FF0000', '#0000FF', '#008000', '#B22222', '#FF7F50', '#9ACD32', '#FF4500', '#2E8B57', '#DAA520', '#D2691E', '#5F9EA0', '#1E90FF', '#FF69B4', '#8A2BE2', '#00FF7F'];
+  function colorSimple(e) {
+    let c = e.plat !== 'tiktok' && /^#[0-9a-f]{6}$/i.test(e.color || '') ? e.color : '';
+    if (!c) { let h = 0; for (const ch of String(e.nombre || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; c = COLORES_S[h % COLORES_S.length]; }
+    const rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+    const lum = (x) => x.reduce((s, v, i) => s + [.2126, .7152, .0722][i] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), 0);
+    let t = 0; while (t < 1 && lum(rgb.map(v => v + (1 - v) * t)) < .2) t = Math.min(1, t + .05);
+    return '#' + rgb.map(v => Math.round((v + (1 - v) * t) * 255).toString(16).padStart(2, '0')).join('');
+  }
+  // 16 dic 2026 · tarjeta 660: bot = el campo deBot que marca bot.js, o (respaldo si no llega) un login de bots conocidos
+  const BOTS_CONOCIDOS = ['streamelements', 'nightbot', 'moobot', 'streamlabs', 'fossabot', 'wizebot', 'sery_bot'];
+  const esBot = (e) => e.deBot === true || BOTS_CONOCIDOS.includes(String(e.login || e.nombre || '').trim().replace(/^@/, '').toLowerCase());
+  function poner(e) {
+    // El mismo mensaje puede llegar dos veces (en vivo y en el resumen que
+    // manda la app cada 10 s): se muestra una sola.
+    const clave = e.plat + ':' + e.id;
+    if (vistos.has(clave)) return;
+    vistos.add(clave);
+    // 1.9.38: un mensaje borrado o una persona sancionada en Twitch (desde la
+    // app o por un moderador) desaparece también del chat del directo.
+    // En el panel se tacha (tú ves qué se borró y a quién); en el directo se va.
+    if (e.tipo === 'borrado') { SkalixChat.aplicarBorrado(lista, e, PANEL ? 'tachar' : 'quitar'); return; }
+    if (vistos.size > 2000) vistos.clear();
+    if (SOLO && e.plat !== SOLO) return;
+    if (!EVENTOS && e.tipo !== 'chat') return;
+    // 24 nov · comandosChat=false: los mensajes que empiezan con «!» (comandos de bots) no se muestran en el directo
+    if (!PANEL && !CFG.coms && e.tipo === 'chat' && /^\s*!/.test(String(e.texto || ''))) return;
+    if (!PANEL && e.tipo === 'chat' && /^\s*!\s*tapar\b/i.test(String(e.texto || ''))) return;   // 9 dic 2026 · tarjeta 571: !tapar nunca sale en pantalla, aunque se muestren los comandos (en TikTok el chat llega directo del motor, sin pasar por el bot)
+    // 16 dic 2026 · tarjeta 660: al aire no salen los mensajes del bot ni los canjes de puntos (salvo que se prendan en el editor). En ?panel se ven siempre, con una etiqueta chica.
+    const etBot = e.tipo === 'chat' && esBot(e), etCanje = e.tipo === 'chat' && e.canje === true;
+    if (!PANEL && ((etBot && !CFG.bot) || (etCanje && !CFG.canjes))) return;
+    let html = SkalixChat.render(e);
+    if (!html) return;
+    if (PANEL && (etBot || etCanje)) html = html.replace(/^(\s*)<div class="sk-m/, '$1<div data-et="' + (etCanje ? 'Canje' : 'Bot') + '" class="sk-m con-et');
+    const abajo = pegado();
+    lista.querySelectorAll('.vacio').forEach(x => x.remove());
+    lista.insertAdjacentHTML('beforeend', html);
+    const el = lista.lastElementChild;
+    // 24 nov · hora hh:mm para el estilo Consola (CSS: attr(data-h)); la del mensaje si trae, si no la de ahora
+    { const d = new Date(e.t || Date.now()); el.dataset.h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+    el.style.setProperty('--sc', colorSimple(e));   // 5 dic · color del nombre en el estilo Simple (los demás estilos no lo usan)
+    // Tope de mensajes en pantalla: los que sobran se sacan del DOM y se cancelan sus temporizadores (un chat a 10 por segundo no acumula nodos).
+    for (let n = lista.querySelectorAll('.sk-m'); n.length > MAXP; n = lista.querySelectorAll('.sk-m')) sacar(n[0]);
+    const seg = SKX_MU ? 0 : !PANEL && CFG.desv > 0 ? CFG.desv : OCULTARP; /* 9 dic 2026 · tarjeta 402: en muestra no se desvanece */     // desvanecerChat manda si es mayor que 0; si no, ?ocultar (40 s como siempre)
+    if (seg > 0) el._t1 = setTimeout(() => { el.classList.add('sale'); el._t2 = setTimeout(() => el.remove(), 520); }, seg * 1000);
+    if (PANEL) { if (abajo) lista.scrollTop = lista.scrollHeight; else document.getElementById('nuevo').classList.add('ver'); }
+  }
+
+  // 1.9.40 · Moderar Twitch desde el panel. Le habla a la app de ESTA PC: online
+  // a http://127.0.0.1:8750 con el id de los links (la app solo acepta el suyo y
+  // solo desde la web de Skalix); servido por la app, a sí misma. Si la app no
+  // contesta (otra PC, app vieja, cerrada) no se muestra nada y el panel queda
+  // como siempre. Nunca en el overlay del directo ni en las vistas de ejemplo.
+  if (PANEL && !P.has('demo') && !P.has('vista')) {
+    const REMOTO = P.has('remoto');
+    const oid = (P.get('oid') || '').toLowerCase();
+    const puerto = /^875\d$/.test(P.get('app') || '') ? P.get('app') : '8750';
+    if (!REMOTO || /^[a-f0-9]{24}$/.test(oid)) {
+      window.SKALIX_MOD = {
+        base: REMOTO ? 'http://127.0.0.1:' + puerto : '',
+        cabeceras: REMOTO ? { 'X-Skalix-Panel': oid } : {},
+        lista: 'lista', zona: 'mod', afuera: true, callado: true,
+        placeholder: 'Mensaje para Twitch, o / para comandos',
+      };
+      const mod = document.getElementById('mod');
+      const medir = () => document.documentElement.style.setProperty('--mod-h', mod.offsetHeight + 'px');
+      if (window.ResizeObserver) new ResizeObserver(() => {
+        const abajo = pegado(); medir(); if (abajo) lista.scrollTop = lista.scrollHeight;
+      }).observe(mod);
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'moderar.css';
+      document.head.appendChild(css);
+      const js = document.createElement('script'); js.src = 'vivo-moderar.js';
+      document.body.appendChild(js);
+      // 8 nov 2026 · tocar el número de Twitch o TikTok abre la lista de quiénes están
+      const gp = document.createElement('script'); gp.src = 'gente-panel.js';
+      document.body.appendChild(gp);
+      // 24 nov · tocar la foto o el nombre de alguien abre una tarjeta chica debajo de su mensaje (persona-panel.js)
+      const pp = document.createElement('script'); pp.src = 'persona-panel.js';
+      document.body.appendChild(pp);
+      // 10 dic · tarjeta 69: botón «Callar la voz» (corta la voz del bot desde el dock; mismo candado de panel que moderar)
+      const cv = document.createElement('script'); cv.src = 'callar-voz-boton.js';
+      document.body.appendChild(cv);
+    }
+  }
+
+  // 18 nov · estilo del overlay: ?estilo= en el link, o el ajuste estiloChat de la app (config-overlays → 'chat')
+  // 24 nov · + burbuja | consola | tarjeta, y las opciones fondoChat, letraChat, fotosChat, desvanecerChat y comandosChat (mismo origen: ?param o config 'chat'; el de la URL manda)
+  const ESTILOS_CHAT = ['clasico', 'limpio', 'neon', 'claro', 'burbuja', 'consola', 'tarjeta', 'pack-tecno', 'pack-energia', 'pack-fantasia', 'pack-neon', 'simple', 'linea', 'vidrio', 'cinta'];   // 5 dic · Chat Simple: + simple   // 24 nov (Ola 6): + 4 packs   // 25 nov (Ola 7): + linea, vidrio, cinta
+  const FONDOS_CHAT = ['mensaje', 'transparente', 'sin', 'marco'], LETRAS_CHAT = ['chica', 'normal', 'grande'];
+  const CFG = { desv: 0, coms: true, bot: false, canjes: false };
+  function aplicarChat(c) {
+    c = c || {};
+    const v = (k) => (P.has(k) ? P.get(k) : c[k]);
+    const est = ESTILOS_CHAT.includes(P.get('estilo')) ? P.get('estilo') : (P.get('estilo') ? 'clasico' : c.estiloChat);
+    let fondo = FONDOS_CHAT.includes(v('fondoChat')) ? v('fondoChat') : 'mensaje';
+    // 10 dic 2026 · letraChat: uno de los 3 nombres, o un número de 60 a 160 (porcentaje, de a 5; el de la URL manda). Otra cosa = 'normal'
+    const lc = v('letraChat'), lcN = typeof lc === 'number' ? lc : (typeof lc === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(lc) ? Number(lc) : NaN);
+    const letra = LETRAS_CHAT.includes(lc) ? lc : 'normal';
+    const pz = LETRAS_CHAT.includes(lc) || !Number.isFinite(lcN) ? 100 : Math.min(160, Math.max(60, Math.round(lcN / 5) * 5));
+    const zk = [[60, .7], [88, .85], [100, 1], [125, 1.07], [160, 1.07]];   // cinta: mismo --k de las 3 letras, y entre ellas se interpola; tope en Grande (1.07): la cinta tiene alto fijo y más grande se corta arriba (probado a 1920 × 200)
+    let kz = 1; for (let i = 1; i < zk.length; i++) if (pz <= zk[i][0]) { kz = zk[i - 1][1] + (zk[i][1] - zk[i - 1][1]) * (pz - zk[i - 1][0]) / (zk[i][0] - zk[i - 1][0]); break; }
+    const e = ESTILOS_CHAT.includes(est) ? est : 'clasico';
+    const b = document.body.classList;
+    b.toggle('pk', e.startsWith('pack-'));
+    if ((e.startsWith('pack-') || e === 'cinta') && fondo === 'marco') fondo = 'mensaje';   // el marco ya es del pack   // 25 nov: la cinta ya es una franja
+    const vd = e === 'simple' && (v('vidrioChat') === 'claro' || v('vidrioChat') === 'ahumado') ? v('vidrioChat') : '';   // 5 dic · Simple: panel de vidrio
+    if (vd) fondo = 'mensaje';   // con vidrio, el panel es el vidrio
+    ESTILOS_CHAT.forEach(x => b.toggle('e-' + x, x === e));
+    FONDOS_CHAT.forEach(x => b.toggle('f-' + x, x === fondo));
+    LETRAS_CHAT.forEach(x => b.toggle('l-' + x, x === letra));
+    b.toggle('l-num', pz !== 100);
+    document.body.style.setProperty('--zl', String(pz / 100)); document.body.style.setProperty('--zk', String(Math.round(kz * 1000) / 1000));
+    b.toggle('sin-fotos', v('fotosChat') === false || v('fotosChat') === '0' || v('fotosChat') === 'false');
+    b.toggle('lg-dos', v('largoChat') === 'dos');   // 5 dic · Simple: como mucho 2 renglones por mensaje
+    b.toggle('vd', !!vd); b.toggle('vd-claro', vd === 'claro'); b.toggle('vd-ahumado', vd === 'ahumado');   // 5 dic · Simple: panel de vidrio
+    CFG.desv = Math.min(600, Math.max(0, Math.round(Number(v('desvanecerChat')) || 0)));
+    CFG.coms = !(v('comandosChat') === false || v('comandosChat') === '0' || v('comandosChat') === 'false');
+    CFG.bot = v('verBotChat') === true || v('verBotChat') === '1' || v('verBotChat') === 'true';   // 16 dic 2026 · tarjeta 660: apagado de fábrica
+    CFG.canjes = v('verCanjesChat') === true || v('verCanjesChat') === '1' || v('verCanjesChat') === 'true';
+  }
+  let cfgChat = {};
+  const ponerCfgChat = (c) => { cfgChat = c || {}; aplicarChat(cfgChat); };
+  ponerCfgChat({});
+  if (!P.has('panel')) {
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config && e.data.config.chat) ponerCfgChat(e.data.config.chat); });
+    if (!P.has('remoto') && !P.has('demo') && !P.has('vista') && !SKX_MU) {   // 9 dic 2026 · tarjeta 402: en muestra, ni lectura en bucle ni motor
+      const leerEstilo = () => fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then(c => { ptConfig(((c && c.chat) || {}).paraTiktok); ponerCfgChat((c && c.chat) || {}); }).catch(() => { });   // 9 dic · + para-tiktok-config-9dic
+      leerEstilo(); setInterval(leerEstilo, 5000);
+    }
+  }
+
+  if (P.has('remoto')) {
+    // Online (skalix-tool.vercel.app/o/...): los mensajes llegan de o.html.
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data) return;
+      if (e.data.vivo) poner(e.data.vivo);
+      if (e.data.audiencia) pintarAudiencia(e.data.audiencia);
+      // Lo ultimo que paso, para que un panel u overlay recien abierto no
+      // arranque vacio. El overlay muestra solo lo reciente (2 min).
+      if (Array.isArray(e.data.vivoLote)) e.data.vivoLote
+        .filter(x => PANEL || !x.t || Date.now() - x.t < 120000)
+        .slice(PANEL ? -40 : -Math.min(MAX, 6)).forEach(poner);
+    });
+  } else if (P.has('demo') || P.has('vista') || SKX_MU) {
+    const N = ['sofi.plays', 'el_tano22', 'nachoFN', 'valen_xd', 'kira.ttv', 'juancho_07'];
+    const F = ['¡qué jugada!', 'jajaja buenísimo', 'saludos desde Mendoza', 'gg', '¿qué sensibilidad usas?', 'vamos que se gana'];
+    let n = 0;
+    const uno = () => {
+      const r = Math.random(), nombre = N[Math.floor(Math.random() * N.length)];
+      const plat = !TK && Math.random() < .5 ? (P.get('kick') === '1' && Math.random() < .5 ? 'kick' : 'twitch') : 'tiktok';   // 9 dic · para-tiktok-config-9dic
+      poner(r < .12 ? { id: ++n, plat: 'tiktok', tipo: 'regalo', nombre, cantidad: 5, monedas: 5, regalo: { nombre: 'Rosa' } }
+        : r < .2 ? { id: ++n, plat, tipo: 'seguidor', nombre }
+        : r < .25 ? { id: ++n, plat: 'twitch', tipo: 'sub', nombre, meses: 4 }
+        : r < .3 ? { id: ++n, plat: 'twitch', tipo: 'chat', nombre: 'StreamElements', login: 'streamelements', texto: '¡Sigue a Sofi en redes! (ejemplo de bot)', deBot: true }   // 16 dic 2026 · tarjeta 660: ejemplo de bot (solo se ve en ?panel o con verBotChat=1)
+        : r < .35 ? { id: ++n, plat: 'twitch', tipo: 'chat', nombre, login: nombre, texto: 'Hidratarse (canje de ejemplo)', canje: true }   // idem: solo en ?panel o con verCanjesChat=1
+        : { id: ++n, plat, tipo: 'chat', nombre, texto: F[Math.floor(Math.random() * F.length)], color: plat === 'twitch' ? '#9146FF' : null, sub: Math.random() < .3 });
+    };
+    // 16 dic 2026 · Kick fase 1: con ?kick=1 el ejemplo arranca con un mensaje de TikTok, uno de Twitch y uno de Kick (más un sub y un regalo de Kick) y después también mezcla Kick. Sin ?kick el ejemplo no cambia.
+    const KICK_DEMO = P.get('kick') === '1';
+    if (KICK_DEMO) {
+      poner({ id: ++n, plat: 'tiktok', tipo: 'chat', nombre: 'sofi.plays', texto: '¡qué jugada!' });
+      poner({ id: ++n, plat: 'twitch', tipo: 'chat', nombre: 'el_tano22', texto: 'gg, vamos que se gana', color: '#9146FF' });
+      poner({ id: ++n, plat: 'kick', tipo: 'chat', nombre: 'valen_xd', texto: 'saludos desde Mendoza', color: '#53FC18' });
+      poner({ id: ++n, plat: 'kick', tipo: 'kicks', nombre: 'nachoFN', cantidad: 500 });
+      poner({ id: ++n, plat: 'kick', tipo: 'sub', nombre: 'kira.ttv', meses: 3 });
+    } else for (let i = 0; i < 6; i++) uno();
+    if (!SKX_MU) setInterval(uno, 1800);   // 9 dic 2026 · tarjeta 402: en muestra, sin bucle (el movimiento lo pide la galería con {skx:'ejemplo'})
+    pintarAudiencia({ twitch: { enVivo: true, viendo: 37 }, tiktok: { enVivo: true, viendo: 1284 }, ...(KICK_DEMO ? { kick: { enVivo: true, viendo: 19 } } : {}) });
+    skxMuestra({ guardado: ['chat', (c) => ponerCfgChat((c && c.chat) || {})], ejemplo: uno, ms: 700 });   // 9 dic 2026 · tarjeta 402
+  } else {
+    const leer = async () => {
+      try {
+        const j = await fetch('/api/vivo?bots=1' + (desde === null ? '' : '&desde=' + desde), { cache: 'no-store' })   /* 16 dic 2026 · tarjeta 660: ?bots=1 trae también los mensajes de bots (el motor solo los da si se piden); se ven solo con verBotChat o en ?panel */.then(r => r.json());
+        // Al abrir: solo los últimos, sin repetir todo el historial.
+        const items = desde === null ? j.items.slice(PANEL ? -60 : -Math.min(MAX, 6)) : j.items;
+        if (desde !== null && j.ultimo < desde) desde = null;     // Skalix se reinició
+        items.forEach(poner);
+        desde = j.ultimo;
+      } catch { }
+    };
+    leer(); setInterval(leer, 1000);
+    if (PANEL) {
+      const aud = async () => { try { pintarAudiencia(await fetch('/api/vivo/audiencia', { cache: 'no-store' }).then(r => r.json())); } catch { } };
+      aud(); setInterval(aud, 10000);
+    }
+  }
+  // ══ 25 nov · Ola 7 · JS propio de los estilos nuevos (solo si hace falta; nada corre si el estilo no está elegido) ══
+  // Nombres largos en linea | vidrio | cinta: se achican hasta el 70 % y recién ahí «…» (el CSS de cada estilo deja .sk-nom en 1 línea con
+  // overflow hidden + text-overflow ellipsis). Corre una vez por mensaje, al entrar (en reposo no hace nada).
+  (() => {
+    const ACHICAN = ['e-linea', 'e-vidrio', 'e-cinta'];
+    const toca = () => !PANEL && ACHICAN.some((c) => document.body.classList.contains(c));
+    function achicar(m) {
+      const n = m.querySelector && m.querySelector('.sk-nom');
+      if (!n) return;
+      n.style.fontSize = '';
+      for (let k = 0.95; k >= 0.699 && n.scrollWidth > n.clientWidth + 1; k -= 0.05) n.style.fontSize = k.toFixed(2) + 'em';
+    }
+    const todos = () => lista.querySelectorAll('.sk-m').forEach(achicar);
+    new MutationObserver((ls) => { if (toca()) ls.forEach((l) => l.addedNodes.forEach(achicar)); }).observe(lista, { childList: true });
+    new MutationObserver(() => { if (toca()) todos(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (toca()) todos(); });
+  })();
+  // ══ JS LINEA · inicio ══
+  // ══ JS LINEA · fin ══
+  // ══ JS VIDRIO · inicio ══
+  // ══ JS VIDRIO · fin ══
+  // ══ JS CINTA · inicio ══
+  // CINTA · corrimiento FLIP: cuando entra un mensaje, los que ya estaban se corren un lugar a la derecha. Se guarda dónde estaba cada tarjeta (offsetLeft,
+  // que no cuenta los transform) y, al entrar uno nuevo, cada una anima SOLO transform desde su lugar viejo hasta el nuevo y termina quieta. Nada corre en reposo.
+  (() => {
+    const activo = () => !PANEL && document.body.classList.contains('e-cinta');
+    const quieto = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const lugares = new Map();
+    const guardar = () => {
+      lugares.clear();
+      if (!activo()) return;
+      lista.querySelectorAll('.sk-m').forEach((m) => { if (m.offsetWidth > 0) lugares.set(m, m.offsetLeft); });
+    };
+    new MutationObserver((ls) => {
+      if (!activo()) return;
+      if (!quieto() && ls.some((l) => l.addedNodes.length)) {
+        lista.querySelectorAll('.sk-m').forEach((m) => {
+          if (!lugares.has(m) || m.offsetWidth === 0) return;
+          const d = lugares.get(m) - m.offsetLeft;
+          if (Math.abs(d) > 1) m.animate([{ transform: 'translateX(' + d + 'px)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(0.16,1,0.3,1)' });
+        });
+      }
+      guardar();
+    }).observe(lista, { childList: true });
+    new MutationObserver(guardar).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('resize', guardar);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(guardar);
+    guardar();
+  })();
+  // ══ JS CINTA · fin ══
+</script>
+<script>
+/* 23 nov · Rendimiento: OBS sigue renderizando las fuentes de navegador de escenas que NO están al aire (si no tienen «Apagar la fuente cuando no
+   esté visible»). Con los eventos de OBS (obsSourceVisibleChanged / obsSourceActiveChanged) y visibilitychange, cuando la fuente no se ve se
+   pone body.oculto: todas las animaciones CSS y WAAPI se pausan (las que ya estaban pausadas por otra razón no se tocan) y se avisa con el
+   evento window 'skx-oculto' (detail = true/false) para que rAF/timers propios puedan frenarse. Al volver a verse se reanuda todo. */
+(() => {
+  if (typeof window.__skxOculto === 'function') return;
+  let vis = null, act = null, oculto = false, mias = new Set(), vigia = 0;
+  const st = document.createElement('style');
+  st.textContent = 'body.oculto *, body.oculto *::before, body.oculto *::after { animation-play-state: paused !important; }';
+  (document.head || document.documentElement).appendChild(st);
+  const pausarNuevas = () => { try { document.getAnimations().forEach((a) => { if (a.playState === 'running') { a.pause(); mias.add(a); } }); } catch (e) { } };
+  function aplicar() {
+    const o = document.hidden || (vis === false && act !== true) || (act === false && vis !== true);
+    if (o === oculto) return;
+    oculto = o;
+    const poner = () => {
+      document.body.classList.toggle('oculto', o);
+      if (o) { pausarNuevas(); vigia = setInterval(pausarNuevas, 1000); }   // el vigía pausa lo que arranque mientras está oculta
+      else { clearInterval(vigia); mias.forEach((a) => { try { if (a.playState === 'paused') a.play(); } catch (e) { } }); mias.clear(); }
+      try { window.dispatchEvent(new CustomEvent('skx-oculto', { detail: o })); } catch (e) { }
+    };
+    if (document.body) poner(); else document.addEventListener('DOMContentLoaded', poner, { once: true });
+  }
+  window.__skxOculto = () => oculto;
+  addEventListener('obsSourceVisibleChanged', (e) => { vis = !!(e.detail && e.detail.visible); aplicar(); });
+  addEventListener('obsSourceActiveChanged', (e) => { act = !!(e.detail && e.detail.active); aplicar(); });
+  document.addEventListener('visibilitychange', aplicar);
+})();
+</script>
+</body>
+</html>

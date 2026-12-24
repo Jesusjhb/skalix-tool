@@ -1,0 +1,39 @@
+# Skalix Tool · https://skalix.com.ar
+#
+# ⛔ Las paginas de overlays (/o/, /overlays/, /vivo/, /cofres/, /torneo/,
+# o.html) NO se bloquean aca, a proposito. Ya mandan "X-Robots-Tag: noindex"
+# (ver vercel.json), y Google solo puede leer ese noindex si puede pedir la
+# pagina. Si se bloquean aca y alguien publica un link privado de overlay,
+# Google lo indexa igual -- el link pelado, sin leerlo.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /admin-pc/
+
+# Buscadores e IA (13 nov 2026, como bktacademy.com): todos pueden leer la web; la guia para IA
+# esta en /llms.txt. Un bot que tiene su propio grupo ignora el de "*", por eso cada uno repite
+# el Disallow de /api/.
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: PerplexityBot
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: Claude-Web
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: FirecrawlAgent
+User-agent: ExaBot
+User-agent: AndiBot
+Allow: /
+Allow: /llms.txt
+Disallow: /api/
+Disallow: /admin/
+Disallow: /admin-pc/
+
+Sitemap: https://skalix.com.ar/sitemap.xml

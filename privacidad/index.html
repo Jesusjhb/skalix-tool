@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacidad · Skalix Tool</title>
+<meta name="description" content="Qué datos usa Skalix Tool, dónde quedan, con quién se comparten y cómo ver, corregir o borrar los tuyos.">
+<link rel="canonical" href="https://skalix.com.ar/privacidad/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#08060f">
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<style>
+.legal { max-width: 760px; margin: 0 auto; padding: 132px max(16px, env(safe-area-inset-right, 0px)) 88px max(16px, env(safe-area-inset-left, 0px)); }
+.legal-tipo { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--accent-line);
+              background: rgba(149, 0, 255, .08); font: 500 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.legal h1 { margin: 20px 0 0; font: 600 clamp(32px, 5.4vw, 56px)/1.05 var(--display); letter-spacing: -.03em; text-wrap: balance; }
+.legal-bajada { margin: 18px 0 0; font-size: clamp(17px, 1.6vw, 19px); line-height: 1.6; color: var(--text-200); text-wrap: pretty; }
+.legal-fecha { margin: 14px 0 0; font: 500 14px/1.4 var(--mono); color: var(--text-300); }
+.legal-indice { margin-top: 32px; padding: 18px 20px; border-radius: 16px; background: var(--bg-200); border: 1px solid var(--line-100); }
+.legal-indice p { margin: 0 0 8px; font: 500 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-300); }
+.legal-indice ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.legal-indice a { color: var(--text-100); text-decoration: none; }
+.legal-indice a:hover { color: var(--accent-text); }
+.legal section { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line-100); scroll-margin-top: 96px; }
+.legal h2 { margin: 0; font: 600 clamp(22px, 2.6vw, 28px)/1.2 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.legal h3 { margin: 28px 0 0; font: 600 18px/1.3 var(--display); color: var(--text-100); }
+.legal p, .legal li { font-size: 17px; line-height: 1.65; color: var(--text-200); }
+.legal p { margin: 14px 0 0; }
+.legal ul { margin: 14px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.legal strong { color: var(--text-100); font-weight: 600; }
+.legal a { color: var(--accent-text); text-underline-offset: 3px; }
+.legal code { font-family: var(--mono); font-size: .92em; color: var(--text-100); overflow-wrap: anywhere; }
+.legal blockquote { margin: 16px 0 0; padding: 14px 18px; border-left: 3px solid var(--accent-line); background: var(--bg-200); border-radius: 0 12px 12px 0; }
+.legal blockquote p { margin: 0; font-size: 15px; }
+.legal-nota { margin-top: 16px; padding: 16px 18px; border-radius: 14px; background: var(--bg-200); border: 1px solid var(--line-100); }
+.legal-nota p { margin: 0; }
+.legal-correo { font-family: var(--mono); color: var(--text-100); user-select: all; }
+.falta { padding: 0 6px; border-radius: 6px; background: #ff3b5c; color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="/descargar/">Descargar</a>
+</nav>
+
+<main id="contenido" class="legal">
+  <span class="legal-tipo">Privacidad</span>
+  <h1>Qué datos usa Skalix y para qué</h1>
+  <p class="legal-bajada">Skalix Tool es una app gratis para Windows que muestra en tu directo los avisos, el chat y los overlays de Twitch y TikTok. Aquí está qué queda en tu computadora, qué llega a los servidores de Skalix, con quién se comparte y cómo ver, corregir o borrar tus datos.</p>
+  <p class="legal-fecha">Última actualización: 22 de diciembre de 2026</p>
+
+  <nav class="legal-indice" aria-label="En esta página">
+    <p>En esta página</p>
+    <ol>
+      <li><a href="#pc">Lo que queda en tu computadora</a></li>
+      <li><a href="#voces">Registro de lo que leen las voces</a></li>
+      <li><a href="#voces-texto">Voces: a dónde va el texto</a></li>
+      <li><a href="#servidor">Lo que llega a los servidores de Skalix</a></li>
+      <li><a href="#para-que">Por qué usamos estos datos</a></li>
+      <li><a href="#web">Esta web</a></li>
+      <li><a href="#terceros">Con quién se comparte</a></li>
+      <li><a href="#afuera">Servidores fuera de Argentina</a></li>
+      <li><a href="#menores">Menores de edad</a></li>
+      <li><a href="#derechos">Cómo ver, corregir o borrar tus datos</a></li>
+      <li><a href="#responsable">Responsable y ley que se aplica</a></li>
+    </ol>
+  </nav>
+
+  <section id="pc" aria-labelledby="t-pc">
+    <h2 id="t-pc">Lo que queda en tu computadora</h2>
+    <p>Casi todo lo que usa Skalix queda en tu computadora, en las carpetas <code>%APPDATA%\Skalix Tool</code> y <code>%LOCALAPPDATA%\SkalixTool</code>:</p>
+    <ul>
+      <li>tu configuración, tus overlays y tus ajustes;</li>
+      <li>las sesiones y claves de lo que conectas: Twitch, TikTok, Streamlabs, Epic Games y, si la pones, tu clave de Euler Stream;</li>
+      <li>el historial de tus directos y los datos de tus espectadores: nombre, foto, monedas, regalos, mensajes por día, puntos y la voz que elegiste para cada uno (los de la comunidad de TikTok, hasta 400 días);</li>
+      <li>las claves de transmisión que Skalix pone en OBS y una copia de la configuración anterior de OBS;</li>
+      <li>los registros de la app y las últimas copias de tu configuración.</li>
+    </ul>
+    <p>Las claves quedan guardadas en tu usuario de Windows, sin cifrado propio de Skalix: no compartas esas carpetas. Solo sale de tu computadora lo que se explica más abajo.</p>
+    <p>Desde la versión 1.9.155, la pausa de voces mientras hablas viene encendida. Para saber cuándo hablas, Skalix mide el volumen de tu micrófono en tu computadora: lo toma de OBS o, si no usas OBS, abre el micrófono solo mientras estás en directo, mientras hay voces por leer, mientras miras Voces › Avanzado o durante 8 segundos cuando tocas «Probar ahora». El resto del tiempo lo cierra. No graba, no guarda y no envía tu voz, y el volumen no sale de tu computadora. Puedes apagarla en Voces › Avanzado.</p>
+    <p>El Torneo lee en tu computadora el registro y las repeticiones de Fortnite para contar tus eliminaciones y las de tu compañero. No guarda datos de otros jugadores y nada de eso sale de tu computadora.</p>
+
+    <h3>Si eres espectador</h3>
+    <p>El streamer decide qué muestra y qué guarda en su computadora. Para ver o borrar esos datos, pídeselo al streamer. Si tu nombre o tu mensaje quedó en los overlays online, también puedes escribirnos.</p>
+  </section>
+
+  <section id="voces" aria-labelledby="t-voces">
+    <h2 id="t-voces">Registro de lo que leen las voces</h2>
+    <p>Skalix guarda en la computadora del streamer lo que leyeron las voces durante el directo: nombre del espectador, mensaje, hora, plataforma y voz usada. Sirve para revisar o apelar una sanción de la plataforma.</p>
+    <p>Guarda hasta 48 horas o 5 MB; lo más viejo se borra solo cuando Skalix está abierto. Este archivo no se envía a Skalix ni a nuestra base de datos.</p>
+    <p>Si eres espectador y quieres que se borre antes, pídeselo al streamer. Si tienes dudas, escríbenos a <span class="legal-correo">contacto@skalix.com.ar</span>.</p>
+  </section>
+
+  <section id="voces-texto" aria-labelledby="t-voces-texto">
+    <h2 id="t-voces-texto">Voces: a dónde va el texto</h2>
+    <p>El texto puede incluir el nombre del espectador, si el streamer activó que se lea. A dónde va depende de la voz que elija el streamer o, si él lo permite, el espectador:</p>
+    <ul>
+      <li><strong>Voz de Windows</strong>: se genera en la computadora. El texto no sale de ahí.</li>
+      <li><strong>Voces de Microsoft Edge y de Google</strong>: el texto se envía a Microsoft o a Google, que devuelven el audio.</li>
+      <li><strong>Voces de TikTok</strong>: desde la versión 1.9.146, el texto se envía a <code>tiktok-tts.weilnet.workers.dev</code>, un servicio público de la comunidad que genera el audio. No es de Skalix y no controlamos qué hace con el texto. Para estas voces, Skalix ya no usa la sesión de TikTok del streamer. Las versiones anteriores enviaban el texto a TikTok con esa sesión y, si no respondía, a este mismo servicio. Si eres streamer y no quieres usarlo, elige otra voz.</li>
+      <li><strong>Voces de IA</strong>: el texto pasa por un servidor de Skalix y por Fish Audio, que genera el audio.</li>
+      <li>Si una voz de TikTok, de Google o de IA no responde, ese mensaje se lee con una voz de Microsoft Edge, así que el texto también puede ir a Microsoft. Si Edge tampoco responde, se usa la voz de Windows.</li>
+    </ul>
+    <h3>Voces de IA, en detalle</h3>
+    <ul>
+      <li>A Fish Audio se envían solo el texto (hasta 150 letras, o 300 con Pro), la voz elegida y la velocidad. A la web de Skalix también llega la clave de tu computadora.</li>
+      <li>Según sus términos, Fish Audio puede usar lo que recibe para desarrollar y entrenar sus modelos. Lo conserva el tiempo que considera necesario y no controlamos ese plazo.</li>
+      <li>El servidor de Skalix no guarda el texto ni el audio. Sus registros anotan si funcionó y cuánto tardó, sin el texto ni quién lo pidió.</li>
+      <li>Para los límites diarios, cuenta cuántas voces usa cada computadora con un código que no es tu nombre.</li>
+    </ul>
+    <p>Si eres espectador: tu mensaje se lee en voz alta con la voz que elija el streamer. Con la voz de Windows el texto no sale de su computadora. Con las otras, el texto se envía al servicio que genera el audio: Fish Audio (voces de IA), Microsoft (Edge, que también lee si otra voz falla), Google o un servicio público de la comunidad de TikTok. Tu nombre solo se envía si el streamer eligió que se lea (por ejemplo, activando «leer el nombre»). Según sus términos, Fish Audio puede usar el texto para entrenar sus modelos. Si no quieres que tu mensaje salga, pídele al streamer que use una voz de Windows.</p>
+  </section>
+
+
+  <section id="servidor" aria-labelledby="t-servidor">
+    <h2 id="t-servidor">Lo que llega a los servidores de Skalix</h2>
+    <p>Skalix usa una base de datos en Supabase y funciones en Vercel. Esto es lo que guarda:</p>
+
+    <h3>Tu computadora</h3>
+    <ul>
+      <li>Un código al azar de tu computadora (no es tu nombre ni tu correo), cuándo abriste Skalix por primera y última vez, y la versión de la app. También guardamos la fecha de tus primeros pasos en la app.</li>
+      <li>Lo que escribas en Skalix para presentarte: dónde transmites y tu usuario (es lo único que se pide para empezar), tus otras redes (Twitch, TikTok, Kick o YouTube), qué quieres hacer con la app y, si lo das, un dato de contacto. No lo verificamos: sirve para saber quién usa la app y poder ayudarte.</li>
+      <li>Mientras Skalix o tus overlays están abiertos, se consulta tu plan y se actualiza la hora de tu última conexión, como mucho cada 5 minutos. El resto se actualiza cuando cambia o cada 6 horas.</li>
+      <li>Si pides desde la app que te activen el doble stream, también guardamos ese pedido.</li>
+      <li>Arreglos sin versión nueva: cada 6 horas, la app pide a tool.skalix.com.ar un archivo público y firmado, sin enviar nada de tu PC (el servidor solo ve tu IP, como en cualquier visita). Ese archivo puede apagar a distancia una función si falla: las animaciones de regalos desde un .zip. Se aplica fuera de un directo.</li>
+    </ul>
+
+    <h3>Tu cuenta de Twitch</h3>
+    <p>Si inicias sesión con Twitch, o si tu bot usa la misma cuenta que tu canal (en ese caso Skalix la vincula sola), Skalix le pregunta a Twitch quién eres y guarda tu número y tu usuario de Twitch. La sesión de Twitch se usa solo para esa pregunta y no se guarda en nuestros servidores.</p>
+
+    <h3>Skalix Pro</h3>
+    <ul>
+      <li>Si canjeas un código: el código, tu cuenta de Twitch o tu computadora, y la fecha.</li>
+      <li>Si pagas por transferencia: el plan, el medio de pago, el monto, la moneda, el número de comprobante y a nombre de quién salió el pago. Skalix no recibe datos de tarjetas ni de cuentas bancarias.</li>
+      <li>Si pagas con Mercado Pago (Argentina): pagas directamente en Mercado Pago, con tu cuenta de Mercado Pago de Argentina; Skalix no te pide ni recibe tu correo. Mercado Pago es quien cobra: tus datos de tarjeta o de cuenta los recibe solo Mercado Pago, nunca Skalix, y los trata según su política de privacidad. Skalix guarda el número del plan y de la suscripción, un código al azar que la une a tu computadora, su estado, las fechas y los números de cada pago. Las respuestas de Mercado Pago pueden traer tu nombre, tu correo y tu DNI; Skalix las lee solo para ver el estado, el monto y la fecha del próximo cobro, y no los guarda. Los registros de tus pagos (medio, monto, fecha y número de pago) se guardan 10 años, porque la ley contable lo exige.</li>
+      <li>Si pagas con PayPal: el plan, el número de la suscripción y de cada cobro, el monto, la moneda, las fechas, el estado de la suscripción y si cada cobro se hizo, se devolvió o tuvo un reclamo. El pago queda unido a tu computadora y a lo que Skalix ya tenía de ella, como tu cuenta de Twitch. PayPal puede mandarle a Skalix tu correo y tu nombre de PayPal, pero Skalix no los guarda, y nunca recibe datos de tarjetas o de cuentas.</li>
+      <li>Para frenar a quien prueba códigos al azar, se cuentan los intentos de canje: hasta 10 por hora por conexión. Para eso se guarda una huella de tu conexión (un código hecho a partir de tu IP, no la IP), cuántos intentos hubo y la hora; eso se borra automáticamente pasados unos 3 días. Si no usas tu cuenta de Twitch, los intentos fallidos guardan además el código de tu computadora: dejan de contar después de una hora y se borran en el siguiente canje que haga cualquier persona, pasado un día.</li>
+    </ul>
+
+    <h3>Overlays online</h3>
+    <ul>
+      <li>Los avisos de tu directo (seguidores, regalos y chat) pasan por el servidor para llegar a tus overlays de OBS o LIVE Studio.</li>
+      <li>Se guarda una copia del estado de tus overlays para que se vean bien al abrirlos: su configuración, tus metas, el ranking de regalos y los últimos 12 mensajes del chat, con nombre y foto. Hay una sola copia por computadora y se reemplaza con cada actualización.</li>
+      <li>Las imágenes que subes en «Tus imágenes» quedan en un almacenamiento público: cualquiera con el link puede verlas.</li>
+      <li>Si usas el overlay de Estadísticas (copias su link o lo agregas a OBS desde Skalix) con los «Links online» encendidos, el servidor recibe además cinco números de tu directo de TikTok: si estás en vivo, espectadores, likes, mensajes y regalos. Se envían como mucho una vez cada 15 segundos y solo cuando cambian, hasta que apagues los «Links online». No incluyen datos de tus espectadores.</li>
+    </ul>
+
+    <h3 id="en-directo-ahora">En directo ahora</h3>
+    <p>Es opcional, solo para mayores de 18 años, y viene apagada. Para encenderla, entras a Ajustes y marcas «Tengo 18 años o más».</p>
+    <ul>
+      <li><strong>Qué enviamos:</strong> mientras estás en directo, el código de tu computadora, la plataforma (Twitch o TikTok), el nombre de tu canal (en TikTok, solo si verificaste tu @), si quieres aparecer en la lista y si tienes una página de Skalix. No enviamos tu foto ni datos de tus espectadores.</li>
+      <li><strong>Quién lo ve:</strong> tu canal aparece en una lista pública de canales en directo, que puede ver cualquier persona.</li>
+      <li><strong>Cómo apagarla:</strong> apaga la opción en Ajustes. Sales de la lista y se borra el dato de que estás en directo.</li>
+    </ul>
+
+    <h3 id="pedidos-para-tu-canal">Pedidos de Para tu canal</h3>
+    <p>Si nos pides emotes, stickers o un servicio para tu canal:</p>
+    <ul>
+      <li><strong>Qué recibimos:</strong>
+        <ul>
+          <li>tu nombre o el de tu canal, tu plataforma y tu país;</li>
+          <li>el contacto por donde hablemos (Discord, Instagram o correo) y tu correo, para la factura y la entrega;</li>
+          <li>las imágenes que nos mandes (tu personaje, tu logo o tu cara);</li>
+          <li>lo que hablamos sobre el pedido;</li>
+          <li>en las videollamadas, lo que se ve y se dice, y lo que muestres al compartir tu pantalla. No las grabamos.</li>
+        </ul>
+      </li>
+      <li><strong>Para qué:</strong> solo para hacer y entregar tu pedido, cobrarlo y responder tus dudas.</li>
+      <li><strong>Con quién:</strong>
+        <ul>
+          <li>Para los emotes y el Stream packaging, las imágenes que nos mandes pasan por ChatGPT (OpenAI, en Estados Unidos) para generar los dibujos. OpenAI puede usarlas para mejorar sus modelos. Por eso te pedimos que lo aceptes antes de mandarlas.</li>
+          <li>El pago pasa por PayPal o por tu banco.</li>
+        </ul>
+      </li>
+      <li><strong>Cuánto tiempo:</strong>
+        <ul>
+          <li>Borramos tus imágenes, los chats del pedido, los archivos de trabajo y el pedido a los 90 días de entregado o cancelado.</li>
+          <li>Lo que aceptaste que mostremos como ejemplo queda publicado hasta que nos pidas sacarlo.</li>
+          <li>Los datos del cobro y los pedidos de arrepentimiento se guardan el tiempo que pide la ley.</li>
+        </ul>
+      </li>
+      <li><strong>Tus derechos:</strong> puedes pedir que borremos tus datos antes, escribiendo a contacto@skalix.com.ar. Lo que OpenAI ya haya usado para mejorar sus modelos no lo podemos borrar nosotros.</li>
+    </ul>
+
+    <h3>Mensajes, comentarios e invitaciones</h3>
+    <ul>
+      <li>Los mensajes que Skalix te manda desde la app y tus respuestas.</li>
+      <li>El botón «Comentar» abre un formulario de GitHub con tu texto. Lo revisas antes de enviarlo y, si lo envías, queda publicado en GitHub.</li>
+      <li>Si descargas Skalix con el link de invitación de alguien, se guarda una huella de tu conexión (un código hecho a partir de tu IP, no la IP), el link y la hora, para darle el premio a quien te invitó. Se borra en la siguiente descarga con link de invitación que haga cualquier persona, pasados los 7 días.</li>
+    </ul>
+
+    <h3>Pedidos de canciones</h3>
+    <p>Si el streamer usa la búsqueda de canciones, el texto que escribe el espectador después de !play pasa por un servidor de Skalix y se envía a Spotify para encontrar la canción. Guardamos el resultado (nombre de la canción, artista y código de Spotify) hasta 24 horas, para no repetir la búsqueda. No enviamos a Spotify el nombre del espectador ni la cuenta del streamer. Skalix no tiene relación con Spotify.</p>
+    <p>Si tocas «Enviar diagnóstico» en Música › Pedidos, Skalix recibe, junto con tu cuenta: la versión de la app y de Windows, tu configuración de pedidos (sin claves), si Spotify de escritorio está en tu computadora, si tu LIVE de TikTok está conectado y tus últimos 50 pedidos de canciones, con el texto recortado y los nombres de los espectadores cambiados por «espectador 1, 2…». Solo se envía cuando tocas el botón y después de mostrarte qué se manda. Lo usamos para encontrar por qué falla un pedido y se borra automáticamente a los 30 días.</p>
+  </section>
+
+  <section id="para-que" aria-labelledby="t-para-que">
+    <h2 id="t-para-que">Por qué usamos estos datos</h2>
+    <p>Usamos los datos que hacen falta para darte lo que pides: tus overlays, tus voces y tu plan. Los datos de contacto, tus otras redes y tus intereses son opcionales: si no los das, Skalix funciona igual. Los datos de los intentos de canje se usan para evitar abusos.</p>
+  </section>
+
+  <section id="web" aria-labelledby="t-web">
+    <h2 id="t-web">Esta web</h2>
+    <ul>
+      <li>Algunas páginas cuentan visitas con Vercel Web Analytics. Según Vercel, no usa cookies. Vercel puede registrar tu dirección IP para entregar y proteger la web.</li>
+      <li>Algunos overlays cargan letras de Google Fonts y las imágenes de los regalos desde TikTok: tu navegador o tu OBS se conecta a esos servicios.</li>
+      <li>El botón de descarga lleva a GitHub, donde está el instalador.</li>
+    </ul>
+  </section>
+
+  <section id="terceros" aria-labelledby="t-terceros">
+    <h2 id="t-terceros">Con quién se comparte</h2>
+    <p>Skalix no vende datos ni los usa para publicidad. Los manejan estos servicios, para que la app funcione:</p>
+    <ul>
+      <li><strong>Vercel</strong>: aloja esta web y las funciones del servidor.</li>
+      <li><strong>Supabase</strong>: la base de datos y los overlays online.</li>
+      <li><strong>Fish Audio</strong>: genera las voces de IA.</li>
+      <li><strong>Microsoft y Google</strong>: generan sus voces. Microsoft también lee cuando otra voz falla. Google también sirve las letras de algunos overlays.</li>
+      <li><strong>Twitch y TikTok</strong>: Skalix se conecta a tu canal, con tu sesión o tu usuario, para recibir el chat y los avisos.<span> Skalix también recibe los canjes de puntos del canal, con el nombre y el texto que escribe el espectador.</span><span> Si activas los anuncios automáticos o los comandos del chat (como !play), Skalix escribe en el chat de TikTok con tu sesión. Tu sesión se queda en tu computadora.</span></li>
+      <li><strong>Euler Stream</strong>: firma la conexión con tu TikTok LIVE; recibe tu usuario de TikTok.</li>
+      <li><strong>Epic Games</strong>: si conectas tu cuenta, Skalix usa tu sesión para pedir tus datos de juego y hacer las acciones que actives.</li>
+      <li><strong>Streamlabs</strong>: si lo conectas para transmitir en TikTok.</li>
+      <li><strong>PayPal</strong>: si pagas Skalix Pro con PayPal, el pago se hace en el sitio de PayPal, con su propia política de privacidad. PayPal le avisa a Skalix de cada cobro, devolución o reclamo. Esos avisos pueden traer tu correo y tu nombre de PayPal: Skalix no los guarda. Tus datos de pago nunca llegan a Skalix.</li>
+      <li><strong>PayPal</strong>: el botón «Invítame un café» abre un enlace de PayPal. Ese pago se hace en PayPal y Skalix no guarda datos de él.</li>
+      <li><strong>weilnet</strong> (<code>tiktok-tts.weilnet.workers.dev</code>): genera las voces de TikTok, si el streamer o un espectador elige una. Recibe el texto que se lee, la voz elegida y la dirección IP de la computadora del streamer. No recibe tu cuenta, tus claves ni tu sesión. No es de Skalix.</li>
+      <li><strong>jsDelivr</strong>: sirve una parte del código de los overlays online.</li>
+      <li><strong>Cloudflare</strong>: solo si usas la prueba de velocidad.</li>
+      <li><strong>MyInstants</strong>: solo si buscas sonidos ahí.</li>
+      <li><strong>Discord</strong>: Skalix recibe ahí sus propios avisos (por ejemplo, un pago por confirmar, un pedido de ayuda o un pedido del doble stream). Pueden incluir tu nombre o canal, tu contacto, lo que quieres hacer con la app, tu respuesta, los datos del pago que informaste o el monto y el plan de un pago con PayPal.</li>
+      <li><strong>OpenAI</strong> (Estados Unidos): solo las imágenes de los pedidos de emotes y Stream packaging de «Para tu canal». OpenAI puede usarlas para mejorar sus modelos. Ver «<a href="#pedidos-para-tu-canal">Pedidos de Para tu canal</a>».</li>
+      <li><strong>GitHub</strong>: la descarga del instalador, el aviso de versiones nuevas y el formulario de comentarios.</li>
+    </ul>
+    <p>Los servicios a los que se conecta tu computadora, tu OBS o tu navegador también ven tu dirección IP, como en cualquier conexión a internet.</p>
+  </section>
+
+  <section id="afuera" aria-labelledby="t-afuera">
+    <h2 id="t-afuera">Servidores fuera de Argentina</h2>
+    <p>Las funciones de Skalix corren en Vercel, en Estados Unidos. Supabase, Fish Audio y los demás servicios también pueden procesar datos fuera de Argentina. Argentina no incluye a Estados Unidos en su lista de países con protección adecuada. Al abrir Skalix, tu computadora se registra en esos servidores. Si no quieres que tus datos salgan del país, no uses Skalix y escríbenos para borrar lo que ya llegó.</p>
+  </section>
+
+  <section id="menores" aria-labelledby="t-menores">
+    <h2 id="t-menores">Menores de edad</h2>
+    <p>Para usar Skalix debes cumplir la edad que pide la plataforma donde transmites. Si eres menor de edad, úsalo con permiso de tu madre, padre o tutor. Si crees que tenemos datos de un menor sin ese permiso, escríbenos y los revisamos.</p>
+  </section>
+
+  <section id="derechos" aria-labelledby="t-derechos">
+    <h2 id="t-derechos">Cómo ver, corregir o borrar tus datos</h2>
+    <ul>
+      <li>Lo que está en tu computadora lo borras tú: desinstala Skalix y borra las carpetas <code>%APPDATA%\Skalix Tool</code> y <code>%LOCALAPPDATA%\SkalixTool</code>. Desinstalar no borra esas carpetas.</li>
+      <li>Quita también el acceso de Skalix desde los ajustes de tu cuenta de Twitch, Epic Games y Streamlabs.</li>
+      <li>Lo que está en nuestros servidores se guarda hasta que pidas borrarlo, salvo lo que arriba tiene un plazo más corto.</li>
+      <li>Puedes pedir gratis ver, corregir o borrar tus datos. Escríbenos con tu usuario de Twitch o de TikTok; podemos pedirte una prueba de que la cuenta es tuya. Te mostramos tus datos en 10 días corridos como máximo, y los corregimos o borramos en 5 días hábiles.</li>
+      <li>Podemos conservar los datos de un pago si la ley nos obliga.</li>
+    </ul>
+  </section>
+
+  <section id="responsable" aria-labelledby="t-responsable">
+    <h2 id="t-responsable">Responsable y ley que se aplica</h2>
+    <p>El responsable de estos datos es Jesús Herrera, de La Plata, Buenos Aires, Argentina. Contacto: <span class="legal-correo">contacto@skalix.com.ar</span>. Se aplica la Ley 25.326 de Protección de los Datos Personales de Argentina. Esto no quita los derechos que te da la ley del país donde vives.</p>
+    <blockquote><p>«LA AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley N° 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales».</p></blockquote>
+    <div class="legal-nota"><p>Skalix no está afiliado a Twitch, TikTok, Epic Games, Fish Audio ni PayPal.</p></div>
+  </section>
+</main>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <a href="/">Volver al inicio</a>
+      <a href="/terminos/">Términos de uso</a>
+      <a href="/arrepentimiento/" style="display:inline-block;margin:8px 0 4px;padding:9px 16px;border:1px solid var(--accent-line,#b144ff);border-radius:10px;background:rgba(149,0,255,.12);color:var(--text-100,#f6f4fa);font-weight:600;font-size:15px;text-decoration:none">Botón de arrepentimiento</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

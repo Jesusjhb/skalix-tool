@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Lluvia de billetes · Skalix</title>
+<style>
+  /* Paquete Neón · Miami (16 nov 2026, pedido de Chucho: «animaciones de dinero saliendo»). Fuente de navegador del tamaño
+     de TODA la escena: con cada regalo llueven billetes sobre el directo. Más grande el regalo, más plata: el mediano
+     suma fajos y el grande hace aparecer la bolsa de plata del paquete, que explota. Arte propio (arte/neon-billete*.webp,
+     neon-fajo.webp, sprites/neon-plata.webp). ⛔ Nada de un juego. ?demo = regalos inventados.
+     18 nov · Chucho: «un dinero un poquito más real, no tanto de juguete». Ajuste `dinero`: real (por defecto) = billete
+     inventado «Banco de la Costa» (arte/billete-real.webp, fajo-real*.webp, bolsa-real.webp; ⛔ ningún billete de un país ni
+     caras), que aletea en 3D. juguete = el arte del 16 nov. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00ff00; }
+  .lluvia { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  /* 23 nov · sin filter ni will-change por billete: la sombra y la luz vienen horneadas en la imagen (ver hornear) */
+  .lluvia img { position: absolute; top: 0; left: 0; }
+  .bolsa { position: absolute; left: 50%; top: 50%; width: 300px; pointer-events: none; z-index: 2; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .5)); }
+  .bolsa.real { width: auto; height: 360px; }
+  /* 18 nov (4) · Chucho: «que se NOTE la diferencia entre lluvia, lluvia fuerte y diluvio». Lluvia = billetes sueltos ·
+     fuerte = más densa + fajos + destello verde en los bordes + cartel · diluvio = bolsa que revienta + la lluvia se sacude +
+     destello fuerte + cartel grande «¡DILUVIO!». El cartel se apaga con textosLluvia: false. */
+  .flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 1;
+    background: radial-gradient(120% 90% at 50% 50%, transparent 45%, var(--lflash, rgba(40, 255, 120, .55)) 100%); }   /* 10 dic 2026 · 297: color de acento (variable con su verde de siempre de respaldo) */
+  .cartel { position: fixed; left: 50%; top: 42%; z-index: 3; pointer-events: none; white-space: nowrap; opacity: 0;
+    font: 400 120px/1 "Anton", "Segoe UI", sans-serif; letter-spacing: .03em; color: var(--lc2, #eaffd9);
+    -webkit-text-stroke: 10px var(--ls, #0b3d1e); paint-order: stroke fill; text-shadow: 0 8px 0 var(--lsh, #06250f), 0 0 40px var(--lg, rgba(60, 255, 130, .75)); }
+  .cartel.chico { font-size: 78px; -webkit-text-stroke-width: 8px; }
+  /* 10 dic 2026 · 297/556: letra del cartel. Pop = Anton de siempre (sin clase). Gst y Unb en grueso; Car = la del Carrusel de regalos (blanca, borde oscuro, sombra dura).
+     Las fuentes solo se bajan si se eligen. */
+  @font-face { font-family: SkxG; src: url(fuentes/Geist-latin.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: SkxU; src: url(fuentes/Unbounded-latin.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url(fuentes/lilita-one-latin.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  .cartel.l-gst { font-family: SkxG, "Geist", "Segoe UI", sans-serif; font-weight: 800; }
+  .cartel.l-unb { font-family: SkxU, SkxG, "Segoe UI Black", sans-serif; font-weight: 800; }
+  .cartel.l-car, .cartel.chico.l-car { font-family: "Lilita One", SkxG, "Segoe UI", sans-serif; font-weight: 400; color: var(--lc2, #fff); -webkit-text-stroke-width: .12em; -webkit-text-stroke-color: #14001f; text-shadow: 0 .06em 0 #14001f; }
+  @media (prefers-reduced-motion: reduce) { .lluvia { display: none; } }
+</style>
+</head>
+<body>
+<div class="lluvia"></div><div class="flash" id="flash"></div><div class="cartel" id="cartel"></div>
+<script src="_comun.js"></script>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const DEMO = P.has('demo'), VISTA = P.has('vista');
+  const ID = P.get('o') || 'lluvia';
+  // min: monedas mínimas para que llueva · mediano / grande: desde cuántas monedas el regalo es mediano o grande · cantidad: poca | normal | mucha
+  const CFG = { min: Number(P.get('min')) || 1, mediano: 20, grande: 300, cantidad: P.get('cantidad') || 'normal', dinero: P.get('dinero') || P.get('estilo') || 'real' /* 25 nov · ola 4: ?estilo=real|juguete (el «estilo» de la lluvia es el dinero) */, textosLluvia: P.get('textos') === '1' /* 16 dic 2026 · 290: apagado de fábrica; ?textos=1 o el interruptor del editor lo prenden */ };
+  { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Anton&display=swap'; document.head.appendChild(l); }
+  const ARTE = {
+    real: { billetes: ['arte/billete-real.webp'], fajos: ['arte/fajo-real.webp', 'arte/fajo-real2.webp'], bolsa: 'arte/bolsa-real.webp', alto: 1.95 },
+    juguete: { billetes: ['arte/neon-billete.webp', 'arte/neon-billete2.webp'], fajos: ['arte/neon-fajo.webp'], bolsa: 'sprites/neon-plata.webp' },
+  };
+  const arte = () => ARTE[CFG.dinero] || ARTE.real;
+  // 10 dic 2026 · 297/556/290: color, color2, letra y los textos de los carteles, en vivo y sin recargar. Sin la clave = como siempre, EXCEPTO el cartel (290):
+  // de fábrica ya no sale ninguna frase («¡LLUVIA DE PLATA!» / «¡DILUVIO!»); solo sale si la persona escribe txtCartel / txtDiluvio. ?textos=0 sigue apagándolos.
+  const TXT = { cartel: '¡LLUVIA DE PLATA!', diluvio: '¡DILUVIO!' };   // 16 dic 2026 · 290: solo se muestran con textosLluvia prendido
+  const lzColor = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const lzTxt = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+  const lzMezcla = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(i, 2), 16) * (1 - f)).toString(16).padStart(2, '0')).join('');   // hacia negro
+  const lzRgba = (hex, a) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(',') + ',' + a + ')';
+  let lzLetra = 'Pop', lzPuesto = '';
+  function aplicarEstilo(m) {
+    const color = lzColor(m.color), color2 = lzColor(m.color2), letra = m.letra === 'Gst' || m.letra === 'Unb' || m.letra === 'Car' ? m.letra : 'Pop';
+    TXT.cartel = lzTxt(m.txtCartel, 24) || '¡LLUVIA DE PLATA!'; TXT.diluvio = lzTxt(m.txtDiluvio, 16) || '¡DILUVIO!';   // 16 dic 2026 · 290: solo se ven si textosLluvia está prendido; vacío = la frase de siempre
+    const k = [color, color2, letra].join('|'); if (k === lzPuesto) return; lzPuesto = k;
+    const B = document.body.style, v = (n, x) => { if (x) B.setProperty(n, x); else B.removeProperty(n); };
+    v('--lflash', color && lzRgba(color, .55)); v('--lg', color && lzRgba(color, .75)); v('--ls', color && lzMezcla(color, .78)); v('--lsh', color && lzMezcla(color, .88)); v('--lc2', color2);
+    const el = document.getElementById('cartel'); el.classList.remove('l-gst', 'l-unb', 'l-car'); lzLetra = letra; if (letra !== 'Pop') el.classList.add('l-' + letra.toLowerCase());
+    if (letra !== 'Pop' && document.fonts && document.fonts.load) document.fonts.load(letra === 'Car' ? '400 40px "Lilita One"' : letra === 'Unb' ? '800 40px SkxU' : '800 40px SkxG').catch(() => { });
+  }
+  // otra letra (o un texto propio) mide distinto: el cartel se achica hasta entrar en el ancho de la pantalla (si ya entra, no se toca)
+  function ajustarCartel(el, chico) {
+    el.style.fontSize = '';
+    const esc = parseFloat(el.style.scale) || 1, max = innerWidth * .94 / esc, base = chico ? 78 : 120;
+    if (el.offsetWidth > max) el.style.fontSize = Math.max(18, Math.floor(base * max / el.offsetWidth)) + 'px';
+  }
+  let QUIETO = VISTA && !DEMO;   // 25 nov · ola 4: miniatura quieta y llena (ver vistaLlena)
+  const REAL = () => arte() === ARTE.real;
+  for (const a of Object.values(ARTE)) a.billetes.concat(a.fajos, [a.bolsa]).forEach(s => { const i = new Image(); i.src = s; });
+  // billete real: aletea en 3D (de canto, se inclina y gira), nunca llega a darse vuelta (el dorso saldría espejado)
+  function aleteo(t, i, x, y, giro, w) {
+    const ry = 72 * Math.sin(t * Math.PI * (2.2 + (i % 3) * .6) + i), rx = 48 * Math.sin(t * Math.PI * (1.6 + (i % 4) * .35) + i * 1.7);
+    return `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) perspective(${Math.round(w * 5)}px) rotate(${giro.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateX(${rx.toFixed(1)}deg)`;
+  }
+  const capa = document.querySelector('.lluvia');
+  const K = () => Math.max(.5, Math.min(1.5, innerHeight / 1080 * (innerWidth < innerHeight ? .75 : 1)));
+  let enPantalla = 0;   // tope (TOPE): con muchos regalos juntos no se acumulan cientos de billetes
+  // 23 nov 2026 · rendimiento (los directos se trababan con los overlays puestos): antes CADA billete llevaba su propio `filter`
+  // (brightness + drop-shadow) y llegaban a ser 160 a la vez; Chrome re-filtraba todos en cada cuadro (~1300 ms de CPU por segundo).
+  // Ahora la luz y la sombra se pintan UNA VEZ en un canvas al cargar (mismas cifras del filter de antes) y los <img> solo animan
+  // transform. Cada variante lleva un margen simétrico para la sombra (PAD px a la medida de referencia), así el centro del dibujo
+  // no se mueve y la sombra gira con el billete igual que antes. Si el navegador no hornea, se usa el arte tal cual (sin sombra).
+  const PAD = 20, BRILLOS = [.82, .88, .94, 1, 1.06], REF = { billete: 155, juguete: 120, fajo: 170 };
+  const HORNO = new Map(), listas = new Map(), listoArte = new Set();
+  const clave = (s, b, r) => s + '|' + b + '|' + r;
+  function hornear(src, brillo, ref) {
+    const k = clave(src, brillo, ref);
+    if (!HORNO.has(k)) HORNO.set(k, new Promise((ok) => {
+      const falla = () => ok({ url: src, pad: 0, g: 1 });
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const nw = im.naturalWidth, nh = im.naturalHeight, sc = nw / ref, p = Math.round(PAD * sc);
+          const c = document.createElement('canvas'); c.width = nw + 2 * p; c.height = nh + 2 * p;
+          const x = c.getContext('2d');
+          x.filter = `brightness(${brillo}) drop-shadow(0 ${(6 * sc).toFixed(1)}px ${(6 * sc).toFixed(1)}px rgba(0, 0, 0, .35))`;
+          x.drawImage(im, p, p);
+          c.toBlob((b) => b ? ok({ url: URL.createObjectURL(b), pad: p / nw, g: 1 + 2 * p / nw }) : falla(), 'image/png');
+        } catch (e) { falla(); }
+      };
+      im.onerror = falla; im.src = src;
+    }));
+    return HORNO.get(k).then((v) => (listas.set(k, v), v));
+  }
+  function asegurar(A, real) {
+    const lista = [];
+    A.billetes.forEach(s => (real ? BRILLOS : [1]).forEach(b => lista.push([s, b, real ? REF.billete : REF.juguete])));
+    A.fajos.forEach(s => lista.push([s, 1, REF.fajo]));
+    return Promise.all(lista.map(([s, b, r]) => hornear(s, b, r))).then(() => listoArte.add(A));
+  }
+  // un billete al azar con su propia luz (como antes), ya horneado
+  const horneada = (s, real, esFajo) => listas.get(clave(s, real && !esFajo ? BRILLOS[Math.floor(Math.random() * BRILLOS.length)] : 1, esFajo ? REF.fajo : real ? REF.billete : REF.juguete)) || { url: s, pad: 0, g: 1 };
+  // modo liviano (body.liviano, lo pone _comun.js con ?liviano=1): la mitad de billetes y de tope
+  const LIV = () => document.body.classList.contains('liviano');
+  const TOPE = () => LIV() ? 50 : 100;
+  // se reciclan los <img> en vez de crear y borrar: los libres quedan en display:none
+  const libres = [];
+  function nodo() { let im = libres.pop(); if (!im) { im = document.createElement('img'); im.alt = ''; capa.appendChild(im); } im.style.display = ''; enPantalla++; return im; }
+  function soltar(im) { im.style.display = 'none'; libres.push(im); enPantalla--; }
+
+  function lluvia(cuantos, fajos, durMs) {
+    const W = innerWidth, H = innerHeight, k = K();
+    const A = arte(), real = REAL(), mit = LIV() ? .5 : 1;
+    cuantos = Math.round(cuantos * mit); fajos = Math.round(fajos * mit);
+    const sitio = Math.max(0, TOPE() - enPantalla);   // 23 nov: tope 160 → 100 (50 en liviano)
+    fajos = Math.min(fajos, sitio); cuantos = Math.min(cuantos, sitio - fajos);   // los fajos (pocos y vistosos) tienen prioridad
+    for (let i = 0; i < cuantos + fajos; i++) {
+      const esFajo = i >= cuantos;
+      const im = nodo(), h = horneada(esFajo ? A.fajos[i % A.fajos.length] : A.billetes[i % A.billetes.length], real, esFajo);
+      im.src = h.url;
+      const w = (esFajo ? 140 + Math.random() * 60 : real ? 115 + Math.random() * 80 : 80 + Math.random() * 80) * k, off = w * h.pad;
+      im.style.width = (w * h.g) + 'px';
+      const x0 = Math.random() * (W + 200) - 100, deriva = (Math.random() - .5) * 280 * k, vueltas = (Math.random() - .5) * (esFajo ? 260 : real ? 540 : 720);
+      const meceA = 30 + Math.random() * 60, dur = (esFajo ? 1800 : 2600 + Math.random() * 1800) * (durMs / 3000) * (real && !esFajo ? 1.15 : 1);
+      const kf = [];
+      for (let p = 0; p <= (real ? 16 : 12); p++) {
+        const n = real ? 16 : 12, t = p / n, y = -w * 1.4 + t * (H + w * 2.6);
+        const x = x0 + deriva * t + (esFajo ? 0 : Math.sin(t * Math.PI * 3 + i) * meceA * k);
+        if (real && !esFajo) { kf.push({ offset: t, transform: aleteo(t, i, x - off, y - off, vueltas * t, w) }); continue; }
+        const flip = esFajo ? 1 : Math.cos(t * Math.PI * (2 + (i % 3)) + i);   // el billete «aletea»: se ve de canto y de vuelta
+        kf.push({ offset: t, transform: `translate(${(x - off).toFixed(1)}px, ${(y - off).toFixed(1)}px) rotate(${(vueltas * t).toFixed(1)}deg) scaleX(${(.25 + .75 * Math.abs(flip)).toFixed(3)})` });
+      }
+      const an = im.animate(kf, { duration: dur, delay: Math.random() * durMs * .55, easing: esFajo ? 'cubic-bezier(.5,0,.9,.6)' : 'linear', fill: 'backwards' });
+      an.onfinish = () => { an.cancel(); soltar(im); };
+    }
+  }
+  function estallido(x, y, cuantos) {
+    const k = K(), A = arte(), real = REAL();
+    cuantos = Math.min(Math.round(cuantos * (LIV() ? .5 : 1)), Math.max(0, TOPE() + (LIV() ? 15 : 30) - enPantalla));   // 23 nov: la bolsa que revienta tiene 30 de margen sobre el tope
+    for (let i = 0; i < cuantos; i++) {
+      const im = nodo(), h = horneada(A.billetes[i % A.billetes.length], real, false); im.src = h.url;
+      const w = (real ? 100 + Math.random() * 70 : 70 + Math.random() * 60) * k, off = w * h.pad; im.style.width = (w * h.g) + 'px';
+      const a = -Math.PI / 2 + (Math.random() - .5) * 2.6, v = (700 + Math.random() * 600) * k, T = 1.8 + Math.random() * .7, g = 1500 * k;
+      const kf = [];
+      for (let p = 0; p <= 14; p++) {
+        const t = p / 14 * T, dx = Math.cos(a) * v * t * .8, dy = Math.sin(a) * v * t + .5 * g * t * t;
+        const px = x - w / 2 + dx - off, py = y - w / 3 + dy - off, giro = (i * 47 + p * 30) % 360;
+        kf.push({ offset: p / 14, opacity: p > 11 ? (14 - p) / 3 : 1,
+          transform: real ? aleteo(p / 14 * 1.6, i, px, py, giro, w)
+            : `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) rotate(${giro}deg) scaleX(${(.3 + .7 * Math.abs(Math.cos(p * .9 + i))).toFixed(3)})` });
+      }
+      const an = im.animate(kf, { duration: T * 1000, delay: Math.random() * 120, easing: 'linear', fill: 'backwards' });
+      an.onfinish = () => { an.cancel(); soltar(im); };
+    }
+  }
+  // el grande: la bolsa de plata aparece en el medio, tiembla, revienta en una explosión de billetes y se va
+  function bolsa() {
+    const b = document.createElement('img'); b.className = 'bolsa' + (REAL() ? ' real' : ''); b.alt = ''; b.src = arte().bolsa;
+    b.style.scale = String(+K().toFixed(3)); document.body.appendChild(b);
+    const T = (x) => 'translate(-50%, -50%) ' + x;
+    b.animate([{ transform: T('scale(0) rotate(-20deg)'), opacity: 0 }, { transform: T('scale(1.2) rotate(6deg)'), opacity: 1, offset: .45 }, { transform: T('scale(1)'), opacity: 1 }],
+      { duration: 600, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'backwards' });
+    const tiembla = []; for (let i = 0; i <= 10; i++) tiembla.push({ transform: T('rotate(' + ((i % 2 ? 1 : -1) * (2 + i * .8)).toFixed(1) + 'deg) scale(' + (1 + i * .015).toFixed(3) + ')') });
+    b.animate(tiembla, { duration: 700, delay: 650 });
+    setTimeout(() => {
+      const r = b.getBoundingClientRect(); estallido(r.left + r.width / 2, r.top + r.height * .4, 30);
+      b.animate([{ transform: T('scale(1.15)'), opacity: 1 }, { transform: T('scale(1.6)'), opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' }).onfinish = () => b.remove();
+    }, 1350);
+  }
+  // 25 nov · ola 4 · MINIATURA (?vista[&estilo=real|juguete]): carga QUIETA y LLENA, como en medio de una lluvia fuerte: billetes y fajos del arte
+  // elegido (ya horneados, con su sombra) con un transform FIJO (nada de animate, 0 rAF) y el cartel «¡LLUVIA DE PLATA!» (si los textos están activos).
+  // Con el primer {regalo} por postMessage se quita todo y llueve como siempre; {config} no la despierta (solo la vuelve a pintar con otro dinero).
+  function vistaLlena() {
+    const a = arte(), real = REAL();
+    asegurar(a, real).then(() => {
+      if (!QUIETO || a !== arte()) return;
+      capa.querySelectorAll('.fijo').forEach(i => i.remove());
+      const W = innerWidth, H = innerHeight, k = K();
+      let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const pone = (src, esFajo, i) => {
+        const h = horneada(src, real, esFajo), im = document.createElement('img'); im.className = 'fijo'; im.alt = ''; im.src = h.url;
+        const w = (esFajo ? 140 + rnd() * 60 : real ? 115 + rnd() * 80 : 80 + rnd() * 80) * k, off = w * h.pad;
+        im.style.width = (w * h.g) + 'px';
+        const x = rnd() * (W + 100) - 80, y = rnd() * (H + 100) - 80, giro = (rnd() - .5) * 140;
+        im.style.transform = real && !esFajo ? aleteo(rnd(), i, x - off, y - off, giro, w)
+          : `translate(${(x - off).toFixed(1)}px, ${(y - off).toFixed(1)}px) rotate(${giro.toFixed(1)}deg) scaleX(${esFajo ? 1 : (.45 + .55 * rnd()).toFixed(3)})`;
+        capa.appendChild(im);
+      };
+      for (let i = 0; i < 40; i++) pone(a.billetes[i % a.billetes.length], false, i);
+      for (let i = 0; i < 5; i++) pone(a.fajos[i % a.fajos.length], true, i);
+      if (CFG.textosLluvia && TXT.cartel) {   // 10 dic 2026 · 290: sin txtCartel no hay cartel de fábrica
+        const el = document.getElementById('cartel'); el.textContent = TXT.cartel; el.classList.add('chico');
+        el.style.scale = String(Math.max(.45, Math.min(1.3, innerWidth / 1920 * (innerWidth < innerHeight ? 1.6 : 1))));
+        el.style.opacity = '1'; el.style.transform = 'translate(-50%, -50%)'; ajustarCartel(el, true);
+      } else { const el = document.getElementById('cartel'); el.textContent = ''; el.style.opacity = ''; el.style.transform = ''; }
+    });
+  }
+  function despertar() {
+    if (!QUIETO) return;
+    QUIETO = false;
+    capa.querySelectorAll('.fijo').forEach(i => i.remove());
+    const el = document.getElementById('cartel'); el.style.opacity = ''; el.style.transform = ''; el.textContent = ''; el.classList.remove('chico');
+  }
+  // 25 nov · ola 4 · regalo de ejemplo (?demo&una al cargar y postMessage({tipo:'demo'})): Money Gun, imagen real del CDN de TikTok
+  const EJEMPLO = () => ({ usuario: { nombre: 'sofi.plays' }, regalo: { nombre: 'Money Gun', imagen: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/e0589e95a2b41970f0f30f6202f5fce6~tplv-obj.png' },
+    cantidad: 1, monedas: Math.max(500, Number(CFG.grande) || 300, Number(CFG.min) || 0) });
+  const FACTOR = { poca: .55, normal: 1, mucha: 1.6 };
+  function regalo(ev) {
+    const m = Number(ev.monedas) || 0;
+    if (m < (Number(CFG.min) || 0)) return;
+    despertar();   // 25 nov · ola 4: el primer regalo saca a la miniatura de su estado quieto
+    // 23 nov: las imágenes horneadas tienen que estar listas antes de la primera lluvia (tarda un instante al cargar)
+    if (!listoArte.has(arte())) { const a = arte(); asegurar(a, a === ARTE.real).then(() => regalo(ev)); return; }
+    const n = m >= CFG.grande ? 3 : m >= CFG.mediano ? 2 : 1, f = FACTOR[CFG.cantidad] || 1;
+    if (n === 1) lluvia(Math.round((10 + Math.min(20, m * 2)) * f), 0, 2600);
+    else if (n === 2) { lluvia(Math.round(45 * f), 6, 3400); destello(.7, 900); cartel(TXT.cartel, true); }   // 10 dic 2026 · 290: antes '¡LLUVIA DE PLATA!' de fábrica
+    else { lluvia(Math.round(60 * f), 10, 4600); bolsa(); setTimeout(() => { destello(1, 1300); sacudir(); cartel(TXT.diluvio, false); }, 1350); }   // 10 dic 2026 · 290: antes '¡DILUVIO!' de fábrica
+  }
+  // destello verde en los bordes (solo opacity)
+  function destello(fuerza, ms) {
+    const el = document.getElementById('flash');
+    el.animate([{ opacity: 0 }, { opacity: fuerza, offset: .12 }, { opacity: fuerza * .35, offset: .3 }, { opacity: fuerza * .8, offset: .42 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
+  }
+  // la lluvia entera se sacude (como si temblara la pantalla; solo transform de la capa)
+  function sacudir() {
+    const kf = []; for (let i = 0; i <= 10; i++) kf.push({ transform: i === 10 ? 'none' : `translate(${((i % 2 ? 1 : -1) * (14 - i)).toFixed(0)}px, ${((i % 3 - 1) * (10 - i)).toFixed(0)}px)` });
+    capa.animate(kf, { duration: 650, easing: 'linear' });
+  }
+  // cartel grande en el medio: entra de golpe, late y se va
+  function cartel(txt, chico) {
+    if (!CFG.textosLluvia || !txt) return;   // 10 dic 2026 · 290: sin texto (de fábrica) no hay cartel
+    const el = document.getElementById('cartel'); el.textContent = txt; el.classList.toggle('chico', !!chico);
+    el.style.scale = String(Math.max(.45, Math.min(1.3, innerWidth / 1920 * (innerWidth < innerHeight ? 1.6 : 1)))); ajustarCartel(el, !!chico);
+    el.animate([{ opacity: 0, transform: 'translate(-50%, -50%) scale(2.2) rotate(-6deg)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(.92) rotate(2deg)', offset: .16 },
+      { opacity: 1, transform: 'translate(-50%, -50%) scale(1.04)', offset: .26 }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: .8 },
+      { opacity: 0, transform: 'translate(-50%, -50%) scale(.9) translateY(20px)' }], { duration: chico ? 2200 : 2800, easing: 'cubic-bezier(.2,.9,.3,1)' });
+  }
+  asegurar(arte(), REAL());   // 23 nov: hornea el arte al cargar
+  function tomarConfig(c) { if (c && c[ID]) { aplicarEstilo(c[ID]); Object.assign(CFG, c[ID]); if (QUIETO) vistaLlena(); } }   // textosLluvia (sí/no) incluido; 25 nov: la miniatura se vuelve a pintar con el dinero elegido
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.regalo) regalo(e.data.regalo);
+    if (e.data.tipo === 'demo') regalo(EJEMPLO());   // 25 nov · ola 4: la app pide un regalo de ejemplo
+  });
+  if (DEMO && P.has('una')) setTimeout(() => regalo(EJEMPLO()), 600);   // 25 nov · ola 4: ?demo&una = UN regalo al cargar (sin repetir)
+  else if (DEMO) {
+    const R = [{ monedas: 5 }, { monedas: 299 }, { monedas: 29999 }];
+    let k = 0; const tirar = () => { regalo(R[k % 3]); k++; setTimeout(tirar, k % 3 === 0 ? 7000 : 3600); };
+    setTimeout(tirar, 600);
+  } else if (!VISTA) {
+    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+    // 18 nov (1.9.108): con «También con bits y subs de Twitch» (conTwitch) cae plata con eso también
+    conectar({ alEvento: (ev) => { if (ev.tipo === 'regalo' || (ev.tipo === 'plata-twitch' && CFG.conTwitch)) regalo(ev); } });
+  } else vistaLlena();
+  // 9 dic 2026 · tarjeta 402: muestra (galería): ya entra por vistaLlena (quieta y llena, sin red). El regalo de ejemplo es el de {tipo:'demo'}.
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado(ID);
+    SKXM.alEjemplo(() => regalo(EJEMPLO()), 4200);
+    SKXM.pintado(asegurar(arte(), REAL()));
+  }
+</script>
+</body>
+</html>

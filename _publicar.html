@@ -1,0 +1,707 @@
+<title>Skalix Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script>document.documentElement.classList.add("anim");</script>
+<style>
+/* Layout: cuatro bloques densos, no ocho finos. Hero con el producto abajo,
+   una grilla de tarjetas donde cada una lleva una captura REAL sangrando por
+   el borde inferior, el bloque de confianza, y un pie con columnas. El brillo
+   violeta vive solo arriba; el resto del documento es obsidiana lisa. */
+:root {
+  color-scheme: dark;
+
+  --obsidiana:   #08060f;
+  --tarjeta:     #15121f;
+  --grafito:     #2a2435;
+  --acento:      #9500ff;
+  --acento-clic: #B144FF;
+  --lila:        #ccb2ff;
+  --verde:       #27C08A;
+  --oro:         #FFC53D;
+  --rojo:        #ef4444;
+
+  --escarcha: #f5f5f5;
+  --peltre:   #aeaeae;
+  --txt-4:    rgba(255,255,255,.42);
+  --linea:    rgba(255,255,255,.08);
+  --relleno:  rgba(255,255,255,.045);
+
+  --producto: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+  --interfaz: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  --display:  "Space Grotesk", "Segoe UI Variable Display", Inter, sans-serif;
+  --mono:     "JetBrains Mono", Consolas, "Cascadia Mono", monospace;
+
+  --r-tarjeta: 20px;
+  --r-boton:   12px;
+  --r-campo:   8px;
+  --r-pill:    9999px;
+
+  --ease: cubic-bezier(.2,0,0,1);
+  --ease-salida: cubic-bezier(.4,0,1,1);
+
+  /* Escala de espaciado. Antes los márgenes salían a ojo (44, 18, 72, 26…) y
+     eso es lo que hace que una página se vea “hecha a mano pero mal”: nada
+     rima con nada. Seis valores y ninguno fuera de la lista. */
+  --s-1: 8px;
+  --s-2: 16px;
+  --s-3: 24px;
+  --s-4: 44px;
+  --s-5: 72px;
+  --s-6: 104px;
+
+  /* Duraciones: controles rápidos, revelados algo más lentos. Una sola
+     familia de easing en toda la página. */
+  --t-rapido: 170ms;
+  --t-medio:  280ms;
+  --t-revelado: 560ms;
+}
+
+/* ⛔ El movimiento entero vive acá adentro, y se apaga completo si el sistema
+   pide menos movimiento. Fuera de este bloque la página es exactamente la
+   misma, con todo visible: nada queda esperando a un observador. */
+@media (prefers-reduced-motion: no-preference) {
+  html.anim .rev { opacity: 0; transform: translateY(16px); }
+  html.anim .rev.visto {
+    opacity: 1; transform: none;
+    transition: opacity var(--t-revelado) var(--ease),
+                transform var(--t-revelado) var(--ease);
+  }
+  /* El escalonado es corto a propósito: listas largas con stagger se sienten
+     lentas, no elegantes. */
+  html.anim .rev.d1 { transition-delay: 70ms; }
+  html.anim .rev.d2 { transition-delay: 140ms; }
+  html.anim .rev.d3 { transition-delay: 210ms; }
+
+  /* La entrada del hero no espera al scroll: ya está en pantalla. */
+  html.anim .entra { animation: entrar var(--t-revelado) var(--ease) backwards; }
+  html.anim .entra.d1 { animation-delay: 80ms; }
+  html.anim .entra.d2 { animation-delay: 160ms; }
+  html.anim .entra.d3 { animation-delay: 240ms; }
+  html.anim .entra.d4 { animation-delay: 320ms; }
+}
+@keyframes entrar { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+img { max-width: 100%; display: block; }
+
+body {
+  position: relative;
+  /* Sin esto el navegador espera 300 ms por si era doble toque. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(177,68,255,.18);
+  background: var(--obsidiana);
+  color: var(--escarcha);
+  font-family: var(--producto);
+  font-size: 16px; line-height: 1.5; letter-spacing: -.008em;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ⛔ La aurora es el FILO de una esfera que queda fuera del cuadro, no un halo
+   centrado: esa asimetría es la firma. Y va acotada al hero — si sigue al
+   scroll, tiñe las secciones de abajo y la página entera queda lavada. */
+.aurora { position: absolute; top: 0; left: 0; right: 0; height: min(1250px, 140vh);
+          z-index: 0; pointer-events: none; overflow: hidden; }
+.aurora::before {
+  content: ""; position: absolute;
+  width: 165vw; height: 165vw; max-height: 1700px; max-width: 1700px;
+  left: -78vw; top: -62vw; border-radius: 50%;
+  background: radial-gradient(circle, transparent 40%, rgba(149,0,255,.32) 62%,
+                              rgba(177,68,255,.24) 72%, transparent 84%);
+  filter: blur(30px);
+}
+.aurora::after {
+  content: ""; position: absolute;
+  width: 80vw; height: 55vw; max-width: 980px; max-height: 620px;
+  right: -26vw; top: -12vw;
+  background: radial-gradient(ellipse at center, rgba(177,68,255,.12), transparent 62%);
+  filter: blur(40px);
+}
+
+.envoltura { position: relative; z-index: 1; }
+.caja { width: 100%; max-width: 1100px; margin-inline: auto; padding-inline: 20px; }
+
+/* ---------------- barra ---------------- */
+.barra { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+         backdrop-filter: blur(16px); background: rgba(8,6,15,.76); border-bottom: 1px solid var(--linea); }
+.barra .caja { display: flex; align-items: center; gap: 18px; min-height: 64px; }
+.marca { font-family: var(--interfaz); font-weight: 600; font-size: 19px; letter-spacing: -.02em; }
+.marca i { font-family: Georgia, serif; font-style: italic; font-weight: 400; color: var(--acento-clic); }
+.barra nav { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
+/* ---------------- botones ---------------- */
+.btn { display: inline-flex; align-items: center; gap: 9px;
+       border-radius: var(--r-boton); padding: 13px 26px;
+       font: 540 15px/1 var(--producto); letter-spacing: -.008em; text-decoration: none;
+       border: 1px solid transparent; cursor: pointer;
+       transition: transform .18s var(--ease), background-color .18s var(--ease),
+                   border-color .18s var(--ease), box-shadow .18s var(--ease); }
+.btn:focus-visible { outline: 2px solid var(--acento-clic); outline-offset: 3px; }
+/* ⛔ El resplandor va SOLO acá: hace que el botón parezca emitir luz. */
+.btn-1 { background: var(--acento); color: #fff;
+         box-shadow: rgba(149,0,255,.64) 0 2px 12px 0, rgba(177,68,255,.9) 0 1px 1px 0 inset; }
+.btn-1:hover { background: var(--acento-clic); transform: translateY(-1px);
+               box-shadow: rgba(177,68,255,.7) 0 4px 22px 0, rgba(204,178,255,.9) 0 1px 1px 0 inset; }
+.btn-2 { background: transparent; color: var(--escarcha); border-color: var(--grafito); }
+.btn-2:hover { background: var(--relleno); border-color: #3b3348; }
+.btn-3 { color: var(--peltre); padding: 10px 12px; font-weight: 480; }
+.btn-3:hover { color: var(--escarcha); }
+.btn-chico { padding: 9px 17px; font-size: 14px; border-radius: var(--r-campo); }
+
+/* ---------------- insignia ---------------- */
+.insignia { display: inline-flex; align-items: center; gap: 9px;
+            font: 500 11.5px/1 var(--mono); letter-spacing: .13em; text-transform: uppercase;
+            color: var(--peltre); background: rgba(255,255,255,.04);
+            border: 1px solid var(--grafito); border-radius: var(--r-pill); padding: 8px 16px; }
+.punto { width: 6px; height: 6px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 10px var(--verde); }
+
+/* ---------------- tipografía ---------------- */
+/* La cara de display entra UNA vez, en el titular. Abajo de 40px no existe. */
+h1 { font-family: var(--display); font-weight: 600;
+     font-size: clamp(38px, 7vw, 72px); line-height: 1; letter-spacing: -.012em;
+     text-wrap: balance; max-width: 17ch; margin-inline: auto; color: #fff; }
+h1 .apagado { color: rgba(255,255,255,.42); }
+
+h2 { font-family: var(--display); font-weight: 600;
+     font-size: clamp(28px, 4.2vw, 40px); line-height: 1.12; letter-spacing: -.02em;
+     text-wrap: balance; }
+/* El titular de sección va recortado sobre un degradado, no en blanco plano. */
+.degradado { background: linear-gradient(96deg, var(--lila) 2%, var(--acento-clic) 46%, var(--acento) 100%);
+             -webkit-background-clip: text; background-clip: text;
+             -webkit-text-fill-color: transparent; color: transparent; }
+h3 { font-family: var(--interfaz); font-weight: 600; letter-spacing: -.015em; }
+
+.bajada { color: var(--peltre); font-size: clamp(16px, 1.9vw, 18px); line-height: 1.55; text-wrap: pretty; }
+
+/* ---------------- hero ---------------- */
+.hero { padding-block: clamp(56px, 8vw, 92px) 0; text-align: center; }
+.hero .insignia { margin-bottom: var(--s-3); }
+.hero .bajada { margin: var(--s-3) auto 0; max-width: 50ch; }
+.hero .acciones { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: var(--s-4); }
+.pie-ver { font: 400 12.5px/1.5 var(--mono); color: var(--txt-4); letter-spacing: 0; }
+.pie-ver a { color: var(--peltre); }
+
+.vitrina { margin-top: clamp(44px, 6vw, 72px); position: relative; }
+.vitrina::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 38%;
+                  background: linear-gradient(to top, var(--obsidiana), transparent); pointer-events: none; }
+.marco { border-radius: var(--r-tarjeta) var(--r-tarjeta) 0 0; overflow: hidden;
+         border: 1px solid var(--grafito); border-bottom: none; background: var(--tarjeta); }
+.marco-barra, .consola-cab { display: flex; align-items: center; gap: 7px; padding: 12px 16px;
+                             border-bottom: 1px solid var(--linea); background: rgba(255,255,255,.025); }
+.marco-barra i, .consola-cab i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.16); }
+.marco-barra span, .consola-cab span { margin-left: 8px; font: 400 11.5px/1 var(--mono); color: var(--txt-4); letter-spacing: 0; }
+
+/* ---------------- secciones ---------------- */
+section { padding-block: clamp(72px, 9vw, 104px); scroll-margin-top: var(--s-5); }
+.centrado { text-align: center; }
+.centrado h2 { margin-inline: auto; max-width: 20ch; }
+.centrado .bajada { margin: var(--s-2) auto 0; max-width: 56ch; }
+.centrado .insignia { margin-bottom: var(--s-2); }
+.centrado .btn { margin-top: var(--s-3); }
+
+/* ---------------- tarjetas con captura ---------------- */
+/* ⛔ La anatomía de la tarjeta: texto arriba, captura REAL sangrando por el
+   borde de abajo. Sin la imagen la tarjeta es un párrafo con borde y la página
+   se vuelve una lista; con la imagen, cada tarjeta muestra el producto de
+   verdad en vez de prometerlo. */
+.grilla { display: grid; gap: 14px; margin-top: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tj { position: relative; display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+      border: 1px solid var(--grafito); border-radius: var(--r-tarjeta); background: var(--tarjeta);
+      transition: border-color .2s var(--ease), transform .2s var(--ease); }
+.tj:hover { border-color: #3d3550; transform: translateY(-2px); }
+.tj.ancha { grid-column: span 2; }
+/* Una lleva el violeta adentro, a superficie completa: le devuelve el color al
+   medio de la página sin gastar el acento en todas. */
+.tj.viva { background: radial-gradient(95% 80% at 6% 100%, rgba(149,0,255,.5), transparent 60%),
+                      linear-gradient(170deg, rgba(100,25,255,.3), rgba(21,18,31,.95) 58%);
+           border-color: rgba(177,68,255,.3); }
+.tj-txt { padding: 26px 26px 20px; }
+.tj-txt h3 { font-size: 19px; margin-bottom: 10px; }
+.tj-txt p { color: var(--peltre); font-size: 14.8px; line-height: 1.55; max-width: 46ch; }
+.tj.viva .tj-txt p { color: rgba(255,255,255,.82); }
+.tj-chip { display: inline-block; margin-bottom: 14px; padding: 4px 11px; border-radius: var(--r-pill);
+           font: 500 10.5px/1.5 var(--mono); letter-spacing: .1em; text-transform: uppercase;
+           color: var(--peltre); border: 1px solid var(--grafito); }
+.tj.viva .tj-chip { color: #fff; border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.1); }
+/* La captura se corta con el borde inferior: no se ve entera a propósito. */
+.tj-shot { position: relative; margin: auto 0 -1px 26px; border-radius: 12px 0 0 0;
+           overflow: hidden; border: 1px solid rgba(255,255,255,.12);
+           border-right: 0; border-bottom: 0; }
+.tj-shot img { width: 100%; height: auto; }
+/* ⛔ Las capturas son oscuras sobre un fondo oscuro: sin un filo de luz arriba
+   se leen como una mancha gris y la tarjeta parece vacía. Este borde interior
+   es lo que las despega del fondo. */
+.tj-shot::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
+}
+/* Un gradiente mínimo abajo: la captura se corta con el borde de la tarjeta y
+   sin esto el corte se ve como un error de recorte, no como una decisión. */
+.tj-shot::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px;
+  pointer-events: none; z-index: 1;
+  background: linear-gradient(to top, rgba(8,6,15,.55), transparent);
+}
+.tj:hover .tj-shot img { transform: scale(1.012); }
+.tj-shot img { transition: transform var(--t-medio) var(--ease); }
+
+/* ---------------- consola ---------------- */
+.consola { border-radius: 12px 0 0 0; overflow: hidden; margin: auto 0 -1px 26px;
+           border: 1px solid rgba(255,255,255,.1); border-right: 0; border-bottom: 0; background: #0b0812; }
+.consola-cuerpo { padding: 18px 20px 24px; font: 400 12.5px/2 var(--mono); letter-spacing: 0;
+                  overflow-x: auto; color: var(--peltre); }
+.consola-cuerpo div { white-space: nowrap; }
+.consola-cuerpo .t { color: var(--txt-4); }
+.consola-cuerpo .v { color: var(--verde); }
+.consola-cuerpo .a { color: var(--escarcha); }
+
+/* ---------------- confianza ---------------- */
+.aviso { border: 1px solid rgba(255,197,61,.26); border-radius: var(--r-tarjeta);
+         background: linear-gradient(180deg, rgba(255,197,61,.06), rgba(255,197,61,.015));
+         padding: clamp(26px, 3.6vw, 40px); }
+.aviso h2 { color: var(--oro); max-width: 24ch; font-family: var(--interfaz); font-size: clamp(24px,3.2vw,32px); }
+.aviso .bajada { margin-top: var(--s-2); max-width: 62ch; }
+.pasos-aviso { list-style: none; display: grid; gap: 12px; margin-top: var(--s-3); }
+.pasos-aviso li { display: flex; gap: 14px; align-items: baseline; color: var(--escarcha); font-size: 15px; }
+.pasos-aviso b { font-family: var(--mono); font-size: 12px; color: var(--oro); flex: none; width: 1.6em; letter-spacing: 0; }
+.nota-aviso { margin-top: var(--s-3); padding-top: 22px; border-top: 1px solid rgba(255,197,61,.16); color: var(--peltre); font-size: 14.5px; }
+
+.dupla { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: var(--s-2); }
+.panel { border: 1px solid var(--grafito); border-radius: var(--r-tarjeta); padding: clamp(24px,3vw,30px); min-width: 0; }
+.panel.previo { border-style: dashed; }
+.panel h3 { font-size: 16px; margin-bottom: 18px; }
+.lista { list-style: none; display: grid; gap: 14px; }
+.lista li { display: flex; gap: 12px; align-items: flex-start; color: var(--escarcha); font-size: 14.8px; min-width: 0; }
+.lista svg { flex: none; margin-top: 3px; }
+.lista span { color: var(--txt-4); display: block; font-size: 13.5px; margin-top: 2px; line-height: 1.5; }
+
+/* la auditoría real */
+.revision { margin-top: var(--s-2); border: 1px solid var(--grafito); border-radius: var(--r-tarjeta); background: var(--tarjeta); overflow: hidden; }
+.revision-cab { padding: 20px 24px; border-bottom: 1px solid var(--linea); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.revision-cab b { font-size: 15px; font-weight: 560; }
+.revision-cab span { font: 400 12.5px/1 var(--mono); color: var(--txt-4); letter-spacing: 0; }
+.chk { display: flex; gap: 13px; align-items: flex-start; padding: 14px 24px; border-top: 1px solid rgba(255,255,255,.04); min-width: 0; }
+.chk:first-of-type { border-top: 0; }
+.chk i { flex: none; width: 19px; height: 19px; border-radius: 50%; margin-top: 1px;
+         display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; }
+.chk.ok i { background: rgba(39,192,138,.14); color: var(--verde); }
+.chk.ojo i { background: rgba(255,197,61,.14); color: var(--oro); }
+.chk.mal i { background: rgba(239,68,68,.14); color: var(--rojo); }
+.chk-txt { min-width: 0; }
+.chk-txt b { display: block; font-size: 14px; font-weight: 540; }
+.chk-txt span { display: block; font-size: 13px; color: var(--txt-4); margin-top: 3px; line-height: 1.5; }
+.chk-txt span em { font-style: normal; color: var(--peltre); }
+
+/* ---------------- changelog ---------------- */
+.registro { border: 1px solid var(--grafito); border-radius: var(--r-tarjeta); background: var(--tarjeta); overflow: hidden; margin-top: var(--s-2); }
+.registro-cab { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 20px 24px; border-bottom: 1px solid var(--linea); }
+.registro-cab b { font-family: var(--mono); font-size: 14px; color: var(--escarcha); letter-spacing: 0; }
+.registro-cab span { font-size: 12.5px; color: var(--txt-4); font-family: var(--mono); letter-spacing: 0; }
+.registro-cuerpo { padding: 24px; display: grid; gap: 16px; }
+.registro-cuerpo p { color: var(--peltre); font-size: 15px; line-height: 1.6; }
+.registro-cuerpo p.destacado { color: var(--escarcha); }
+.registro-pie { padding: 16px 24px; border-top: 1px solid var(--linea); }
+
+/* ---------------- pie ---------------- */
+footer { border-top: 1px solid var(--linea); padding-block: 56px 40px; margin-top: var(--s-4); }
+.pie-grilla { display: grid; gap: var(--s-4); grid-template-columns: 1.6fr repeat(3, 1fr); }
+.pie-marca p { color: var(--txt-4); font-size: 13.5px; margin-top: 12px; max-width: 34ch; line-height: 1.6; }
+.pie-col h4 { font: 540 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+              color: var(--txt-4); margin-bottom: 16px; }
+.pie-col a { display: block; color: var(--peltre); text-decoration: none; font-size: 14px; padding-block: 6px; }
+.pie-col a:hover { color: var(--escarcha); }
+.pie-abajo { margin-top: var(--s-4); padding-top: 24px; border-top: 1px solid var(--linea);
+             display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+             color: var(--txt-4); font-size: 13px; }
+.pie-abajo .mono { font-family: var(--mono); letter-spacing: 0; }
+
+/* Las columnas de números se alinean: sin esto el 1 ocupa menos que el 8 y la
+   columna de bitrates queda temblando. */
+.consola-cuerpo, .pie-ver, .revision-cab span, .registro-cab { font-variant-numeric: tabular-nums; }
+
+/* Salto al contenido, para quien navega con teclado. */
+.saltar { position: absolute; left: -9999px; top: 0; z-index: 100;
+          background: var(--acento); color: #fff; padding: 12px 20px;
+          border-radius: 0 0 var(--r-boton) 0; font-weight: 540; text-decoration: none; }
+.saltar:focus { left: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  .btn:hover, .tj:hover { transform: none; }
+}
+@media (max-width: 860px) {
+  .pie-grilla { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 680px) {
+  .barra nav .oculto-chico { display: none; }
+  .grilla { grid-template-columns: minmax(0, 1fr); }
+  .tj.ancha { grid-column: span 1; }
+  .pie-grilla { grid-template-columns: 1fr; gap: 28px; }
+  .tj-shot, .consola { margin-left: 18px; }
+}
+</style>
+<a class="saltar" href="#que-hace">Saltar al contenido</a>
+<div class="aurora" aria-hidden="true"></div>
+
+<div class="envoltura">
+
+  <header class="barra">
+    <div class="caja">
+      <div class="marca">Skalix <i>tool</i></div>
+      <nav>
+        <a class="btn btn-3 oculto-chico" href="#que-hace">Qué hace</a>
+        <a class="btn btn-3 oculto-chico" href="#confianza">Por qué confiar</a>
+        <a class="btn btn-3 oculto-chico" href="#cambios">Cambios</a>
+        <a class="btn btn-2 btn-chico" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ============ 1 · HERO ============ -->
+    <div class="hero">
+      <div class="caja">
+        <div class="insignia entra"><span class="punto"></span> Windows · Gratis · Código abierto</div>
+        <h1 class="entra d1">Twitch y TikTok a la vez, <span class="apagado">desde una sola ventana</span></h1>
+        <p class="bajada entra d2">
+          Un botón saca la clave de TikTok, abre el LIVE, deja OBS listo con las dos salidas
+          y arranca el bot. Para cortar, mantenés apretado el mismo botón.
+        </p>
+        <div class="acciones entra d3">
+          <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">
+            Descargar para Windows
+          </a>
+          <p class="pie-ver">
+            <span class="ver">v1.4.4</span> · 25&nbsp;MB · no pide cuenta ni correo ·
+            <a href="https://github.com/Jesusjhb/skalix-tool">ver el código</a>
+          </p>
+        </div>
+      </div>
+
+      <div class="caja vitrina entra d4">
+        <div class="marco">
+          <div class="marco-barra"><i></i><i></i><i></i><span>Skalix Tool</span></div>
+          <img src="img/tablero.jpg" width="800" height="565"
+               alt="El tablero de Skalix Tool: el botón de encendido con el título del LIVE, el panel de TikTok y el del bot de Twitch con su registro en vivo.">
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 2 · QUÉ HACE ============ -->
+    <section id="que-hace">
+      <div class="caja centrado rev">
+        <div class="insignia">Lo que hace</div>
+        <h2 class="degradado">Seis pasos manuales, hechos en orden y sin que toques nada</h2>
+        <p class="bajada">
+          Todo lo de abajo son capturas de la app andando en mi PC. No hay maquetas:
+          si algo se ve ahí, es porque funciona.
+        </p>
+      </div>
+
+      <div class="caja">
+        <div class="grilla">
+
+          <article class="tj ancha viva rev">
+            <div class="tj-txt">
+              <span class="tj-chip">Diagnóstico</span>
+              <h3>Te dice exactamente qué poner en OBS</h3>
+              <p>
+                Mide tu placa, tu pantalla y tu subida real, y calcula tres alternativas para
+                las dos salidas a la vez — con el porqué de cada una, no solo el número.
+                En mi PC: NVENC&nbsp;H.264, 2560×1440 a 200&nbsp;Hz, 50&nbsp;Mbps de subida.
+              </p>
+            </div>
+            <div class="tj-shot">
+              <img src="img/c-opciones.jpg" width="800" height="332" loading="lazy" decoding="async"
+                   alt="Las tres alternativas de ajustes: mejor calidad, equilibrado (recomendada) y mejor rendimiento, cada una con su bitrate, preset, B-Frames y el porqué.">
+            </div>
+          </article>
+
+          <article class="tj rev">
+            <div class="tj-txt">
+              <span class="tj-chip">El botón</span>
+              <h3>Empezar y cortar</h3>
+              <p>
+                Saca la clave de TikTok, abre el LIVE, lanza OBS con las dos salidas y arranca
+                el bot. Cortar pide mantener apretado: no se corta un directo sin querer.
+              </p>
+            </div>
+            <div class="tj-shot">
+              <img src="img/c-boton.jpg" width="800" height="358" loading="lazy" decoding="async"
+                   alt="El botón de encendido del tablero, con el título del LIVE arriba y el rótulo “Listo para empezar”.">
+            </div>
+          </article>
+
+          <article class="tj viva rev d1">
+            <div class="tj-txt">
+              <span class="tj-chip">Revisión</span>
+              <h3>Y después abre tu OBS de verdad</h3>
+              <p>
+                Compara tu configuración real contra lo recomendado y te marca lo que no
+                coincide, con la ruta exacta del menú donde se arregla.
+              </p>
+            </div>
+            <div class="tj-shot">
+              <img src="img/c-revision.jpg" width="800" height="504" loading="lazy" decoding="async"
+                   alt="La revisión del OBS real: resolución de salida, escalado, cuadros por segundo y codificador, cada uno con lo que debería ser y la ruta del menú.">
+            </div>
+          </article>
+
+          <article class="tj rev">
+            <div class="tj-txt">
+              <span class="tj-chip">Historial</span>
+              <h3>Qué pasó en cada directo</h3>
+              <p>
+                Cuánto duró, con qué título salió y qué llegó de TikTok. Se anota solo al
+                cortar, sin que tengas que acordarte de nada.
+              </p>
+            </div>
+            <div class="tj-shot">
+              <img src="img/c-historial.jpg" width="800" height="293" loading="lazy" decoding="async"
+                   alt="El resumen del historial: cantidad de directos, horas al aire en total y duración promedio.">
+            </div>
+          </article>
+
+          <article class="tj ancha rev d1">
+            <div class="tj-txt">
+              <span class="tj-chip">Por dentro</span>
+              <h3>Lo que pasa cuando apretás</h3>
+              <p>
+                Este es el registro real de un arranque. Si algo falla, se detiene ahí y te dice
+                cuál fue — en vez de dejarte transmitiendo a medias sin que te enteres.
+                La clave de TikTok vence en cada directo: ese es el paso que más se olvida.
+              </p>
+            </div>
+            <div class="consola">
+              <div class="consola-cab"><i></i><i></i><i></i><span>preparar-stream</span></div>
+              <div class="consola-cuerpo">
+                <div><span class="t">[1]</span> <span class="v">✓</span> Token encontrado · título: <span class="a">“Clip Farming 🚀”</span></div>
+                <div><span class="t">[2]</span> <span class="v">✓</span> Aitum tiene 1 destino(s): <span class="a">TikTok</span></div>
+                <div><span class="t">[3]</span> <span class="v">✓</span> El destino <span class="a">“TikTok”</span> existe y es el que voy a actualizar</div>
+                <div><span class="t">[4]</span> <span class="v">✓</span> Clave nueva conseguida &nbsp;·&nbsp; LIVE de TikTok abierto</div>
+                <div><span class="t">[5]</span> <span class="v">✓</span> Clave escrita en el destino <span class="a">“TikTok”</span> de Aitum</div>
+                <div><span class="t">[6]</span> <span class="v">✓</span> OBS abierto · bot de voz en marcha</div>
+              </div>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 3 · POR QUÉ CONFIAR ============ -->
+    <section id="confianza">
+      <div class="caja centrado rev">
+        <div class="insignia">Por qué confiar</div>
+        <h2 class="degradado">No tengo logos de empresas. Tengo el código y los errores a la vista.</h2>
+        <p class="bajada">
+          Es una herramienta que hice para transmitir yo y después compartí. Lo único que
+          puedo ofrecerte en lugar de testimonios es que todo sea verificable.
+        </p>
+      </div>
+
+      <div class="caja" style="margin-top:var(--s-4)">
+        <div class="aviso rev">
+          <h2>Windows va a decir que te protegió. Es esperable.</h2>
+          <p class="bajada">
+            El instalador no está firmado con un certificado: cuesta unos 300 dólares por año
+            y esto es gratis. Sin esa firma, Windows muestra una pantalla azul de advertencia
+            a cualquier programa, sea bueno o malo.
+          </p>
+          <ol class="pasos-aviso">
+            <li><b>1</b><span>Aparece “Windows protegió tu PC”.</span></li>
+            <li><b>2</b><span>Hacés clic en <strong>Más información</strong>, abajo del texto.</span></li>
+            <li><b>3</b><span>Aparece el botón <strong>Ejecutar de todas formas</strong>. Ese.</span></li>
+          </ol>
+          <p class="nota-aviso">
+            Si eso no te deja tranquilo, me parece bien: el código está completo y a la vista,
+            podés leerlo o armar el instalador vos mismo. Esa es la razón de que sea abierto.
+          </p>
+        </div>
+
+        <div class="revision rev">
+          <div class="revision-cab">
+            <b>La revisión que corrió en mi propio OBS</b>
+            <span>perfil “Untitled” · 10 revisiones · 4 para arreglar</span>
+          </div>
+          <div class="chk ojo"><i>!</i><div class="chk-txt"><b>Resolución de salida</b><span>1280×720 — <em>debería ser 1920×1080</em></span></div></div>
+          <div class="chk ojo"><i>!</i><div class="chk-txt"><b>Cuadros por segundo</b><span>30 — <em>debería ser 60</em></span></div></div>
+          <div class="chk mal"><i>✕</i><div class="chk-txt"><b>Destino de TikTok</b><span>ninguno — <em>debería haber uno configurado</em></span></div></div>
+          <div class="chk mal"><i>✕</i><div class="chk-txt"><b>Arrancar las dos juntas</b><span>NO — <em>sin esto, “Iniciar transmisión” saca sólo Twitch y el vertical queda sin arrancar</em></span></div></div>
+          <div class="chk ok"><i>✓</i><div class="chk-txt"><b>Bitrate de Twitch</b><span>6000 Kbps — coincide</span></div></div>
+          <div class="chk ok"><i>✓</i><div class="chk-txt"><b>Resolución del vertical</b><span>1080×1920 — coincide</span></div></div>
+        </div>
+
+        <div class="dupla">
+          <div class="panel previo">
+            <h3>Qué necesitás antes</h3>
+            <ul class="lista">
+              <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="rgba(177,68,255,.45)"/><path d="M5 8.2l2 2 4-4.4" stroke="#B144FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <div><strong>OBS Studio</strong><span>El programa que transmite.</span></div></li>
+              <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="rgba(177,68,255,.45)"/><path d="M5 8.2l2 2 4-4.4" stroke="#B144FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <div><strong>Aitum Vertical</strong><span>El complemento que arma el vertical de TikTok.</span></div></li>
+              <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="rgba(177,68,255,.45)"/><path d="M5 8.2l2 2 4-4.4" stroke="#B144FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <div><strong>Generador de claves de TikTok</strong><span>Saca la clave de emisión en cada directo.</span></div></li>
+            </ul>
+            <p class="bajada" style="margin-top:var(--s-2);font-size:14px">
+              Los tres son gratis. La app los busca sola y te los baja si falta alguno.
+            </p>
+          </div>
+
+          <div class="panel">
+            <h3>Lo que no hace</h3>
+            <ul class="lista">
+              <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="rgba(255,255,255,.18)"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="rgba(255,255,255,.5)" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <div><strong>No pide cuenta ni correo</strong><span>Se instala y se usa.</span></div></li>
+              <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="rgba(255,255,255,.18)"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="rgba(255,255,255,.5)" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <div><strong>No manda tus datos a ningún lado</strong><span>Tus claves quedan en tu PC. No hay servidor mío en el medio.</span></div></li>
+              <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="rgba(255,255,255,.18)"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="rgba(255,255,255,.5)" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <div><strong>No instala nada por atrás</strong><span>Los tres programas los bajás vos, de sus sitios oficiales.</span></div></li>
+              <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="rgba(255,255,255,.18)"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="rgba(255,255,255,.5)" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <div><strong>No se queda corriendo escondida</strong><span>La cerrás y se cierra, con el bot y los overlays.</span></div></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 4 · CAMBIOS + CIERRE ============ -->
+    <section id="cambios">
+      <div class="caja centrado rev">
+        <div class="insignia">El historial</div>
+        <h2 class="degradado">Cada versión dice qué estaba roto</h2>
+        <p class="bajada">
+          Cuando algo no andaba, lo dice con todas las letras y explica qué veías vos.
+          Es la forma más rápida de saber si vale la pena confiar en algo que no conocés.
+        </p>
+      </div>
+
+      <div class="caja">
+        <div class="registro rev" style="margin-top:var(--s-4)">
+          <div class="registro-cab"><b class="ver-tag">1.4.4</b><span>la última</span></div>
+          <div class="registro-cuerpo">
+            <p class="destacado">
+              El título del LIVE ya no se puede escribir estando al aire. Antes el campo seguía
+              aceptando texto: el contador subía, se veía igual que siempre, y el directo seguía
+              con el título anterior.
+            </p>
+            <p>
+              Y el menú del círculo con tu foto de Twitch abría por detrás del contenido:
+              se veían los primeros centímetros y el resto quedaba tapado, sin poder hacerle clic.
+            </p>
+            <p>
+              Antes, en la 1.4.3: si no tenías los tres programas instalados, el tablero te
+              devolvía a la pantalla de configuración cada vez que abrías la app, sin forma de
+              salir. Y ocho de las nueve órdenes se podían disparar desde cualquier página web
+              abierta en tu computadora.
+            </p>
+          </div>
+          <div class="registro-pie">
+            <a class="btn btn-3" style="padding-inline:0" href="https://github.com/Jesusjhb/skalix-tool/blob/main/skalix-tool/HISTORIAL.md">
+              Ver el historial completo →
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="caja centrado" style="margin-top:var(--s-5)">
+        <h2 class="degradado" style="max-width:16ch">¿Lo probás?</h2>
+        <p class="bajada">
+          Si algo no funciona, la app tiene un botón de Comentar que manda el reporte
+          con los datos técnicos ya puestos.
+        </p>
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">
+          Descargar para Windows
+        </a>
+        <p class="pie-ver" style="margin-top:var(--s-2)"><span class="ver">v1.4.4</span> · 25&nbsp;MB · Windows 10 y 11</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="caja">
+      <div class="pie-grilla">
+        <div class="pie-marca">
+          <div class="marca">Skalix <i>tool</i></div>
+          <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+        </div>
+        <div class="pie-col">
+          <h4>La app</h4>
+          <a href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+          <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+          <a href="https://github.com/Jesusjhb/skalix-tool/blob/main/skalix-tool/HISTORIAL.md">Qué cambió</a>
+        </div>
+        <div class="pie-col">
+          <h4>El código</h4>
+          <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+          <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+          <a href="https://github.com/Jesusjhb/skalix-tool/blob/main/LICENSE">Licencia</a>
+        </div>
+        <div class="pie-col">
+          <h4>Hace falta</h4>
+          <a href="https://obsproject.com/">OBS Studio</a>
+          <a href="https://aitum.tv/vertical">Aitum Vertical</a>
+          <a href="https://www.twitch.tv/skalixfn">Mi Twitch</a>
+        </div>
+      </div>
+      <div class="pie-abajo">
+        <span>Skalix Tool · gratis y de código abierto</span>
+        <span class="mono" style="margin-left:auto"><span class="ver">v1.4.4</span> · Windows 10 y 11</span>
+      </div>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  // ⛔ El revelado al scroll, con tres redes de seguridad: si no hay
+  // IntersectionObserver, si el observador no llega a disparar, o si la persona
+  // pidió menos movimiento, TODO queda visible. Una página que depende de JS
+  // para mostrar su contenido es una página rota esperando a fallar.
+  (function () {
+    var sinMovimiento = window.matchMedia &&
+                        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function mostrarTodo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+
+    if (sinMovimiento || !('IntersectionObserver' in window)) { mostrarTodo(); return; }
+
+    var ojo = new IntersectionObserver(function (filas) {
+      filas.forEach(function (f) {
+        if (!f.isIntersecting) return;
+        f.target.classList.add('visto');
+        ojo.unobserve(f.target);        // se revela una sola vez
+      });
+    }, { rootMargin: '0px 0px -12% 0px', threshold: .08 });
+
+    cajas.forEach(function (e) { ojo.observe(e); });
+    // ⛔ Red final, y no es la misma que mostrarTodo(): al sacar la bandera
+    // .anim del <html>, la regla que pone opacity:0 deja de aplicar del todo.
+    // Así el contenido aparece aunque la transición nunca llegue a correr --
+    // pestaña en segundo plano, animaciones congeladas, CSS que entró tarde.
+    // Una página que necesita que el JS funcione para mostrar su texto está
+    // rota esperando el día que no funcione.
+    setTimeout(function () {
+      mostrarTodo();
+      document.documentElement.classList.remove('anim');
+    }, 2500);
+  })();
+
+  // La versión se lee del último release, así la página no queda mintiendo
+  // después de publicar una nueva. Si la consulta falla -- sin internet, límite
+  // de la API, o la CSP del preview -- queda el número escrito a mano, que es
+  // correcto al momento de publicar.
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var v = String(j.tag_name).replace(/^v/i, '');
+      document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+      document.querySelectorAll('.ver-tag').forEach(function (e) { e.textContent = v; });
+    })
+    .catch(function () { });
+</script>

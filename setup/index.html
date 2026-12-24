@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Skalix — Mi setup y links</title>
+    <meta name="description" content="Todo mi setup, mis productos recomendados y mis redes en un solo lugar. Skalix." />
+    <meta name="theme-color" content="#050507" />
+    <link rel="canonical" href="https://skalix.com.ar/setup/" />
+
+    <!-- Open Graph / share preview (WhatsApp, Discord, etc.)
+         14 nov 2026: tarjeta de 1200×630 en /img/og.jpg (idea B de ChatGPT, elegida por Chucho).
+         ⛔ Si se cambia la imagen, subir el ?v=N: WhatsApp guarda la vieja.
+         Ojo: vercel.json reescribe todo a /, así que una imagen que no existe devuelve este HTML sin avisar. -->
+    <meta property="og:title" content="Skalix — Mi setup y links" />
+    <meta property="og:description" content="Todo mi setup, mis productos recomendados y mis redes en un solo lugar." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://skalix.com.ar/setup/" />
+    <meta property="og:site_name" content="Skalix" />
+    <meta property="og:image" content="https://skalix.com.ar/setup/img/og.jpg?v=2" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Skalix: Mi setup y links. Twitch, TikTok y Discord. @imskalix" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Skalix — Mi setup y links" />
+    <meta name="twitter:description" content="Todo mi setup, mis productos recomendados y mis redes en un solo lugar." />
+    <meta name="twitter:image" content="https://skalix.com.ar/setup/img/og.jpg?v=2" />
+
+    <!-- Anti-FOUC: fija el tema (y lee deep-links) ANTES de pintar -->
+    <script>
+      (function () {
+        try {
+          var p = new URLSearchParams(location.search);
+          var t = p.get('theme') || localStorage.getItem('skalix-theme');
+          if (!t) {
+            // sin preferencia guardada → seguir el modo del sistema del visitante
+            t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+          }
+          if (t !== 'dark' && t !== 'light') t = 'dark';
+          document.documentElement.setAttribute('data-theme', t);
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'light' ? '#F6F4FF' : '#050507');
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/setup/assets/index-CQ9kmJdl.js"></script>
+    <link rel="modulepreload" crossorigin href="/setup/assets/rolldown-runtime-B0Z9INg1.js">
+    <link rel="modulepreload" crossorigin href="/setup/assets/motion-y_itb2qc.js">
+    <link rel="modulepreload" crossorigin href="/setup/assets/react-vendor-D-t5WNBm.js">
+    <link rel="stylesheet" crossorigin href="/setup/assets/index-jSqxjS8S.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

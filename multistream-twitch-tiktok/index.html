@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Página de multistream (11-12 nov 2026, mapa de la web aprobado por Chucho). Busca
+     "multistream" y "aitum vertical": cómo salir en Twitch y TikTok a la vez con OBS,
+     a mano y con el botón de Skalix Tool.
+     ⛔ Las rutas de menú y los valores (H.264, fotograma clave 2 s, 4000–6000 Kbps,
+        Lienzo adicional) salen de skalix-tool/revisar-obs.js, y los requisitos de
+        skalix-tool/diagnostico.js (REQUISITOS). Si cambian ahí, cambian acá.
+     ⛔ La prueba del diagnóstico usa la MISMA cuenta que recomendar() de diagnostico.js
+        (70 % de la subida, 60/40, topes 6000/5000, 1080p60 pide 6000, techo 720p 4500/3000).
+     ⛔ Los pasos del botón son los de preparar-stream (los mismos que el bloque #boton del inicio).
+     ⛔ El gameplay (img/ms/) es de Chucho, sacado de sus clips de NVIDIA.
+     ⛔ Nunca prometer "sin servidor" ni que el acceso a LIVE de TikTok lo da la app. -->
+<title>Multistream Twitch y TikTok con OBS y Aitum Vertical</title>
+<meta name="description" content="Cómo transmitir en Twitch y TikTok a la vez desde OBS con Aitum Vertical: qué hace falta, los pasos a mano, las trampas y el botón de Skalix Tool, a pedido.">
+<link rel="canonical" href="https://skalix.com.ar/multistream-twitch-tiktok/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/multistream-twitch-tiktok/">
+<meta property="og:title" content="Multistream a Twitch y TikTok con OBS y Aitum Vertical · Skalix Tool">
+<meta property="og:description" content="OBS manda el horizontal a Twitch y Aitum Vertical arma el vertical para TikTok. Cómo se hace a mano y con el botón de Skalix Tool, a pedido.">
+<meta property="og:image" content="https://skalix.com.ar/img/og/multistream-twitch-tiktok.jpg?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Twitch y TikTok a la vez desde OBS: la misma partida en horizontal y en vertical.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://skalix.com.ar/img/og/multistream-twitch-tiktok.jpg?v=3">
+<meta name="theme-color" content="#08060f">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://skalix.com.ar/multistream-twitch-tiktok/#pagina",
+      "url": "https://skalix.com.ar/multistream-twitch-tiktok/",
+      "name": "Multistream a Twitch y TikTok con OBS y Aitum Vertical",
+      "inLanguage": "es",
+      "datePublished": "2026-11-12",
+      "dateModified": "2026-12-21",
+      "isPartOf": { "@id": "https://skalix.com.ar/#web" },
+      "about": { "@id": "https://skalix.com.ar/#app" },
+      "primaryImageOfPage": "https://skalix.com.ar/img/og/multistream-twitch-tiktok.jpg"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Skalix Tool", "item": "https://skalix.com.ar/" },
+        { "@type": "ListItem", "position": 2, "name": "Multistream Twitch y TikTok", "item": "https://skalix.com.ar/multistream-twitch-tiktok/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "¿Qué es el multistream?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Transmitir el mismo directo en más de una plataforma a la vez. Con OBS y Aitum Vertical sale en horizontal para Twitch y en vertical para TikTok, desde la misma PC." } },
+        { "@type": "Question", "name": "¿Se puede hacer gratis?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sí. OBS Studio, Aitum Vertical y Skalix Tool se pueden usar gratis." } },
+        { "@type": "Question", "name": "¿Necesito una PC muy potente?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Son dos codificaciones a la vez, así que depende de tu tarjeta de video y de tu velocidad de subida. El diagnóstico de Skalix Tool mide las dos y te dice qué poner en OBS para cada salida." } },
+        { "@type": "Question", "name": "¿Puedo salir solo en Twitch o solo en TikTok?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Sí. Twitch se inicia con «Iniciar transmisión» de OBS y TikTok con el botón del dock Vertical de Aitum. Solo arrancan juntas si marcas la casilla «Iniciar y detener la transmisión cuando OBS inicia y detiene»." } },
+        { "@type": "Question", "name": "¿Por qué la clave de TikTok deja de funcionar?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Porque vence en cada directo. Hay que sacar una nueva con el generador antes de salir en vivo. Si tienes activado el botón «Empezar stream» de Skalix Tool (se activa a pedido), la saca y la escribe en Aitum sola." } }
+      ]
+    }
+  ]
+}
+</script>
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): fuentes servidas desde /fuentes. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/charla.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script src="/charla.js" defer></script>
+<script src="/recorrido.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* Página de multistream. Lo común está en /estilo.css y las preguntas en /charla.css. */
+:root { --live: #ff4d6a; }
+
+/* ---------- arriba: tarjeta dividida con el diagrama ---------- */
+.hero { position: relative; padding: 88px 24px 0; overflow-x: clip; }
+.hero::after { content: ""; position: absolute; left: 50%; bottom: -120px; width: 1100px; height: 320px; transform: translateX(-50%);
+               background: radial-gradient(closest-side, rgba(149, 0, 255, .22), transparent); pointer-events: none; z-index: -1; }
+.tarjeta { position: relative; max-width: 1344px; margin-inline: auto; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16);
+           display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr); gap: 40px; align-items: center; padding: 64px 40px 64px 48px; }
+.texto { min-width: 0; }
+.hero h1 { margin: 28px 0 0; font: 600 clamp(34px, 3.6vw, 54px)/1.06 var(--display); letter-spacing: -.035em; color: var(--text-100); text-wrap: balance; }
+.bajada { margin: 24px 0 0; max-width: 42ch; font: 400 19px/1.5 var(--sans); color: var(--text-200); }
+.acciones { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+.hero .btn-1 { height: 56px; padding: 0 28px; font-size: 18px; }
+
+/* el diagrama: una PC, un OBS, dos salidas con el gameplay de verdad */
+.diagrama { position: relative; min-width: 0; padding-top: 30px; }
+.haz { position: absolute; left: 50%; bottom: calc(100% - 30px); width: 2px; height: 420px; transform: translateX(-50%);
+       background: linear-gradient(to bottom, rgba(196, 140, 255, .5), #d9b6ff 70%, #fff);
+       box-shadow: 0 0 10px 2px rgba(149, 0, 255, .7), 0 0 34px 8px rgba(149, 0, 255, .35); pointer-events: none; }
+.nodo { position: relative; z-index: 2; margin: 0 auto; width: max-content; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px;
+        border-radius: 999px; background: var(--bg-200); border: 1px solid var(--accent-line); box-shadow: 0 0 0 4px rgba(149, 0, 255, .08), 0 0 30px -6px rgba(149, 0, 255, .8);
+        font: 600 15px/1 var(--sans); color: var(--text-100); white-space: nowrap; }
+.nodo small { font: 400 13px/1 var(--mono); color: var(--text-300); }
+.ramas { display: block; width: 100%; height: 64px; overflow: visible; }
+.ramas path { fill: none; stroke: var(--accent-line); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ramas .viaja { stroke: #e2c6ff; stroke-width: 2; stroke-dasharray: 10 90; stroke-linecap: round; }
+.anim .ramas .viaja { animation: viaja 2.4s linear infinite; }
+@keyframes viaja { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+/* 12 nov (Chucho): más grande; el vertical más ancho para que el chat se note */
+.salidas { display: grid; grid-template-columns: minmax(0, 64fr) minmax(0, 32fr); gap: 4%; align-items: start; }   /* arriba: así cada línea llega justo a su pantalla */
+.lienzo { position: relative; border-radius: 14px; background: #000; border: 1px solid var(--line-200); overflow: hidden;
+          box-shadow: 0 30px 70px -40px rgba(149, 0, 255, .6); }
+.lienzo.h { aspect-ratio: 16 / 9; }
+.lienzo.v { aspect-ratio: 9 / 16; }
+.lienzo .juego { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* sombra arriba y abajo para que se lean los rótulos sobre el juego */
+.lienzo::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                 background: linear-gradient(to bottom, rgba(0, 0, 0, .55), transparent 26%, transparent 72%, rgba(0, 0, 0, .6)); }
+.lienzo .rotulo { position: absolute; z-index: 2; left: 12px; top: 12px; display: flex; align-items: center; gap: 8px; font: 600 14px/1 var(--sans); color: #fff; }
+.vivo { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 6px; background: #d81f43;
+        font: 700 11px/1 var(--sans); letter-spacing: .06em; color: #fff; white-space: nowrap; }
+.vivo::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+.anim .vivo::before { animation: late 1.6s ease-in-out infinite; }
+@keyframes late { 50% { opacity: .25; } }
+.lienzo .medida { position: absolute; z-index: 2; left: 12px; bottom: 10px; font: 400 12px/1 var(--mono); color: rgba(255, 255, 255, .78); }
+.lienzo.v .medida { left: auto; right: 10px; bottom: auto; top: 12px; }
+/* Twitch en vivo va en su violeta; TikTok queda en rojo */
+.lienzo.h .vivo { background: #9146ff; }
+.lienzo.v .rotulo { flex-direction: column; align-items: flex-start; gap: 6px; }
+/* el chat del vertical: vidrio que sube desde el borde de abajo y se desvanece arriba, como los comentarios de un LIVE */
+.lienzo.v { container-type: inline-size; }
+.chat-vidrio { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 54%; padding: 0 5% 6%; display: flex; flex-direction: column; justify-content: flex-end;
+               -webkit-mask-image: linear-gradient(to top, #000 62%, transparent); mask-image: linear-gradient(to top, #000 62%, transparent); }
+.chat-vidrio::before { content: ""; position: absolute; inset: 0; z-index: -1;
+                       background: linear-gradient(to top, rgba(10, 8, 18, .62), rgba(10, 8, 18, .18) 70%, transparent);
+                       -webkit-backdrop-filter: blur(6px) saturate(130%); backdrop-filter: blur(6px) saturate(130%); }
+.chat-vidrio ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.6cqi; }
+.msj { display: flex; align-items: flex-start; gap: 3cqi; padding: 2.4cqi 3.4cqi; border-radius: 4.5cqi;
+       background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .16);
+       -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+       font: 500 5.4cqi/1.3 var(--sans); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.anim .msj { animation: sube 450ms var(--curva) both; }
+@keyframes sube { from { opacity: 0; transform: translateY(40%) scale(.96); } to { opacity: 1; transform: none; } }
+.msj .av { position: relative; flex: none; width: 9.5cqi; height: 9.5cqi; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 4.8cqi; }
+.msj .av i { position: absolute; right: -1cqi; bottom: -1cqi; width: 4.2cqi; height: 4.2cqi; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .5); }
+.msj.tw .av { background: rgba(145, 70, 255, .55); } .msj.tw .av i { background: #9146ff; }
+.msj.tk .av { background: rgba(254, 44, 85, .45); } .msj.tk .av i { background: #fe2c55; }
+.msj b { display: block; font-weight: 700; }
+.msj.tw b { color: #c9a8ff; } .msj.tk b { color: #ff9cb0; }
+.msj.regalo { background: linear-gradient(90deg, rgba(255, 197, 61, .30), rgba(255, 255, 255, .08)); border-color: rgba(255, 197, 61, .45); }
+.msj.regalo em { font-style: normal; font-weight: 700; color: #ffd36b; }
+.pie-foto { margin: 14px 0 0; text-align: center; font-size: 13.5px; color: var(--text-300); }
+
+/* ---------- qué hace falta ---------- */
+.falta { margin: 44px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.pieza { padding: 26px 24px 26px; }
+.pieza .num { display: block; font: 400 13px/1 var(--mono); color: var(--text-300); }
+.pieza h3 { margin: 14px 0 0; font: 600 19px/1.25 var(--sans); color: var(--text-100); }
+.pieza p { margin: 10px 0 0; font-size: 15px; line-height: 1.55; color: var(--text-200); }
+.pieza.cuenta { border-style: dashed; border-color: var(--line-200); background: transparent; box-shadow: none; }
+.nota-falta { margin: 22px auto 0; max-width: 64ch; font-size: 16px; line-height: 1.55; color: var(--text-200); }
+
+/* ---------- a mano: cada paso con su dibujo ---------- */
+.pasos-m { list-style: none; margin: 44px auto 0; padding: 0; display: grid; gap: 16px; text-align: left; max-width: 1080px; }
+.paso { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 360px); gap: 24px; align-items: center; padding: 24px 26px; }
+.paso > b { align-self: start; font: 600 34px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); }
+.paso h3 { margin: 0; font: 600 19px/1.3 var(--sans); color: var(--text-100); }
+.paso p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.ruta { display: inline-block; margin-top: 12px; padding: 7px 11px; border-radius: 8px; background: var(--bg-000); border: 1px solid var(--line-200);
+        font: 400 13px/1.45 var(--mono); color: var(--text-200); }
+
+/* los dibujos de cada paso: ventanitas de OBS y Aitum, con lo que hay que tocar resaltado */
+.ui { position: relative; border-radius: 12px; background: #0d0a15; border: 1px solid var(--line-200); overflow: hidden;
+      font: 500 12.5px/1.3 var(--sans); color: var(--text-200); box-shadow: var(--shadow-raised); }
+.ui-barra { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: var(--bg-100); border-bottom: 1px solid var(--line-100);
+            font: 500 11.5px/1 var(--sans); color: var(--text-300); }
+.ui-barra i { width: 8px; height: 8px; border-radius: 50%; background: var(--bg-400); }
+.ui-barra span { margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-cuerpo { padding: 12px; display: grid; gap: 8px; }
+.ui-lado { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
+.ui-nav { padding: 8px 6px; border-right: 1px solid var(--line-100); display: grid; gap: 2px; align-content: start; }
+.ui-nav span { padding: 6px 8px; border-radius: 6px; font-size: 11.5px; color: var(--text-300); }
+.ui-nav span.si { background: var(--accent-soft); color: var(--text-100); }
+.ui-fila { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px; }
+.ui-fila > span:first-child { color: var(--text-300); font-size: 11.5px; }
+.ui-valor { height: 26px; padding: 0 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-radius: 7px;
+            background: var(--bg-000); border: 1px solid var(--line-200); font: 400 11.5px/1 var(--mono); color: var(--text-100); white-space: nowrap; overflow: hidden; }
+.ui-valor em { font-style: normal; color: var(--text-300); }
+.ui-boton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 7px; justify-self: start;
+            background: var(--bg-300); border: 1px solid var(--line-200); font: 600 11.5px/1 var(--sans); color: var(--text-100); white-space: nowrap; }
+.ui-check { display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; line-height: 1.4; color: var(--text-200); }
+.ui-check i { position: relative; flex: none; width: 14px; height: 14px; margin-top: 1px; border-radius: 4px; background: var(--accent); }
+.ui-check i::after { content: ""; position: absolute; left: 4px; top: 1.5px; width: 4px; height: 7px; border: solid #fff; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
+.ui-panel { border-radius: 8px; border: 1px solid var(--line-100); background: var(--bg-100); padding: 8px; display: grid; gap: 6px; align-content: start; }
+.ui-panel > span { font-size: 11px; color: var(--text-300); }
+.ui-panel .raya { height: 8px; border-radius: 4px; background: var(--bg-300); }
+.ui-panel .raya.c { width: 64%; }
+.ui-tres { display: grid; grid-template-columns: 1fr 1fr 0.9fr; gap: 8px; }
+.ui-mini { aspect-ratio: 9 / 16; border-radius: 6px; background: #000 center / cover no-repeat; }
+.ui-engranaje { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--bg-300); }
+.ui-engranaje svg { width: 13px; height: 13px; fill: none; stroke: var(--text-100); stroke-width: 2; }
+.ui-cab { display: flex; align-items: center; justify-content: space-between; font: 600 12px/1 var(--sans); color: var(--text-100); }
+.ui-ok { color: var(--success); font-weight: 700; }
+/* lo que hay que tocar */
+.foco { position: relative; outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 7px;
+        box-shadow: 0 0 0 6px rgba(149, 0, 255, .16), 0 0 22px rgba(149, 0, 255, .55); }
+.anim .foco { animation: foco 2.4s var(--curva) infinite; }
+@keyframes foco { 0%, 100% { box-shadow: 0 0 0 4px rgba(149, 0, 255, .12), 0 0 16px rgba(149, 0, 255, .35); }
+                  50% { box-shadow: 0 0 0 8px rgba(149, 0, 255, .22), 0 0 30px rgba(149, 0, 255, .7); } }
+.ui-clave { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 18px 12px; }
+.ui-clave .llave { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: rgba(255, 197, 61, .1); border: 1px solid rgba(255, 197, 61, .4); }
+.ui-clave .llave svg { width: 22px; height: 22px; fill: none; stroke: var(--warning); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ui-clave .chip-v { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 7px; font: 600 11.5px/1 var(--mono); white-space: nowrap; }
+.chip-v.vieja { color: #ff8a9c; border: 1px solid rgba(255, 77, 106, .45); text-decoration: line-through; }
+.chip-v.nueva { color: var(--success); border: 1px solid rgba(47, 207, 148, .5); }
+.ui-clave .flecha { color: var(--text-300); }
+
+/* ---------- trampas, con su ícono ---------- */
+.trampas { margin-top: 44px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.trampa { padding: 26px 26px 28px; }
+.trampa .cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* 12 nov (Chucho): íconos grandes, en rojo y siempre animados. Se sacuden cada tanto,
+   cada uno a su tiempo para que no se muevan todos juntos. */
+.icono { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 16px; background: rgba(255, 77, 106, .10); border: 1px solid rgba(255, 77, 106, .40);
+         box-shadow: 0 0 22px -8px rgba(255, 77, 106, .7); transition: background-color 200ms var(--curva), border-color 200ms var(--curva); }
+.icono svg { width: 30px; height: 30px; fill: none; stroke: #ff6b80; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible;
+             animation: sacude 3.6s var(--curva) infinite; }
+.trampa:nth-child(2) .icono svg { animation-delay: .6s; } .trampa:nth-child(3) .icono svg { animation-delay: 1.2s; }
+.trampa:nth-child(4) .icono svg { animation-delay: 1.8s; } .trampa:nth-child(5) .icono svg { animation-delay: 2.4s; } .trampa:nth-child(6) .icono svg { animation-delay: 3s; }
+.trampa:hover .icono { background: rgba(255, 77, 106, .16); border-color: rgba(255, 77, 106, .6); }
+@keyframes sacude { 0%, 22%, 100% { transform: none; } 5% { transform: rotate(-12deg) scale(1.1); } 11% { transform: rotate(9deg) scale(1.05); } 17% { transform: rotate(-4deg); } }
+.trampa .valor { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255, 197, 61, .5);
+                 font: 600 13.5px/1 var(--mono); color: var(--warning); white-space: nowrap; }
+.trampa h3 { margin: 18px 0 0; font: 600 18px/1.3 var(--sans); color: var(--text-100); }
+.trampa p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--text-200); }
+.trampa .ruta { font-size: 12.5px; }
+
+/* ---------- con un botón: el de verdad, para apretar ---------- */
+.boton-cols { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 480fr) minmax(0, 660fr); gap: 32px; text-align: left; align-items: center; }
+.escena-b { position: relative; aspect-ratio: 1 / .9; display: grid; place-items: center; }
+.escena-b::before { content: ""; position: absolute; left: 50%; top: 56%; width: 80%; height: 44%; transform: translate(-50%, 0);
+                    background: radial-gradient(closest-side, rgba(149, 0, 255, .38), transparent); pointer-events: none; }
+.encendido { position: relative; z-index: 2; width: clamp(160px, 18vw, 220px); aspect-ratio: 1; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+             background: radial-gradient(circle at 50% 32%, #c99bff 0%, #9a2bff 30%, #6a0fd0 58%, #2a0752 100%);
+             box-shadow: inset 0 8px 22px rgba(255, 255, 255, .38), inset 0 -22px 44px rgba(18, 0, 40, .85),
+                         0 0 0 12px rgba(149, 0, 255, .10), 0 0 0 13px rgba(200, 150, 255, .35),
+                         0 30px 80px -12px rgba(149, 0, 255, .65), 0 0 140px rgba(149, 0, 255, .30);
+             transition: transform 200ms var(--curva), filter 200ms var(--curva); -webkit-tap-highlight-color: transparent; touch-action: none; }
+.encendido:hover { filter: brightness(1.08); }
+.encendido:active { transform: scale(.97); }
+.encendido svg { position: absolute; inset: 0; margin: auto; width: 40%; height: 40%; fill: none; stroke: #f6ecff; stroke-width: 2.4; stroke-linecap: round;
+                 filter: drop-shadow(0 0 10px rgba(230, 200, 255, .9)); }
+.encendido .aro { position: absolute; inset: -22px; width: auto; height: auto; transform: rotate(-90deg); filter: none; opacity: 0; transition: opacity 150ms var(--curva); }
+.encendido.llenando .aro { opacity: 1; }
+.encendido .aro circle { fill: none; stroke: #e2c6ff; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.encendido.llenando .aro circle { transition: stroke-dashoffset 900ms linear; stroke-dashoffset: 0; }
+.estado { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 9px; height: 42px; padding: 0 16px; border-radius: 999px;
+          background: rgba(21, 18, 31, .92); border: 1px solid var(--line-200); font: 600 15px/1 var(--sans); color: var(--text-300); white-space: nowrap;
+          box-shadow: var(--shadow-raised); transition: color 300ms var(--curva); }
+.estado i { width: 9px; height: 9px; border-radius: 50%; background: var(--bg-400); transition: background-color 300ms var(--curva), box-shadow 300ms var(--curva); }
+.estado.on { color: var(--text-100); }
+.estado.on.ok i { background: var(--success); box-shadow: 0 0 10px rgba(47, 207, 148, .7); }
+.estado.on.en-vivo i { background: var(--live); box-shadow: 0 0 10px rgba(255, 77, 106, .8); }
+.estado .apagado { display: inline; color: var(--text-300); font-weight: 500; } .estado .prendido { display: none; }
+.estado.on .apagado { display: none; } .estado.on .prendido { display: inline; }
+.e1 { left: 0; top: 10%; } .e2 { right: 0; top: 10%; } .e3 { left: -2%; top: 70%; } .e4 { right: -2%; top: 70%; }
+.pista { position: absolute; z-index: 3; left: 50%; bottom: 0; transform: translateX(-50%); font: 500 14px/1 var(--sans); color: var(--text-300); white-space: nowrap; }
+.consola { padding: 0; overflow: hidden; background: #07050c; }
+.consola .barra { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--line-100); font: 400 13px/1 var(--mono); color: var(--text-300); }
+.consola .barra i { width: 9px; height: 9px; border-radius: 50%; background: var(--bg-400); }
+.consola ol { list-style: none; margin: 0; padding: 20px 22px 24px; display: grid; gap: 12px; font: 400 14px/1.5 var(--mono); color: var(--text-200); }
+.consola li { display: grid; grid-template-columns: 30px 18px minmax(0, 1fr); gap: 6px; }
+.consola li span:first-child { color: var(--text-300); }
+.consola li span:nth-child(2) { color: var(--success); }
+.anim .consola li { opacity: 0; transform: translateY(4px); transition: opacity 260ms var(--curva), transform 260ms var(--curva); }
+.anim .consola li.on { opacity: 1; transform: none; }
+.consola .nota { margin: 0; padding: 0 22px 22px; font: 400 14.5px/1.5 var(--sans); color: var(--text-300); }
+
+/* ---------- pruébalo: diagnóstico y revisión de OBS ---------- */
+.pruebas { margin-top: 56px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; text-align: left; }
+.probar { position: relative; overflow: hidden; padding: 0; min-height: 300px; display: grid; }
+.probar .cara, .probar .verdad { grid-area: 1 / 1; transition: opacity 400ms var(--curva), transform 500ms var(--curva); }
+.probar .cara { padding: 30px 30px 28px; display: flex; flex-direction: column; align-items: flex-start; }
+.probar h3 { margin: 0; font: 600 clamp(22px, 2.2vw, 28px)/1.1 var(--display); letter-spacing: -.02em; color: var(--text-100); }
+.probar p { margin: 12px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); max-width: 46ch; }
+.probar .ceja { margin-bottom: 14px; }
+.probar .btn { margin-top: auto; height: 44px; padding: 0 18px; }
+.probar .btn-2 { background: var(--bg-300); color: var(--text-100); border: 1px solid var(--line-200); }
+.probar .btn-2:hover { background: var(--bg-400); }
+/* al pasar el mouse, la tarjeta muestra la pantalla de verdad de la app */
+.probar .verdad { position: relative; opacity: 0; transform: scale(1.03); pointer-events: none; background: #07050c; }
+.probar .verdad img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.probar .verdad span { position: absolute; left: 14px; bottom: 14px; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 8px;
+                       background: rgba(8, 6, 15, .88); border: 1px solid var(--line-200); font: 500 12.5px/1 var(--sans); color: var(--text-200); }
+@media (hover: hover) {
+  .probar:hover .verdad { opacity: 1; transform: none; }
+  .probar:hover .cara { opacity: 0; }
+  .probar:hover .verdad span::after { content: "\00a0· tócala para probar"; }
+}
+.probar:focus-within .verdad { opacity: 0; }
+.probar:focus-within .cara { opacity: 1; }
+.probar .verdad { cursor: pointer; }
+.probar:hover .verdad { pointer-events: auto; }
+
+.prueba { margin-top: 24px; padding: 0; overflow: hidden; text-align: left; scroll-margin-top: 96px; }
+.prueba[hidden] { display: none; }
+.anim .prueba { animation: abre 500ms var(--curva) both; }
+@keyframes abre { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.prueba-cab { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--line-100); }
+.prueba-cab b { font: 600 18px/1.2 var(--sans); color: var(--text-100); }
+.prueba-cab span { display: block; margin-top: 4px; font-size: 14px; color: var(--text-300); }
+.cerrar { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line-200); background: var(--bg-300); color: var(--text-100);
+          font: 400 20px/1 var(--sans); cursor: pointer; }
+.prueba-cuerpo { display: grid; grid-template-columns: minmax(0, 420fr) minmax(0, 700fr); }
+.prueba-cuerpo[hidden] { display: none; }
+.prueba-cuerpo.solo { grid-template-columns: minmax(0, 1fr); }
+.revisar { padding: 22px; border-bottom: 1px solid var(--line-100); }
+.aviso-ejemplo { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); border: 1px solid rgba(177, 68, 255, .35);
+                 font-size: 14px; line-height: 1.5; color: var(--text-200); }
+.chequeo .val { margin-left: 8px; font: 400 12.5px var(--mono); color: var(--text-300); }
+.chequeo.pendiente .marca-c { color: var(--text-300); background: var(--bg-300); }
+.chequeo.revisando { border-color: rgba(255, 197, 61, .35); }
+.chequeo.revisando .marca-c { color: var(--warning); background: rgba(255, 197, 61, .1); }
+.chequeo.pendiente .por-que, .chequeo.revisando .por-que { display: none; }
+.anim .chequeo.mal .por-que { animation: abre 400ms var(--curva) both; }
+/* la medición de mentira: el mismo recorrido que el diagnóstico de la app (PC, red, Twitch, TikTok, subida) */
+.medir { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 240px); gap: 18px 28px; padding: 22px; border-bottom: 1px solid var(--line-100); align-items: center; }
+.medir-titulo { margin: 10px 0 0; font: 600 clamp(20px, 2.2vw, 28px)/1.15 var(--display); letter-spacing: -.02em; color: var(--text-100); }
+.medir-sub { margin: 8px 0 0; font-size: 14.5px; color: var(--text-300); }
+.medir-acciones { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.medir-acciones .btn { height: 46px; padding: 0 20px; }
+.medir-acciones .btn[disabled] { opacity: .7; cursor: progress; }
+.medidor { position: relative; text-align: center; }
+.medidor svg { display: block; width: 100%; height: auto; overflow: visible; }
+.medidor .arco-fondo { fill: none; stroke: var(--bg-300); stroke-width: 12; stroke-linecap: round; }
+.medidor .arco { fill: none; stroke: var(--success); stroke-width: 12; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100;
+                 filter: drop-shadow(0 0 8px rgba(47, 207, 148, .55)); transition: stroke-dashoffset 1.5s var(--curva); }
+.medidor b { position: absolute; left: 0; right: 0; top: 40%; font: 600 40px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); font-variant-numeric: tabular-nums; }
+.medidor span { position: absolute; left: 0; right: 0; top: 74%; font-size: 13px; color: var(--text-300); }
+.baldosas { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.baldosas li { padding: 12px 14px; border-radius: 12px; background: var(--bg-100); border: 1px solid var(--line-100); display: grid; gap: 4px; transition: border-color 300ms var(--curva); }
+.baldosas span { display: flex; align-items: center; gap: 7px; font: 500 11.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-300); }
+.baldosas i { width: 8px; height: 8px; border-radius: 50%; background: var(--bg-400); transition: background-color 300ms var(--curva), box-shadow 300ms var(--curva); }
+.baldosas b { font: 600 16px/1.2 var(--sans); color: var(--text-100); }
+.baldosas small { min-height: 1.3em; font: 400 12px/1.3 var(--mono); color: var(--text-300); }
+.baldosas li.midiendo { border-color: rgba(255, 197, 61, .4); }
+.baldosas li.midiendo i { background: var(--warning); animation: late .8s ease-in-out infinite; }
+.baldosas li.listo i { background: var(--success); box-shadow: 0 0 8px rgba(47, 207, 148, .7); }
+.detalle { display: none; margin-top: 10px; font-size: 14.5px; color: var(--text-200); }
+.detalle.ver { display: block; }
+.detalle button { margin-left: 6px; border: 0; background: none; padding: 0; cursor: pointer; font: 600 14.5px var(--sans); color: var(--accent-text); }
+.prueba-izq { padding: 22px; border-right: 1px solid var(--line-100); display: grid; gap: 20px; align-content: start; }
+.prueba-der { padding: 22px; display: grid; gap: 16px; align-content: start; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend, .rotulo-p { display: block; margin-bottom: 10px; font: 600 13px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text-300); }
+.segmento { display: flex; flex-wrap: wrap; gap: 6px; }
+.segmento label { position: relative; }
+.segmento input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.segmento span { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-200); background: var(--bg-100);
+                 font: 500 14px/1 var(--sans); color: var(--text-200); transition: background-color 150ms var(--curva), border-color 150ms var(--curva), color 150ms var(--curva); }
+.segmento input:checked + span { background: var(--accent-soft); border-color: var(--accent-line); color: var(--text-100); }
+.segmento input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.subida-fila { display: flex; align-items: baseline; justify-content: space-between; }
+.subida-fila output { font: 600 26px/1 var(--display); letter-spacing: -.02em; color: var(--text-100); }
+.subida-fila output small { font: 500 14px/1 var(--sans); color: var(--text-300); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.nota-p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-300); }
+.res-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.res { border-radius: 12px; background: var(--bg-100); border: 1px solid var(--line-100); padding: 14px 16px; }
+.res h4 { margin: 0 0 4px; font: 600 15.5px/1.2 var(--sans); color: var(--text-100); }
+.res small { display: block; margin-bottom: 8px; font: 400 12px/1.4 var(--sans); color: var(--text-300); }
+.res dl { margin: 0; display: grid; }
+.res dl div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-100); font-size: 14px; }
+.res dt { color: var(--text-300); }
+.res dd { margin: 0; font: 600 13.5px/1.3 var(--mono); color: var(--accent-text); text-align: right; }
+.uso { margin: 0; font-size: 15px; color: var(--text-200); }
+.uso b { color: var(--text-100); }
+.avisos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.avisos li { position: relative; padding: 10px 12px 10px 34px; border-radius: 10px; background: rgba(255, 197, 61, .06); border: 1px solid rgba(255, 197, 61, .25);
+             font-size: 14px; line-height: 1.5; color: var(--text-200); }
+.avisos li::before { content: "!"; position: absolute; left: 11px; top: 10px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
+                     background: var(--warning); color: #1a1200; font: 700 11px/1 var(--sans); }
+.avisos li.idea { background: rgba(47, 207, 148, .06); border-color: rgba(47, 207, 148, .28); }
+.avisos li.idea::before { content: "✓"; background: var(--success); color: #002217; }
+/* revisión */
+.rev-titulo { margin: 0; font: 600 clamp(20px, 2vw, 26px)/1.15 var(--display); letter-spacing: -.02em; color: var(--text-100); }
+.rev-sub { margin: -8px 0 0; font-size: 14px; color: var(--text-300); }
+.chequeos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.chequeo { border-radius: 12px; background: var(--bg-100); border: 1px solid var(--line-100); padding: 12px 14px; }
+.chequeo.mal { border-color: rgba(255, 77, 106, .45); }
+.chequeo.ojo { border-color: rgba(255, 197, 61, .45); }
+.chequeo .fila-c { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 600 14.5px/1.3 var(--sans); color: var(--text-100); }
+.marca-c { flex: none; height: 24px; padding: 0 9px; display: inline-flex; align-items: center; border-radius: 6px; font: 700 11px/1 var(--mono); letter-spacing: .06em; }
+.chequeo.ok .marca-c { color: var(--success); background: rgba(47, 207, 148, .1); }
+.chequeo.mal .marca-c { color: #ff8a9c; background: rgba(255, 77, 106, .12); }
+.chequeo.ojo .marca-c { color: var(--warning); background: rgba(255, 197, 61, .1); }
+.chequeo .por-que { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--text-200); }
+.chequeo .por-que code { display: inline-block; margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: var(--bg-000); border: 1px solid var(--line-200);
+                         font: 400 12px/1.4 var(--mono); color: var(--text-200); }
+.chequeo.ok .por-que { display: none; }
+.prueba-izq .segmento span { height: 32px; padding: 0 11px; font-size: 13.5px; }
+.ajuste-r + .ajuste-r { margin-top: 2px; }
+
+/* ---------- preguntas: columna de la izquierda con Papoi ---------- */
+.dos-col .intro-p { margin: 16px 0 0; font-size: 17px; line-height: 1.55; color: var(--text-200); }
+
+@media (max-width: 1080px) {
+  .falta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trampas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .boton-cols { grid-template-columns: minmax(0, 1fr); max-width: 720px; margin-inline: auto; }
+  .escena-b { max-width: 480px; width: 100%; margin-inline: auto; }
+  .paso { grid-template-columns: 48px minmax(0, 1fr); }
+  .paso .ui { grid-column: 2 / -1; max-width: 460px; }
+  .prueba-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .prueba-izq { border-right: 0; border-bottom: 1px solid var(--line-100); }
+  .baldosas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .medir { grid-template-columns: minmax(0, 1fr); }
+  .medidor { width: 100%; max-width: 240px; margin-inline: auto; }
+  .baldosas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 980px) {
+  .tarjeta { grid-template-columns: minmax(0, 1fr); padding: 44px 24px 48px; gap: 36px; }
+  .bajada { max-width: none; }
+  .haz { height: 34px; }
+  .pruebas { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .trampas { grid-template-columns: minmax(0, 1fr); }
+  .res-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .hero { padding: 84px 12px 0; }
+  .tarjeta { padding: 32px 18px 36px; border-radius: 18px; }
+  .hero h1 { font-size: clamp(30px, 9vw, 42px); }
+  .bajada { font-size: 17.5px; }
+  .hero .btn-1 { width: 100%; }
+  .falta { grid-template-columns: minmax(0, 1fr); }
+  .paso { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 20px 18px; }
+  .paso > b { font-size: 26px; }
+  .paso .ui { grid-column: auto; max-width: none; }
+  .ruta { font-size: 12px; }
+  .consola ol { padding: 16px 14px 20px; font-size: 12.5px; }
+  .consola li { grid-template-columns: 26px 16px minmax(0, 1fr); }
+  .lienzo .rotulo { left: 8px; top: 8px; font-size: 12px; }
+  .lienzo .medida { left: 8px; bottom: 8px; font-size: 10.5px; }
+  .lienzo.v .vivo { height: 18px; padding: 0 6px; gap: 4px; font-size: 9px; }
+  .lienzo.v .vivo::before { width: 5px; height: 5px; }
+  .estado { height: 36px; padding: 0 12px; font-size: 13.5px; }
+  .e1 { left: -2%; } .e2 { right: -2%; } .e3 { left: -4%; } .e4 { right: -4%; }
+  .probar .cara { padding: 24px 22px; }
+  .prueba-izq, .prueba-der { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim .ramas .viaja, .anim .vivo::before, .anim .foco, .anim .prueba, .icono svg, .anim .msj { animation: none; }
+}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las 8 páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/ (corren
+     dentro de OBS y gastarían el cupo de eventos). -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<header class="hero">
+  <div class="tarjeta">
+    <div class="texto">
+      <span class="insignia">OBS <i></i> Aitum Vertical <i></i> Guía</span>
+      <h1>Twitch y TikTok a la vez, desde OBS</h1>
+      <p class="bajada">OBS manda el horizontal a Twitch y Aitum Vertical arma el vertical para TikTok, al mismo tiempo y desde la misma PC. Aquí tienes cómo se hace a mano y cómo lo hace Skalix Tool con un botón, que se activa a pedido.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="#a-mano">Cómo se hace a mano <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+
+    <div class="diagrama" role="img" aria-label="Un OBS con dos salidas: el mismo juego en horizontal va a Twitch y en vertical a TikTok, las dos en vivo">
+      <span class="haz" aria-hidden="true"></span>
+      <div class="nodo" aria-hidden="true">OBS <small>una PC</small></div>
+      <!-- las ramas salen del centro y bajan al centro de cada lienzo (32 % y 84 % del ancho, ver .salidas) -->
+      <svg class="ramas" viewBox="0 0 100 64" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M50 0 V16 C50 30 32 26 32 40 V64" />
+        <path d="M50 0 V16 C50 30 84 26 84 40 V64" />
+        <path class="viaja" pathLength="100" d="M50 0 V16 C50 30 32 26 32 40 V64" />
+        <path class="viaja" pathLength="100" d="M50 0 V16 C50 30 84 26 84 40 V64" />
+      </svg>
+      <div class="salidas" aria-hidden="true">
+        <div class="lienzo h">
+          <video class="juego" src="/img/ms/gameplay-twitch.mp4" poster="/img/ms/gameplay-twitch.jpg" muted loop playsinline preload="none"></video>
+          <span class="rotulo">Twitch <span class="vivo">EN VIVO</span></span>
+          <span class="medida">16:9 · horizontal</span>
+        </div>
+        <div class="lienzo v">
+          <video class="juego" src="/img/ms/gameplay-tiktok.mp4" poster="/img/ms/gameplay-tiktok.jpg" muted loop playsinline preload="none"></video>
+          <!-- Chat de ejemplo con los mensajes del modo demo del chat unificado de la app, pintados en vidrio. -->
+          <div class="chat-vidrio"><ol id="chatVivo"></ol></div>
+          <span class="rotulo">TikTok <span class="vivo">EN VIVO</span></span>
+          <span class="medida">9:16</span>
+        </div>
+      </div>
+      <p class="pie-foto">La misma partida, en las dos a la vez · gameplay de SkalixFN y chat de ejemplo</p>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <section class="seccion" id="falta">
+    <div class="ancho centro">
+      <span class="ceja rev">Qué hace falta</span>
+      <h2 class="rev">Tres programas gratis y tu cuenta</h2>
+      <div class="falta">
+        <div class="tarj pieza rev"><span class="num">01</span><h3>OBS Studio</h3><p>Es el programa que transmite. Manda el horizontal a Twitch.</p></div>
+        <div class="tarj pieza rev"><span class="num">02</span><h3>Aitum Vertical</h3><p>El complemento de OBS que arma el vertical para TikTok. Se instala con OBS cerrado. <a class="enlace" href="/aitum-vertical-obs/">Cómo usarlo</a></p></div>
+        <div class="tarj pieza rev"><span class="num">03</span><h3>Generador de claves de TikTok</h3><p>Saca la clave de emisión de TikTok. La primera vez entras con TikTok y tocas «Save Config».</p><p style="font-size: 14px; color: var(--text-300)">El generador es un programa de otra persona, aparte de Skalix y de TikTok. Skalix no lo usa ni lo instala, y si lo usas es bajo tu responsabilidad. En la app, la clave se consigue con «Conectar TikTok para transmitir» (Ajustes › Transmisión). Lo puede usar cualquiera, pero TikTok tiene que tener habilitada tu cuenta para transmitir desde la PC.</p></div>
+        <div class="tarj pieza cuenta rev"><span class="num">04</span><h3>Tu cuenta de TikTok</h3><p>Con acceso a LIVE desde la PC. TikTok lo da aparte del LIVE del celular.</p></div>
+      </div>
+      <p class="nota-falta rev">Skalix Tool busca los tres programas y, si falta alguno, te baja el instalador del GitHub de cada proyecto a Descargas y abre la carpeta. Lo instalas tú.</p>
+    </div>
+  </section>
+
+  <section class="seccion" id="a-mano">
+    <div class="ancho centro">
+      <span class="ceja rev">A mano</span>
+      <h2 class="rev">Paso a paso, con OBS y Aitum</h2>
+      <p class="intro rev">Así se arma sin ninguna app aparte. Los nombres son los de OBS en español, y en cada dibujo está resaltado lo que hay que tocar.</p>
+      <ol class="pasos-m">
+        <li class="tarj paso rev"><b>1</b>
+          <div><h3>Instala OBS y después Aitum Vertical</h3><p>Aitum se instala con OBS cerrado. Al abrir OBS aparece el dock Vertical, con su propia vista y su propio botón para transmitir.</p></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>OBS Studio</span></div>
+            <div class="ui-cuerpo ui-tres">
+              <div class="ui-panel"><span>Escenas</span><i class="raya"></i><i class="raya c"></i><i class="raya"></i></div>
+              <div class="ui-panel"><span>Fuentes</span><i class="raya c"></i><i class="raya"></i><i class="raya c"></i></div>
+              <div class="ui-panel foco"><span>Vertical</span><i class="ui-mini" style="background-image: url(/img/ms/gameplay-tiktok.jpg)"></i></div>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>2</b>
+          <div><h3>Conecta Twitch en OBS</h3><p>Elige Twitch como servicio y conecta tu cuenta o pega tu clave de emisión. Esta es la salida horizontal.</p>
+            <span class="ruta">OBS → Ajustes → Emisión</span></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Ajustes</span></div>
+            <div class="ui-lado">
+              <div class="ui-nav"><span>General</span><span class="si">Emisión</span><span>Salida</span><span>Audio</span><span>Vídeo</span></div>
+              <div class="ui-cuerpo">
+                <div class="ui-fila"><span>Servicio</span><span class="ui-valor">Twitch <em>▾</em></span></div>
+                <div class="ui-fila"><span>Servidor</span><span class="ui-valor">Automático <em>▾</em></span></div>
+                <span class="ui-boton foco">Conectar cuenta</span>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>3</b>
+          <div><h3>Elige la resolución del vertical</h3><p>En el dock Vertical, el engranaje abre los ajustes de Aitum. En General eliges la resolución de lo que va a ver la gente en TikTok.</p>
+            <span class="ruta">Dock Vertical → engranaje → General</span></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Vertical</span></div>
+            <div class="ui-cuerpo">
+              <div class="ui-cab">Vertical <span class="ui-engranaje foco"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></span></div>
+              <div class="ui-fila"><span>General</span><span class="ui-valor">Resolución <em>1080 × 1920</em></span></div>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>4</b>
+          <div><h3>Saca la clave de TikTok y pégala en Aitum</h3><p>En el generador empiezas el LIVE y te da el servidor y la clave. Los pegas como destino de TikTok.</p>
+            <p style="font-size: 14px; color: var(--text-300)">El generador es un programa de otra persona, aparte de Skalix y de TikTok. Skalix no lo usa ni lo instala, y si lo usas es bajo tu responsabilidad. En la app, la clave se consigue con «Conectar TikTok para transmitir» (Ajustes › Transmisión). Lo puede usar cualquiera, pero TikTok tiene que tener habilitada tu cuenta para transmitir desde la PC.</p>
+            <span class="ruta">Dock Vertical → engranaje → Emisión → Agregar</span></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Vertical · Ajustes</span></div>
+            <div class="ui-lado">
+              <div class="ui-nav"><span>General</span><span class="si">Emisión</span><span>Avanzado</span></div>
+              <div class="ui-cuerpo">
+                <span class="ui-boton foco">+ Agregar</span>
+                <div class="ui-fila"><span>Nombre</span><span class="ui-valor">TikTok</span></div>
+                <div class="ui-fila"><span>Servidor</span><span class="ui-valor">rtmp://…</span></div>
+                <div class="ui-fila"><span>Clave</span><span class="ui-valor">••••••••••••</span></div>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>5</b>
+          <div><h3>Revisa los ajustes del vertical</h3><p>TikTok es exigente con el códec y los fotogramas clave: mira las trampas de abajo antes de salir.</p>
+            <span class="ruta">Dock Vertical → engranaje → Emisión → Avanzado</span></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Vertical · Avanzado</span></div>
+            <div class="ui-cuerpo">
+              <div class="ui-fila"><span>Codificador</span><span class="ui-valor">H.264 <em class="ui-ok">✓</em></span></div>
+              <div class="ui-fila"><span>Control</span><span class="ui-valor">CBR <em class="ui-ok">✓</em></span></div>
+              <div class="ui-fila"><span>Fotograma clave</span><span class="ui-valor foco">2 <em>s</em></span></div>
+              <div class="ui-fila"><span>Bitrate</span><span class="ui-valor">5000 <em>Kbps</em></span></div>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>6</b>
+          <div><h3>Sal en vivo</h3><p>«Iniciar transmisión» de OBS arranca Twitch y el botón del dock Vertical arranca TikTok. Si marcas «Iniciar y detener la transmisión cuando OBS inicia y detiene», arrancan juntas.</p></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Controles</span></div>
+            <div class="ui-cuerpo">
+              <span class="ui-boton foco">● Iniciar transmisión</span>
+              <div class="ui-check"><i></i><span>Iniciar y detener la transmisión cuando OBS inicia y detiene</span></div>
+            </div>
+          </div>
+        </li>
+        <li class="tarj paso rev"><b>7</b>
+          <div><h3>En el próximo directo, clave nueva</h3><p>La clave de TikTok vence en cada directo. Antes de volver a salir, sácala de nuevo y reemplázala en Aitum.</p></div>
+          <div class="ui" aria-hidden="true">
+            <div class="ui-barra"><i></i><i></i><i></i><span>Clave de TikTok</span></div>
+            <div class="ui-clave">
+              <span class="llave"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span>
+              <span class="chip-v vieja">la de ayer</span><span class="flecha">→</span><span class="chip-v nueva">nueva</span>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="seccion" id="trampas">
+    <div class="ancho centro">
+      <span class="ceja rev">Las trampas</span>
+      <h2 class="rev">Lo que rompe el vertical</h2>
+      <p class="intro rev">Son las que más me costaron. Skalix Tool revisa todas en tu OBS y te dice dónde se arregla cada una.</p>
+      <div class="trampas">
+        <div class="tarj trampa rev"><div class="cabeza"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/></svg></span><span class="valor">cada directo</span></div>
+          <h3>La clave de TikTok vence</h3><p>Es el paso que más se olvida: con la clave del directo anterior, TikTok no recibe nada.</p></div>
+        <div class="tarj trampa rev"><div class="cabeza"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg></span><span class="valor">H.264</span></div>
+          <h3>TikTok solo acepta H.264</h3><p>Con HEVC no entra. Y «Sin pérdidas» ignora el bitrate y manda cientos de Mbps.</p>
+          <span class="ruta">Dock Vertical → engranaje → Emisión → Avanzado</span></div>
+        <div class="tarj trampa rev"><div class="cabeza"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4l5 8-5 8-5-8z"/><path d="M2 12h3M19 12h3"/></svg></span><span class="valor">2 s</span></div>
+          <h3>Un fotograma clave cada 2 segundos</h3><p>En automático manda uno cada 4 segundos o más, y la imagen se rompe al entrar al LIVE.</p>
+          <span class="ruta">Avanzado → Intervalo de fotograma clave: 2</span></div>
+        <div class="tarj trampa rev"><div class="cabeza"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><path d="M8 18h8"/></svg></span><span class="valor">4000–6000 Kbps</span></div>
+          <h3>El bitrate del vertical</h3><p>Es el rango que recomienda la revisión de OBS de Skalix Tool. Más arriba solo te pide más subida.</p>
+          <span class="ruta">Dock Vertical → engranaje → Emisión</span></div>
+        <div class="tarj trampa rev"><div class="cabeza"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="valor">Ninguno</span></div>
+          <h3>Sin lienzo adicional en Twitch</h3><p>Con un lienzo adicional, Twitch arma cinco versiones del directo y una sale a 360p y 500 Kbps.</p>
+          <span class="ruta">OBS → Ajustes → Emisión → Lienzo adicional</span></div>
+        <div class="tarj trampa rev"><div class="cabeza"><span class="icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span><span class="valor">×2</span></div>
+          <h3>Es el doble de trabajo</h3><p>Tu tarjeta codifica dos salidas a la vez y tu internet sube las dos. Antes de salir, mide qué aguanta tu PC.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="boton">
+    <div class="ancho centro">
+      <span class="ceja rev">Con un botón · a pedido</span>
+      <h2 class="rev">Lo mismo, con menos pasos</h2>
+      <p class="intro rev">Cada vez que empiezas, Skalix Tool saca la clave nueva de TikTok, la escribe en Aitum, abre OBS y, si conectaste Twitch, arranca el bot. Después empiezas tú en OBS: «Iniciar transmisión» arranca Twitch y el botón del dock Vertical arranca TikTok. Si marcas la casilla de Aitum, arrancan juntas. Pruébalo: mantén apretado el botón.</p>
+      <p class="intro rev">Se activa a pedido: en el Tablero de la app tocas “Pedir que me lo activen” y te escribimos por Mensajes de Skalix. TikTok también tiene que permitirle a tu cuenta transmitir desde OBS, y eso no depende de Skalix.</p>
+      <div class="boton-cols">
+        <div class="escena-b rev" id="escenaBoton">
+          <span class="estado e1 ok"><i></i><b>OBS</b> <span class="apagado">apagado</span><span class="prendido">listo</span></span>
+          <span class="estado e2 en-vivo"><i></i><b>Twitch</b> <span class="apagado">apagado</span><span class="prendido">listo</span></span>
+          <span class="estado e3 en-vivo"><i></i><b>TikTok</b> <span class="apagado">apagado</span><span class="prendido">listo</span></span>
+          <span class="estado e4 ok"><i></i><b>Bot</b> <span class="apagado">apagado</span><span class="prendido">encendido</span></span>
+          <button class="encendido" type="button" aria-label="Probar el botón: mantenlo apretado">
+            <svg class="aro" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg>
+          </button>
+          <span class="pista">Mantén apretado para probarlo</span>
+        </div>
+        <!-- Los mismos pasos que el bloque #boton del inicio (salida real de preparar-stream). -->
+        <div class="tarj consola rev" aria-label="Registro real de un arranque">
+          <div class="barra"><i></i><i></i><i></i><span>preparar-stream</span></div>
+          <ol>
+            <li><span>[1]</span><span>✓</span><span>Token encontrado · título: “Clip Farming 🚀”</span></li>
+            <li><span>[2]</span><span>✓</span><span>Aitum tiene 1 destino(s): TikTok</span></li>
+            <li><span>[3]</span><span>✓</span><span>El destino “TikTok” existe y es el que voy a actualizar</span></li>
+            <li><span>[4]</span><span>✓</span><span>Clave nueva conseguida · LIVE de TikTok abierto</span></li>
+            <li><span>[5]</span><span>✓</span><span>Clave escrita en el destino “TikTok” de Aitum</span></li>
+            <li><span>[6]</span><span>✓</span><span>OBS abierto · bot de voz en marcha</span></li>
+          </ol>
+          <p class="nota">Si algo falla, se detiene ahí y te dice cuál fue. Cortar también pide mantener apretado.</p>
+        </div>
+      </div>
+
+      <!-- Pruébalo: al pasar el mouse cada tarjeta muestra la pantalla real de la app; el botón abre una prueba chica. -->
+      <div class="pruebas">
+        <div class="tarj probar rev">
+          <div class="cara">
+            <span class="ceja">Diagnóstico</span>
+            <h3>Qué poner en OBS para las dos</h3>
+            <p>La app mide tu tarjeta, tu pantalla y tu subida, y te dice qué poner en cada salida, campo por campo.</p>
+            <button class="btn btn-2" type="button" data-prueba="prueba-diag">Haz la prueba</button>
+          </div>
+          <div class="verdad" data-prueba="prueba-diag" aria-hidden="true"><img src="/img/c-opciones.webp" srcset="/img/c-opciones-800.webp 800w, /img/c-opciones.webp 1600w" sizes="(max-width: 900px) 140vw, 610px" width="1600" height="930" alt="" loading="lazy" decoding="async"><span>Así se ve en la app</span></div>
+        </div>
+        <div class="tarj probar rev">
+          <div class="cara">
+            <span class="ceja">Revisión de OBS</span>
+            <h3>Lo que está mal en tu OBS</h3>
+            <p>Abre tu OBS de verdad, lo compara con lo recomendado y te marca lo que no coincide, con la ruta exacta del menú.</p>
+            <button class="btn btn-2" type="button" data-prueba="prueba-rev">Haz la prueba</button>
+          </div>
+          <div class="verdad" data-prueba="prueba-rev" aria-hidden="true"><img src="/img/c-revision.webp" width="1600" height="702" alt="" loading="lazy" decoding="async"><span>Así se ve en la app</span></div>
+        </div>
+      </div>
+
+      <!-- Prueba del diagnóstico: la misma cuenta que recomendar() de diagnostico.js (opción equilibrada). -->
+      <div class="tarj prueba" id="prueba-diag" hidden>
+        <div class="prueba-cab"><div><b>Diagnóstico · demostración</b><span>Toca «Medir esta PC» y mira cómo lo hace la app. Los datos son inventados.</span></div><button class="cerrar" type="button" aria-label="Cerrar la prueba">×</button></div>
+        <div class="medir">
+          <div>
+            <span class="ceja">Diagnóstico de esta PC</span>
+            <p class="medir-titulo" id="mTitulo" aria-live="polite">Listo para medir</p>
+            <p class="medir-sub" id="mSub">Solo mide: no cambia ningún ajuste.</p>
+            <p class="detalle" id="mDetalle">El detalle: el fotograma clave del vertical está en automático.<button type="button" data-prueba="prueba-rev">Ver en la revisión de OBS →</button></p>
+            <div class="medir-acciones"><button class="btn btn-1" type="button" id="medirBtn">Medir esta PC</button></div>
+          </div>
+          <div class="medidor" aria-hidden="true">
+            <svg viewBox="0 0 200 112"><path class="arco-fondo" d="M16 100 A84 84 0 0 1 184 100"/><path class="arco" id="mArco" pathLength="100" d="M16 100 A84 84 0 0 1 184 100"/></svg>
+            <b id="mNum">0</b><span>Mbps de subida</span>
+          </div>
+          <ul class="baldosas">
+            <li data-k="pc"><span><i></i>PC</span><b>—</b><small></small></li>
+            <li data-k="red"><span><i></i>Red</span><b>—</b><small></small></li>
+            <li data-k="twitch"><span><i></i>Twitch</span><b>—</b><small></small></li>
+            <li data-k="tiktok"><span><i></i>TikTok</span><b>—</b><small></small></li>
+            <li data-k="subida"><span><i></i>Subida</span><b>—</b><small></small></li>
+          </ul>
+        </div>
+        <div class="prueba-cuerpo solo" id="diagCuerpo" hidden>
+          <div class="prueba-der" aria-live="polite">
+            <p class="aviso-ejemplo">Todo esto es de ejemplo: una PC inventada con NVIDIA, pantalla 1080p y 24 Mbps de subida. La app mide la tuya de verdad.</p>
+            <div class="res-cols">
+              <div class="res"><h4>Twitch</h4><small>OBS → Ajustes → Salida → Transmisión</small>
+                <dl><div><dt>Resolución</dt><dd id="dResT"></dd></div><div><dt>Codificador</dt><dd id="dCod"></dd></div><div><dt>Preset</dt><dd id="dPre"></dd></div>
+                    <div><dt>Control de tasa</dt><dd>CBR</dd></div><div><dt>Bitrate</dt><dd id="dBitT"></dd></div><div><dt>Intervalo de clave</dt><dd>2 s</dd></div></dl></div>
+              <div class="res"><h4>TikTok vertical</h4><small>Dock Vertical → engranaje → Emisión</small>
+                <dl><div><dt>Resolución</dt><dd id="dResV"></dd></div><div><dt>Bitrate</dt><dd id="dBitV"></dd></div><div><dt>Usar config principal de OBS</dt><dd>Marcado</dd></div></dl></div>
+            </div>
+            <p class="uso" id="dUso"></p>
+            <ul class="avisos" id="dAvisos"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prueba de la revisión: las mismas reglas que revisar-obs.js para el vertical y el lienzo adicional. -->
+      <div class="tarj prueba" id="prueba-rev" hidden>
+        <div class="prueba-cab"><div><b>Revisión de OBS · demostración</b><span>Toca «Revisar mi OBS» y mira cómo lo hace la app. El OBS es inventado.</span></div><button class="cerrar" type="button" aria-label="Cerrar la prueba">×</button></div>
+        <div class="revisar">
+          <span class="ceja">Revisión de OBS</span>
+          <p class="medir-titulo" id="rTitulo" aria-live="polite">Listo para revisar</p>
+          <p class="medir-sub" id="rSub">Lee la configuración de OBS y de Aitum. No cambia nada.</p>
+          <div class="medir-acciones"><button class="btn btn-1" type="button" id="revisarBtn">Revisar mi OBS</button></div>
+        </div>
+        <div class="prueba-cuerpo solo">
+          <div class="prueba-der" aria-live="polite">
+            <p class="aviso-ejemplo">Revisión de ejemplo: un OBS inventado con dos cosas mal puestas. La app lee el tuyo de verdad y te dice dónde se arregla cada una.</p>
+            <ul class="chequeos" id="rLista"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Preguntas: el MISMO texto que el FAQPage del head. /charla.js las arma como charla con Papoi. -->
+  <section class="seccion" id="preguntas">
+    <div class="ancho dos-col">
+      <div>
+        <span class="ceja rev">Preguntas</span>
+        <h2 class="rev">Lo que más me preguntan del multistream</h2>
+        <p class="papoi-responde rev"><img src="/img/papoi-saludando.webp" width="224" height="224" alt="" loading="lazy">Toca una pregunta y te responde Papoi.</p>
+      </div>
+      <div class="preguntas rev" data-charla>
+        <details><summary>¿Qué es el multistream?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Transmitir el mismo directo en más de una plataforma a la vez. Con OBS y Aitum Vertical sale en horizontal para Twitch y en vertical para TikTok, desde la misma PC.</p></details>
+        <details><summary>¿Se puede hacer gratis?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. OBS Studio, Aitum Vertical y Skalix Tool se pueden usar gratis.</p></details>
+        <details><summary>¿Necesito una PC muy potente?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Son dos codificaciones a la vez, así que depende de tu tarjeta de video y de tu velocidad de subida. El diagnóstico de Skalix Tool mide las dos y te dice qué poner en OBS para cada salida.</p></details>
+        <details><summary>¿Puedo salir solo en Twitch o solo en TikTok?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. Twitch se inicia con «Iniciar transmisión» de OBS y TikTok con el botón del dock Vertical de Aitum. Solo arrancan juntas si marcas la casilla «Iniciar y detener la transmisión cuando OBS inicia y detiene».</p></details>
+        <details><summary>¿Por qué la clave de TikTok deja de funcionar?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Porque vence en cada directo. Hay que sacar una nueva con el generador antes de salir en vivo. Si tienes activado el botón «Empezar stream» de Skalix Tool (se activa a pedido), la saca y la escribe en Aitum sola.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="panel cierre rev">
+      <h2>Sal en las dos en tu próximo directo</h2>
+      <p>Skalix Tool también trae overlays, el chat de las dos plataformas unido y un bot que lee el chat en voz alta.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="/">Ver todo lo que hace la app <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="letra-chica"><span class="ver">v1.9.167</span> · <span class="peso">269 MB</span> · Windows 10 y 11 · sin cuenta ni correo</p>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/kick-y-youtube/">Kick y YouTube (pronto)</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD del inicio. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Versión y peso del instalador: salen del último release de GitHub.
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var v = String(j.tag_name).replace(/^v/i, '');
+      document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+      var exe = (j.assets || []).filter(function (a) { return a && a.name === 'SkalixTool-Instalador.exe'; })[0];
+      if (exe && exe.size > 0) {
+        var mb = Math.round(exe.size / 1048576);
+        document.querySelectorAll('.peso').forEach(function (e) { e.textContent = mb + ' MB'; });
+      }
+    })
+    .catch(function () { });
+
+  // ---- El gameplay de arriba: corre solo mientras se ve (y nunca con "reducir movimiento") ----
+  (function () {
+    var videos = [].slice.call(document.querySelectorAll('.lienzo video'));
+    if (!videos.length || QUIETO || (navigator.connection && navigator.connection.saveData)) return;
+    function play(v) { var p = v.play(); if (p && p.catch) p.catch(function () { }); }
+    if (!('IntersectionObserver' in window)) { videos.forEach(play); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) play(x.target); else x.target.pause(); });
+    }, { threshold: .2 });
+    videos.forEach(function (v) { ojo.observe(v); });
+    // los dos arrancan juntos para que se vea que es la misma partida
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) videos.forEach(function (v) { v.pause(); });
+    });
+  })();
+
+
+  // ---- El chat del vertical: mensajes del modo demo del chat unificado, subiendo desde abajo ----
+  (function () {
+    var ol = document.getElementById('chatVivo');
+    if (!ol) return;
+    var M = [
+      ['tk', 'V', 'valen_xd', 'jajaja buenísimo'],
+      ['tw', 'S', 'sofi.plays', '¡qué jugada!'],
+      ['tk', 'E', 'el_tano22', 'mandó ', 'Rosa ×5'],
+      ['tw', 'K', 'kira.ttv', 'gg'],
+      ['tk', 'N', 'nachoFN', 'saludos desde Mendoza'],
+      ['tw', 'J', 'juancho_07', 'vamos que se gana'],
+      ['tk', 'M', 'mili_gg', '¿qué sensibilidad usas?']
+    ];
+    var i = 0, MAX = 5;
+    function poner(m) {
+      var li = document.createElement('li');
+      li.className = 'msj ' + m[0] + (m[4] ? ' regalo' : '');
+      var av = document.createElement('span'); av.className = 'av'; av.textContent = m[1];
+      av.appendChild(document.createElement('i'));
+      var t = document.createElement('span');
+      var b = document.createElement('b'); b.textContent = m[2];
+      t.appendChild(b); t.appendChild(document.createTextNode(m[3]));
+      if (m[4]) { var em = document.createElement('em'); em.textContent = m[4]; t.appendChild(em); }
+      li.appendChild(av); li.appendChild(t); ol.appendChild(li);
+      while (ol.children.length > MAX) ol.removeChild(ol.firstChild);
+    }
+    for (; i < 4; i++) poner(M[i]);
+    if (QUIETO) return;
+    setInterval(function () {
+      if (document.hidden) return;
+      poner(M[i % M.length]); i++;
+    }, 1900);
+  })();
+
+  // ---- El botón: se prende solo una vez al verlo; después, manteniéndolo apretado ----
+  (function () {
+    var esc = document.getElementById('escenaBoton');
+    var btn = esc && esc.querySelector('.encendido');
+    if (!btn) return;
+    var estados = [].slice.call(esc.querySelectorAll('.estado'));
+    var lineas = [].slice.call(document.querySelectorAll('.consola li'));
+    var relojes = [];
+    function limpiar() { relojes.forEach(clearTimeout); relojes = []; }
+    function encender(al) {
+      limpiar();
+      if (QUIETO || al) { lineas.concat(estados).forEach(function (e) { e.classList.add('on'); }); return; }
+      lineas.concat(estados).forEach(function (e) { e.classList.remove('on'); });
+      lineas.forEach(function (l, i) { relojes.push(setTimeout(function () { l.classList.add('on'); }, 160 + i * 300)); });
+      var base = 160 + lineas.length * 300;
+      estados.forEach(function (e, i) { relojes.push(setTimeout(function () { e.classList.add('on'); }, base + i * 220)); });
+    }
+    if (QUIETO || !('IntersectionObserver' in window)) encender(true);
+    else {
+      var ojo = new IntersectionObserver(function (f) {
+        if (!f[0].isIntersecting) return;
+        ojo.disconnect(); setTimeout(encender, 400);
+      }, { threshold: .45 });
+      ojo.observe(esc);
+    }
+    // Mantener apretado, como en la app: el aro se llena y recién ahí arranca.
+    var espera = null;
+    function soltar() { clearTimeout(espera); espera = null; btn.classList.remove('llenando'); }
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      soltar(); void btn.offsetWidth; btn.classList.add('llenando');
+      espera = setTimeout(function () { btn.classList.remove('llenando'); espera = null; encender(); }, 900);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, soltar); });
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    // Con teclado (Enter o Espacio) no se puede "mantener": arranca directo.
+    btn.addEventListener('click', function (e) { if (e.detail === 0) encender(); });
+  })();
+
+  // ---- Las pruebas: se abre una a la vez debajo de las tarjetas ----
+  (function () {
+    var paneles = [].slice.call(document.querySelectorAll('.prueba'));
+    function abrir(id) {
+      paneles.forEach(function (p) { p.hidden = p.id !== id; });
+      var p = document.getElementById(id);
+      if (p) p.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', block: 'start' });
+    }
+    document.querySelectorAll('[data-prueba]').forEach(function (b) {
+      b.addEventListener('click', function () { abrir(b.getAttribute('data-prueba')); });
+    });
+    paneles.forEach(function (p) {
+      p.querySelector('.cerrar').addEventListener('click', function () { p.hidden = true; });
+    });
+  })();
+
+  // ---- Resultado del diagnóstico: la cuenta de recomendar() (diagnostico.js), opción equilibrada ----
+  // 12 nov (Chucho): la gente no elige nada; la demostración usa una PC inventada (ver la medición de abajo).
+  var pintarDiagnostico = (function () {
+    var COD = {
+      nvidia: ['NVIDIA NVENC H.264', 'P5 · Lento (buena calidad)'],
+      amd: ['AMD AMF H.264', 'Equilibrado'],
+      intel: ['Intel QuickSync H.264', 'Equilibrado'],
+      ninguna: ['x264 (por procesador)', 'veryfast']
+    };
+    function poner(id, t) { var e = document.getElementById(id); if (e) e.textContent = t; }
+    return function calcular(gpu, pantalla, mbps) {
+      // No pasar del 70 % de la subida: lo que sobra es para el juego, el chat y los picos.
+      var pres = Math.round(mbps * 1000 * 0.70);
+      var bt = Math.min(6000, Math.round(pres * 0.60 / 100) * 100);
+      var bk = Math.min(5000, Math.round(pres * 0.40 / 100) * 100);
+      var resT, resV, avisos = [];
+      // 1080p a 60 fps pide 6000 (tabla de Twitch). Si no alcanza, 720p con techo 4500/3000.
+      if (pantalla === '1080' && bt >= 6000) { resT = '1920x1080'; resV = '1080x1920'; }
+      else {
+        resT = '1280x720'; resV = '720x1280';
+        bt = Math.min(bt, 4500); bk = Math.min(bk, 3000);
+        if (pantalla === '720') {
+          avisos.push(['ojo', 'Tu pantalla es de 720p: 720p es lo real. Emitir 1080p sería estirar la imagen.']);
+          avisos.push(['idea', 'Un monitor 1080p le cambiaría el stream más que cualquier ajuste de OBS.']);
+        } else {
+          avisos.push(['ojo', 'Para 1080p a 60 fps Twitch pide 6000 Kbps, y con esta subida no alcanza para las dos salidas: va en 720p.']);
+        }
+      }
+      if (gpu === 'ninguna') avisos.push(['ojo', 'Sin tarjeta de video dedicada, codificar dos salidas a la vez le pega al juego.']);
+      if (bt >= 6000 && bk >= 5000) avisos.push(['idea', 'Tu subida sobra: el bitrate no es tu límite. Lo que cambia entre las opciones de la app es cuánto trabaja tu tarjeta.']);
+      var uso = Math.round((bt + bk) / (mbps * 1000) * 100);
+      poner('dResT', resT + ' @ 60 fps'); poner('dCod', COD[gpu][0]); poner('dPre', COD[gpu][1]); poner('dBitT', bt + ' Kbps');
+      poner('dResV', resV + ' @ 60 fps'); poner('dBitV', bk + ' Kbps');
+      document.getElementById('dUso').innerHTML = 'Las dos juntas mandan <b>' + (Math.round((bt + bk) / 100) / 10) + ' Mbps</b> de tus ' + mbps + ' (' + uso + ' %). El resto queda para el juego y los picos.';
+      var ul = document.getElementById('dAvisos'); ul.textContent = '';
+      avisos.forEach(function (a) { var li = document.createElement('li'); if (a[0] === 'idea') li.className = 'idea'; li.textContent = a[1]; ul.appendChild(li); });
+    };
+  })();
+
+  // ---- La medición de mentira: el mismo recorrido que el diagnóstico de la app, con números de ejemplo ----
+  // Al terminar deja el resultado de 24 Mbps con NVIDIA y pantalla 1080p, y se puede ajustar a la PC de cada uno.
+  (function () {
+    var btn = document.getElementById('medirBtn');
+    if (!btn) return;
+    var cuerpo = document.getElementById('diagCuerpo'), arco = document.getElementById('mArco'), num = document.getElementById('mNum');
+    var titulo = document.getElementById('mTitulo'), sub = document.getElementById('mSub'), detalle = document.getElementById('mDetalle');
+    var bal = {};
+    [].forEach.call(document.querySelectorAll('.baldosas li'), function (li) { bal[li.getAttribute('data-k')] = li; });
+    var MBPS = 24, TOPE = 50;
+    var PASOS = [['pc', 'da abasto', '0 % salteados', 900], ['red', 'rápida', '6 ms', 800], ['twitch', 'bien', '38 ms', 900],
+                 ['tiktok', 'estable', '41 ms', 800], ['subida', 'sobra', MBPS + ' Mbps', 1700]];
+    var relojes = [], corriendo = false;
+    function texto(li, b, s) { li.querySelector('b').textContent = b; li.querySelector('small').textContent = s; }
+    function rueda(hasta, ms) {
+      if (QUIETO) { num.textContent = hasta; return; }
+      var t0 = performance.now();
+      (function cuadro(t) {
+        var p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+        num.textContent = Math.round(hasta * e);
+        if (p < 1) requestAnimationFrame(cuadro);
+      })(t0);
+    }
+    function terminar() {
+      corriendo = false;
+      titulo.textContent = 'Todo listo. Hay 1 detalle para revisar en OBS';
+      sub.textContent = 'Medición de ejemplo: la app mide tu PC y tu conexión de verdad.';
+      detalle.classList.add('ver');
+      btn.disabled = false; btn.textContent = 'Medir de nuevo';
+      // el resultado de la PC inventada: NVIDIA, pantalla 1080p y 24 Mbps de subida
+      pintarDiagnostico('nvidia', '1080', MBPS);
+      cuerpo.hidden = false;
+    }
+    btn.addEventListener('click', function () {
+      if (corriendo) return;
+      corriendo = true;
+      relojes.forEach(clearTimeout); relojes = [];
+      Object.keys(bal).forEach(function (k) { bal[k].className = ''; texto(bal[k], '—', ''); });
+      arco.style.strokeDashoffset = 100; num.textContent = '0';
+      titulo.textContent = 'Midiendo esta PC…'; sub.textContent = 'Solo mide: no cambia ningún ajuste.'; detalle.classList.remove('ver');
+      btn.disabled = true; btn.textContent = 'Midiendo…';
+      if (QUIETO) {
+        PASOS.forEach(function (p) { bal[p[0]].className = 'listo'; texto(bal[p[0]], p[1], p[2]); });
+        arco.style.strokeDashoffset = 100 - MBPS / TOPE * 100; num.textContent = MBPS; terminar(); return;
+      }
+      var t = 0;
+      PASOS.forEach(function (p) {
+        relojes.push(setTimeout(function () {
+          bal[p[0]].className = 'midiendo'; texto(bal[p[0]], 'midiendo…', '');
+          if (p[0] === 'subida') { arco.style.strokeDashoffset = 100 - MBPS / TOPE * 100; rueda(MBPS, 1500); }
+        }, t));
+        t += p[3];
+        relojes.push(setTimeout(function () { bal[p[0]].className = 'listo'; texto(bal[p[0]], p[1], p[2]); }, t));
+      });
+      relojes.push(setTimeout(terminar, t + 250));
+    });
+  })();
+
+  // ---- Revisión de OBS de demostración: un OBS inventado con dos cosas mal (textos y rutas de revisar-obs.js) ----
+  (function () {
+    var btn = document.getElementById('revisarBtn');
+    if (!btn) return;
+    var ul = document.getElementById('rLista'), titulo = document.getElementById('rTitulo'), sub = document.getElementById('rSub');
+    var C = [
+      { t: 'Destino de TikTok', v: 'TikTok', e: 'ok' },
+      { t: 'Códec del vertical', v: 'H.264', e: 'ok' },
+      { t: 'Control de tasa del vertical', v: 'CBR', e: 'ok' },
+      { t: 'Fotograma clave del vertical', v: 'Automático', e: 'mal',
+        p: 'TikTok pide un fotograma clave cada 2 segundos; en automático manda uno cada 4 o más y la imagen se rompe al entrar.', r: 'Avanzado → Intervalo de fotograma clave: 2' },
+      { t: 'Bitrate del vertical', v: '5000 Kbps', e: 'ok' },
+      { t: 'Lienzo adicional', v: 'Uno', e: 'mal',
+        p: 'Con un lienzo adicional, Twitch arma 5 versiones del stream, una de 360x640 a 500 Kbps que se ve pésima.', r: 'OBS → Ajustes → Emisión → Lienzo adicional → Ninguno' }
+    ];
+    var relojes = [], corriendo = false;
+    function marca(x, estado, txt) { x.li.className = 'chequeo ' + estado; x.li.querySelector('.marca-c').textContent = txt; }
+    function pintar() {
+      ul.textContent = '';
+      C.forEach(function (x) {
+        var li = document.createElement('li'); li.className = 'chequeo pendiente';
+        var fila = document.createElement('div'); fila.className = 'fila-c';
+        var t = document.createElement('span'); t.textContent = x.t;
+        var v = document.createElement('span'); v.className = 'val'; v.textContent = x.v; t.appendChild(v);
+        var m = document.createElement('span'); m.className = 'marca-c'; m.textContent = '—';
+        fila.appendChild(t); fila.appendChild(m); li.appendChild(fila);
+        if (x.p) {
+          var p = document.createElement('p'); p.className = 'por-que'; p.textContent = x.p + ' ';
+          var code = document.createElement('code'); code.textContent = x.r; p.appendChild(code); li.appendChild(p);
+        }
+        ul.appendChild(li); x.li = li;
+      });
+    }
+    function listo(x) { marca(x, x.e, x.e === 'ok' ? 'BIEN' : 'ARREGLAR'); }
+    function terminar() {
+      corriendo = false;
+      titulo.textContent = 'Hay 2 detalles para revisar';
+      sub.textContent = 'Revisión de ejemplo: la app lee tu OBS de verdad y te dice dónde se arregla cada cosa.';
+      btn.disabled = false; btn.textContent = 'Revisar de nuevo';
+    }
+    pintar();
+    btn.addEventListener('click', function () {
+      if (corriendo) return;
+      corriendo = true;
+      relojes.forEach(clearTimeout); relojes = [];
+      pintar();
+      titulo.textContent = 'Revisando tu OBS…'; sub.textContent = 'Lee la configuración de OBS y de Aitum. No cambia nada.';
+      btn.disabled = true; btn.textContent = 'Revisando…';
+      if (QUIETO) { C.forEach(listo); terminar(); return; }
+      C.forEach(function (x, i) {
+        relojes.push(setTimeout(function () { marca(x, 'revisando', '…'); }, i * 520));
+        relojes.push(setTimeout(function () { listo(x); }, i * 520 + 430));
+      });
+      relojes.push(setTimeout(terminar, C.length * 520 + 300));
+    });
+  })();
+
+  // Revelado al bajar, con red de seguridad: nunca texto invisible.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function todo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+    if (QUIETO || !('IntersectionObserver' in window)) { todo(); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('visto'); ojo.unobserve(x.target); } });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: .06 });
+    cajas.forEach(function (e) { ojo.observe(e); });
+    setTimeout(function () {
+      if (document.hidden) return;
+      var aLaVista = cajas.filter(function (e) { var r = e.getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; });
+      if (aLaVista.some(function (e) { return !e.classList.contains('visto'); })) { todo(); document.documentElement.classList.remove('anim'); }
+    }, 2500);
+  })();
+</script>
+
+</body>
+</html>

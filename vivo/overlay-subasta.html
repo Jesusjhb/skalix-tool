@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Rey del trono</title>
+<!-- 25 nov 2026 · «Rey del trono» (subasta). Chucho aprobó rey-del-trono-v1.png y pidió las 3 como estilos; cada uno calcado midiendo la imagen.
+     estiloSubasta: 'tarjeta' (A, de fábrica) | 'barra' (B) | 'trono' (C).   piel: 'skalix' (de fábrica, es el diseño de ChatGPT) | 'ciudad' | 'battle' | 'bloques' | 'shooter'
+     (pieles.css: cambian COLORES, nunca el diseño; en este overlay van SIN paisaje; ?piel= manda sobre la config; online también por postMessage {config:{subasta:{piel}}}).
+     Cada estilo se dibuja en «unidades de imagen» (1 u = 1 px de la imagen de ChatGPT) y la página lo escala a TODO EL ANCHO de la ventana: al elegir el tamaño
+     de la fuente de navegador importa el ANCHO; el alto lo pone el contenido, anclado arriba (lo de abajo queda transparente).
+     Tamaños recomendados (ancho × alto):
+       tarjeta  420 × 780   (diseño 384 u, ×1,09)
+       barra   1300 × 260   (diseño 1150 u, ×1,13)
+       trono    900 × 820   (diseño 913 u,  ×0,99)
+     · Datos locales: GET /subasta/estado → { activa, rey:{nombre,foto,monedas}|null, siguientes:[{nombre,foto,monedas}] (hasta 3), terminaEn: epochMs|null, premio: texto|null, ganador:{nombre,foto,monedas}|null }.
+       EventSource('/subasta/eventos?avisos=1') → { tipo:'subasta', estado } y { tipo:'subasta-trono', rey, anterior } (cambió el rey: entrada corta con transform/opacity que termina quieta).
+     · Online (o.html): postMessage { subasta: estado } y { config: { subasta: { estiloSubasta, piel } } }. Si llega uno, se cierra el SSE y no se pide más por red;
+       sin servidor (404) se queda esperando el postMessage, sin reintentos ni errores. Online el cambio de rey se detecta comparando el rey de dos estados seguidos.
+     · Qué se dibuja: activa:false sin ganador → nada (lienzo transparente). activa:true → rey (foto con aro y corona, nombre, monedas), los siguientes (puestos 2 a 4; los que faltan quedan ocultos),
+       premio (si hay) y cuenta atrás (si hay terminaEn), y «Supera N para quitarle el trono». Sin rey → «Sé el primero en sentarte en el trono».
+       Con `ganador` (activa:false) → el ganador en dorado: aro, nombre y cifra de --p-oro, el reloj dice «Final» y el cartel «¡Ganó el trono con N!».
+     · Números con punto de miles (12.345.678): si no entran achican hasta ~40 %, nunca se cortan. Nombres largos: achican hasta ~70 %, después 2 líneas y recién ahí «…».
+     · Momento «nuevo rey»: el bloque del rey entra con transform/opacity (≈ 700 ms, una sola vez) y queda quieto. Sin animación con SKX.liviano ni prefers-reduced-motion.
+     · ?vista = datos de ejemplo QUIETOS, cero red (ni config, ni estado, ni SSE, ni _comun.js).   ?vista&demo = ejemplo en bucle para la vista previa de la app (cambia el rey, corre el reloj,
+       termina con ganador y vuelve a empezar).   ?estilo=, ?piel=, ?final=1, ?sinrey=1, ?sinpremio=1, ?fondo=verde para probar.   Config cada 5 s de /config-overlay?o=subasta.
+     · Rendimiento: en reposo 0 rAF, 0 animaciones y 0 filtros animados (los desenfoques del neón son SVG estáticos); solo transform/opacity. El reloj: 1 setTimeout por segundo y solo mientras corre.
+       _comun.js (si está) da SKX.liviano y SKX.oculto (pausa el reloj).
+     · Letra: Geist (local, fuentes/) y Poppins 800 de respaldo. Todos los colores salen de los --p-* (esta subasta solo usa violeta y dorado). -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+  --p-sobre-acento: #ffffff;   /* 2 dic: texto sobre el relleno del color (oscuro con colores claros) */
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<script src="colores-overlay.js"></script>   <!-- 2 dic: Color (window.SkalixColor) -->
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Geist", "Poppins", "Segoe UI", system-ui, sans-serif; color: var(--p-texto); }
+  #lienzo { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; padding: 24px; pointer-events: none; }
+  .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .est { position: relative; }
+  .ab { position: absolute; box-sizing: border-box; }
+  .pn { position: absolute; left: 0; top: 0; overflow: visible; }
+
+  /* contorno neón de los paneles: relleno + brillo interior + trazo; los desenfoques son estáticos */
+  .pn .pf { fill: url(#s-panel); }
+  .pn .pi { fill: none; stroke: var(--p-acento-2); stroke-width: 16; opacity: .3; filter: url(#s-bl10); }
+  .pn .po { fill: none; stroke: var(--p-borde); stroke-width: 7; opacity: .75; filter: url(#s-bl6); }
+  .pn .pc { fill: none; stroke: url(#s-borde); stroke-width: 3.2; }
+  .pn .pg { fill: none; stroke: url(#s-orob); stroke-width: 3.2; }
+  .pn .pgo { fill: none; stroke: url(#s-orob); stroke-width: 10; opacity: .3; filter: url(#s-bl6); }
+
+  .tb { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; font-weight: 800; line-height: 1.12; color: var(--p-texto); }
+  .tb.l { justify-content: flex-start; text-align: left; } .tb.r { justify-content: flex-end; text-align: right; }
+  .tb .tx { flex: none; }
+  .tb .tx.el { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  .tb .tx.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; flex: 0 1 auto; max-width: 100%; }
+  .tb.sb { font-weight: 700; } .tb.md { font-weight: 600; }
+  .sombra { text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+  .oro, .oro * { background: linear-gradient(180deg, var(--p-oro-claro) 0%, var(--p-oro) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  b.oro { font-weight: inherit; }
+  .gana .nmrey { color: var(--p-oro-claro); }
+
+  .lin { position: absolute; height: 2px; }
+  .vdiv { position: absolute; width: 2px; background: linear-gradient(180deg, rgba(var(--p-acento-2-rgb), 0), rgba(var(--p-acento-2-rgb), .9), rgba(var(--p-acento-2-rgb), 0)); }
+
+  /* cajas de vidrio oscuro con borde violeta */
+  .cj { position: absolute; box-sizing: border-box; border: 1.5px solid rgba(var(--p-acento-2-rgb), .6); background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .78), rgba(0,0,0,.55));
+    box-shadow: inset 0 0 12px rgba(var(--p-acento-rgb), .3), 0 0 6px rgba(var(--p-acento-rgb), .3); }
+  /* píldora violeta (monedas del rey y reloj) */
+  .pv { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 10px; border: 2.5px solid rgba(var(--p-acento-2-rgb), .95); border-radius: 999px; white-space: nowrap; font-weight: 800;
+    background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .6), rgba(0,0,0,.7)); box-shadow: 0 0 10px rgba(var(--p-acento-rgb), .75), inset 0 0 10px rgba(var(--p-acento-rgb), .4); }
+  .pv .mon, .pv .rel { flex: none; display: flex; } .pv svg { display: block; } .pv .v { flex: none; }
+  .pv.oroc .v { background: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .gana .pv.oroc { border-color: var(--p-oro); box-shadow: 0 0 6px rgba(var(--p-oro-rgb), .95), 0 0 18px rgba(var(--p-oro-rgb), .55), inset 0 0 12px rgba(var(--p-oro-rgb), .3); }
+  .pv.vacio { visibility: hidden; }
+  /* píldora con borde dorado (placas del trono) */
+  .pd { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 12px; border: 2.5px solid rgba(var(--p-oro-rgb), .85); border-radius: 26px; white-space: nowrap; font-weight: 800;
+    background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .92), rgba(0,0,0,.85)); box-shadow: 0 0 10px rgba(var(--p-oro-rgb), .35), inset 0 0 12px rgba(var(--p-acento-rgb), .45); }
+  .pd .mon { flex: none; display: flex; } .pd svg { display: block; }
+  .pd.oroc .v { background: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* foto del rey: aro dorado */
+  .av { position: absolute; box-sizing: border-box; border-radius: 50%; overflow: hidden; border: 5px solid var(--p-oro); background: linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2));
+    box-shadow: 0 0 10px rgba(var(--p-oro-rgb), .8), 0 0 22px rgba(var(--p-oro-rgb), .4), inset 0 0 8px rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--p-texto-2); }
+  .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .av.vacio { border-color: rgba(var(--p-oro-rgb), .45); box-shadow: none; opacity: .75; }
+  .gana .av { border-color: var(--p-oro-claro); box-shadow: 0 0 8px rgba(var(--p-oro-rgb), 1), 0 0 26px rgba(var(--p-oro-rgb), .7); }
+  .corona { position: absolute; z-index: 3; } .corona svg { display: block; }
+  .corona.vacia { opacity: .45; }
+  .vacio-t { opacity: .8; font-weight: 600; }
+
+  /* filas 2-4 */
+  .fila { position: absolute; box-sizing: border-box; border-radius: 22px; border: 1.5px solid rgba(var(--p-acento-2-rgb), .55); background: linear-gradient(180deg, rgba(var(--p-panel-rgb), .7), rgba(0,0,0,.5));
+    box-shadow: inset 0 0 10px rgba(var(--p-acento-rgb), .3); }
+  .fila.oc { visibility: hidden; }
+  .bd { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 9px; font-weight: 800; color: var(--p-panel-2); border: 1px solid rgba(0,0,0,.35);
+    background: linear-gradient(180deg, var(--p-oro-claro) 0%, var(--p-oro) 100%); box-shadow: 0 0 6px rgba(var(--p-oro-rgb), .45), inset 0 1px 0 rgba(255,255,255,.5); }
+  .bd.oc { visibility: hidden; }
+  .mn { position: absolute; display: flex; } .mn svg { display: block; } .mn.oc { visibility: hidden; }
+  .tb.oc { visibility: hidden; }
+
+  /* cartel «Supera N para quitarle el trono» (hexágono apuntado, borde dorado) */
+  .hx { position: absolute; } .hx svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  .hx .f { fill: url(#s-hexf); } .hx .b1 { fill: none; stroke: var(--p-oro); stroke-width: 3.4; stroke-linejoin: round; } .hx .b2 { fill: none; stroke: rgba(var(--p-acento-2-rgb), .7); stroke-width: 1.5; stroke-linejoin: round; }
+  .hx .go { fill: none; stroke: var(--p-oro); stroke-width: 9; opacity: .4; filter: url(#s-bl6); stroke-linejoin: round; }
+  .cl .ln, .co .ln { fill: none; stroke: var(--p-oro); stroke-width: 2.4; }
+  .gana .hx .b1 { stroke: var(--p-oro-claro); }
+
+  /* corona de oro llena */
+  .co .c1 { fill: url(#s-oro); stroke: rgba(0,0,0,.45); stroke-width: 1.4; stroke-linejoin: round; } .co .c2 { fill: var(--p-oro-claro); } .co .c3 { fill: var(--p-acento-claro); stroke: rgba(0,0,0,.4); stroke-width: .8; } .co .c4 { fill: none; stroke: var(--p-oro-claro); stroke-width: 1.6; opacity: .8; stroke-linecap: round; }
+  .lau .l { fill: url(#s-oro); } .lau .t { fill: none; stroke: var(--p-oro); stroke-width: 2.2; stroke-linecap: round; }
+
+  /* trono (estilo C) */
+  .arte { position: absolute; display: block; width: 722px; max-width: none; pointer-events: none; }
+  .tr .base { fill: url(#s-tbase); stroke: rgba(var(--p-acento-2-rgb), .9); stroke-width: 2.4; stroke-linejoin: round; }
+
+  /* nuevo rey: el bloque entra desde arriba y queda quieto (una sola vez, transform/opacity) */
+  @keyframes entra { 0% { opacity: 0; transform: translateY(-16px) scale(.94); } 100% { opacity: 1; transform: none; } }
+  @keyframes baja { 0% { opacity: 0; transform: translateY(-34px); } 70% { opacity: 1; transform: translateY(4px); } 100% { opacity: 1; transform: none; } }
+  .rey.nuevo .reyin { animation: entra .55s ease-out 1; }
+  .rey.nuevo .corona { animation: baja .7s ease-out 1; }
+  @media (prefers-reduced-motion: reduce) { .rey.nuevo .reyin, .rey.nuevo .corona { animation: none; } }
+  body.liviano .rey.nuevo .reyin, body.liviano .rey.nuevo .corona, body.vista .rey.nuevo .reyin, body.vista .rey.nuevo .corona { animation: none; }
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="s-panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-panel-1)" stop-opacity=".96"/><stop offset=".35" style="stop-color:var(--p-panel-2)" stop-opacity=".97"/><stop offset="1" style="stop-color:var(--p-panel-2)" stop-opacity=".97"/></linearGradient>
+  <linearGradient id="s-borde" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--p-acento-claro)"/><stop offset=".5" style="stop-color:var(--p-acento-2)"/><stop offset="1" style="stop-color:var(--p-acento-claro)"/></linearGradient>
+  <linearGradient id="s-orob" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--p-oro)" stop-opacity=".9"/><stop offset=".4" style="stop-color:var(--p-oro)" stop-opacity="0"/><stop offset=".65" style="stop-color:var(--p-oro)" stop-opacity="0"/><stop offset="1" style="stop-color:var(--p-oro)" stop-opacity=".9"/></linearGradient>
+  <linearGradient id="s-oro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-oro-claro)"/><stop offset="1" style="stop-color:var(--p-oro)"/></linearGradient>
+  <linearGradient id="s-moneda" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--p-oro-claro)"/><stop offset=".55" style="stop-color:var(--p-oro)"/><stop offset="1" style="stop-color:var(--p-oro)"/></linearGradient>
+  <linearGradient id="s-hexf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-acento-osc)" stop-opacity=".95"/><stop offset="1" style="stop-color:var(--p-panel-2)" stop-opacity=".98"/></linearGradient>
+  <linearGradient id="s-tbase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-panel-1)"/><stop offset="1" style="stop-color:var(--p-panel-2)"/></linearGradient>
+  <filter id="s-bl6" x="-15%" y="-40%" width="130%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="s-bl10" x="-15%" y="-40%" width="130%" height="180%"><feGaussianBlur stdDeviation="10"/></filter>
+</defs></svg>
+<div id="lienzo"></div>
+<script>
+(function () {
+  'use strict';
+  const ID = 'subasta';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista (sin bucle)
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  if (VISTA) document.body.classList.add('vista');
+
+  let LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV);
+  const oculto = () => (typeof window.__skxOculto === 'function' ? window.__skxOculto() : document.hidden);
+
+  // Estilos: origen (ox, oy) y tamaño (w, h) en unidades de imagen (1 u = 1 px de rey-del-trono-v1.png). Todo se escribe con las coordenadas de la imagen y se resta el origen.
+  const EST = {
+    tarjeta: { ox: 30,  oy: 86,  w: 336, h: 656 },
+    barra:   { ox: 410, oy: 62,  w: 1102, h: 165 },
+    trono:   { ox: 500, oy: 250, w: 865, h: 735 },
+  };
+  const DIS = { tarjeta: 336 + 48, barra: 1102 + 48, trono: 865 + 48 };
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { estiloSubasta: 'tarjeta', piel: 'skalix', colorJuego: '' };
+  // piel: ?piel= manda; si no, la clave `piel` de la config del overlay; si tampoco, skalix. Va en <html data-piel>; solo cambia colores.
+  // 2 dic: ahora es COLOR. El overlay queda siempre con data-piel="skalix" y SkalixColor (colores-overlay.js) pone los tokens: ?color=rrggbb > config colorJuego > ?piel= viejo > config piel vieja (traducidos con DE_PIEL).
+  const aplicarPiel = () => { document.documentElement.setAttribute('data-piel', 'skalix'); if (window.SkalixColor) SkalixColor.aplicar(SkalixColor.resolver(P, CFG)); };
+  aplicarPiel();
+  const FIJO = 1e12;                          // reloj de ?vista: congelado (terminaEn = FIJO + 130 s → «02:10»)
+  const ahora = () => (VISTA && !DEMO ? FIJO : Date.now());
+  let estilo = 'tarjeta', estado = null, firma = '', refs = null, ultimo = '', enLinea = false, es = null, cfgTimer = 0, relojT = 0, demoT = 0, reyAntes = null, tAnim = 0;
+
+  const lienzo = document.getElementById('lienzo');
+  const miles = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const estiloActual = () => { const q = P.get('estilo'); return EST[q] ? q : (EST[CFG.estiloSubasta] ? CFG.estiloSubasta : 'tarjeta'); };
+  const fmtReloj = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0'); };
+
+  // ---- piezas de dibujo (SVG planos y quietos) ----
+  const MONEDA = '<svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true"><circle cx="16" cy="16" r="14.6" fill="url(#s-moneda)" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><circle cx="16" cy="16" r="10.6" fill="none" style="stroke:var(--p-oro-claro)" stroke-width="1.5" opacity=".85"/><path d="M16 8.6l2.3 4.9 5.3.7-3.9 3.7.95 5.3L16 20.6l-4.65 2.6.95-5.3-3.9-3.7 5.3-.7z" style="fill:var(--p-oro-claro)" stroke="rgba(0,0,0,.3)" stroke-width=".8" stroke-linejoin="round"/></svg>';
+  const RELOJ = '<svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" style="stroke:var(--p-texto)" stroke-width="3"/><path d="M16 8v8.4l5.6 3.2" fill="none" style="stroke:var(--p-texto)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CORONA = '<svg class="co" viewBox="0 0 100 62" width="100%" height="100%" aria-hidden="true"><path class="c1" d="M7 54L0 15l27 19L50 3l23 31 27-19-7 39z"/><path class="c1" d="M7 54h86v7H7z"/><path class="c4" d="M12 46l-3-14M88 46l3-14"/><circle class="c2" cx="0" cy="15" r="4.2"/><circle class="c2" cx="50" cy="3" r="4.4"/><circle class="c2" cx="100" cy="15" r="4.2"/><circle class="c3" cx="50" cy="42" r="4.6"/><circle class="c3" cx="27" cy="46" r="3.6"/><circle class="c3" cx="73" cy="46" r="3.6"/></svg>';
+  // laurel: rama curva con hojas, generada con la curva (se espeja con scaleX(-1) para el otro lado)
+  const LAUREL = (() => {
+    let h = '<svg class="lau" viewBox="0 0 44 80" width="100%" height="100%" aria-hidden="true"><path class="t" d="M30 76Q6 54 12 4"/>';
+    for (let i = 0; i < 6; i++) {
+      const t = (i + .6) / 6.4, x = (1 - t) * (1 - t) * 30 + 2 * (1 - t) * t * 6 + t * t * 12, y = (1 - t) * (1 - t) * 76 + 2 * (1 - t) * t * 54 + t * t * 4, a = -28 - i * 5;
+      h += '<ellipse class="l" cx="' + (x - 6).toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="3.4" ry="8.6" transform="rotate(' + (a + 40) + ' ' + (x - 6).toFixed(1) + ' ' + y.toFixed(1) + ')"/>';
+      h += '<ellipse class="l" cx="' + (x + 6).toFixed(1) + '" cy="' + (y - 4).toFixed(1) + '" rx="3.4" ry="8.6" transform="rotate(' + (a + 120) + ' ' + (x + 6).toFixed(1) + ' ' + (y - 4).toFixed(1) + ')"/>';
+    }
+    return h + '</svg>';
+  })();
+
+  // ---- constructor posicionado ----
+  let OX = 0, OY = 0;
+  const caja = (par, cls, x0, y0, x1, y1, tag) => { const e = el(tag || 'div', cls); e.style.left = (x0 - OX) + 'px'; e.style.top = (y0 - OY) + 'px'; e.style.width = (x1 - x0) + 'px'; e.style.height = (y1 - y0) + 'px'; par.appendChild(e); return e; };
+  const texto = (par, cls, x0, y0, x1, y1, fs, t) => { const e = caja(par, 'tb ' + cls, x0, y0, x1, y1); e.style.fontSize = fs + 'px'; const s = el('span', 'tx'); if (t != null) s.textContent = t; e.appendChild(s); return s; };
+  const panelSvg = (w, h, d) => {
+    const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'pn'); s.setAttribute('width', w); s.setAttribute('height', h); s.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    s.innerHTML = '<defs><clipPath id="s-cp"><path d="' + d + '"/></clipPath></defs><path class="pf" d="' + d + '"/><g clip-path="url(#s-cp)"><path class="pi" d="' + d + '"/></g>'
+      + '<path class="po" d="' + d + '"/><path class="pgo" d="' + d + '"/><path class="pc" d="' + d + '"/><path class="pg" d="' + d + '"/>';
+    return s;
+  };
+  const rr = (x, y, w, h, r) => 'M' + (x + r) + ' ' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ' ' + y + ' ' + (x + w) + ' ' + (y + r) + 'V' + (y + h - r) + 'Q' + (x + w) + ' ' + (y + h) + ' ' + (x + w - r) + ' ' + (y + h) + 'H' + (x + r) + 'Q' + x + ' ' + (y + h) + ' ' + x + ' ' + (y + h - r) + 'V' + (y + r) + 'Q' + x + ' ' + y + ' ' + (x + r) + ' ' + y + 'Z';
+  function corona(par, x0, y0, x1, y1) { const c = caja(par, 'corona', x0, y0, x1, y1); c.innerHTML = CORONA; return c; }
+  function laurel(par, x0, y0, x1, y1, espejo) { const c = caja(par, 'ab lau-c', x0, y0, x1, y1); c.innerHTML = LAUREL; if (espejo) c.style.transform = 'scaleX(-1)'; return c; }
+  // moneda + cifra en píldora violeta (rey) o dorada (placa del trono)
+  function monedas(par, cls, x0, y0, x1, y1, fs) {
+    const p = caja(par, cls, x0, y0, x1, y1); p.style.fontSize = fs + 'px';
+    const m = el('span', 'mon'); m.style.width = m.style.height = Math.round((y1 - y0) * .72) + 'px'; m.innerHTML = MONEDA;
+    const v = el('span', 'v'); p.appendChild(m); p.appendChild(v); return { raiz: p, v };
+  }
+  function relojPil(par, x0, y0, x1, y1, fs) {
+    const p = caja(par, 'pv', x0, y0, x1, y1); p.style.fontSize = fs + 'px';
+    const r = el('span', 'rel'); r.style.width = r.style.height = Math.round((y1 - y0) * .5) + 'px'; r.innerHTML = RELOJ;
+    const v = el('span', 'v'); p.appendChild(r); p.appendChild(v); return { raiz: p, v };
+  }
+  function foto(par, x0, y0, x1, y1, bw) { const a = caja(par, 'av', x0, y0, x1, y1); a.style.borderWidth = bw + 'px'; a.style.fontSize = Math.round((y1 - y0) * .42) + 'px'; return a; }
+  // cartel hexagonal: texto «Supera N para quitarle el trono» (o el mensaje de sin rey / final)
+  function cartel(par, x0, y0, x1, y1, d, fs, dosLineas) {
+    const w = x1 - x0, h = y1 - y0, c = caja(par, 'hx', x0, y0, x1, y1), pts = (m) => [[d + m, m], [w - d - m, m], [w - m, h / 2], [w - d - m, h - m], [d + m, h - m], [m, h / 2]].map((p) => p.join(',')).join(' ');
+    c.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><polygon class="go" points="' + pts(2) + '"/><polygon class="f" points="' + pts(2) + '"/><polygon class="b1" points="' + pts(2) + '"/><polygon class="b2" points="' + pts(7) + '"/></svg>';
+    const t = texto(par, 'md', x0 + d + 8, y0, x1 - d - 8, y1, fs); t.parentNode.style.fontWeight = '700';
+    return { raiz: c, t, dos: !!dosLineas };
+  }
+  function fila(par, R, i, x0, y0, x1, y1, o) {
+    const f = caja(par, 'fila', x0, y0, x1, y1); f.style.borderRadius = o.r + 'px';
+    const b = caja(par, 'bd', o.bx0, y0 + o.by, o.bx1, y1 - o.by); b.style.fontSize = o.fsb + 'px'; b.textContent = String(i + 2);
+    const n = texto(par, 'sb l', o.nx0, y0, o.nx1, y1, o.fs);
+    const m = caja(par, 'mn', o.cx0, (y0 + y1) / 2 - o.cs / 2, o.cx0 + o.cs, (y0 + y1) / 2 + o.cs / 2); m.innerHTML = MONEDA;
+    const v = texto(par, 'sb r', o.vx0, y0, o.vx1, y1, o.fs);
+    R.fila[i] = { f, b, n, m, v };
+  }
+
+  // ---- estructura (solo se rehace si cambia el estilo o el cartel) ----
+  function armar(e) {
+    lienzo.textContent = ''; refs = null;
+    const D = EST[estilo]; OX = D.ox; OY = D.oy;
+    const st = el('div', 'est e-' + estilo); st.style.width = D.w + 'px'; st.style.height = D.h + 'px';
+    const R = { fila: [], premio: null, premioT: null, reloj: null, sup: null, nm: null, mon: null, av: null, corona: null };
+    const rey = el('div', 'ab rey'); rey.style.left = '0'; rey.style.top = '0'; rey.style.width = '0'; rey.style.height = '0';
+    const reyin = el('div', 'ab reyin'); reyin.style.left = '0'; reyin.style.top = '0'; reyin.style.width = '0'; reyin.style.height = '0'; rey.appendChild(reyin);
+    R.rey = rey;
+    const premio = (par, xc, yP, xa, ya, xb, yb, fsP, fsT, px0, px1) => {
+      R.premioP = texto(par, 'oro', px0, yP[0], px1, yP[1], fsP, 'PREMIO:'); R.premioT = texto(par, 'sb', xa, ya, xb, yb, fsT);
+      R.premioT.parentNode.dataset.dos = '1';
+    };
+    if (estilo === 'tarjeta') {
+      // ═ A · TARJETA (336 × 647 u) ═
+      st.appendChild(panelSvg(D.w, D.h, rr(0, 9, 336, 647, 26)));
+      caja(st, 'cj', 36, 100, 360, 212).style.borderRadius = '22px';
+      corona(st, 170, 87, 227, 122);
+      laurel(st, 64, 126, 104, 198, false); laurel(st, 294, 126, 334, 198, true);
+      texto(st, 'sombra', 100, 122, 300, 153, 30, 'REY DEL'); texto(st, 'oro', 85, 150, 315, 202, 54, 'TRONO');
+      caja(st, 'cj', 36, 214, 360, 374).style.borderRadius = '22px';
+      st.appendChild(rey);
+      R.av = foto(reyin, 45, 245, 162, 360, 5); R.corona = corona(reyin, 63, 207, 147, 255);
+      R.nm = texto(reyin, 'sombra nmrey', 170, 242, 352, 284, 33);
+      R.mon = monedas(reyin, 'pv oroc', 171, 290, 355, 342, 40);
+      caja(st, 'cj', 36, 377, 360, 458).style.borderRadius = '22px';
+      premio(st, 123, [388, 408], 46, 406, 202, 448, 19, 17, 46, 202);
+      caja(st, 'vdiv', 205, 392, 207, 444);
+      R.reloj = relojPil(st, 222, 392, 354, 442, 29);
+      const o = { r: 20, bx0: 56, bx1: 94, by: 3, fsb: 26, nx0: 112, nx1: 240, cx0: 251, cs: 25, vx0: 282, vx1: 342, fs: 22 };
+      fila(st, R, 0, 44, 476, 355, 516, o); fila(st, R, 1, 44, 527, 355, 567, o); fila(st, R, 2, 44, 577, 355, 617, o);
+      R.sup = cartel(st, 42, 639, 355, 722, 24, 28, true);
+    } else if (estilo === 'barra') {
+      // ═ B · BARRA (1102 × 165 u; el cartel cuelga de abajo) ═
+      st.appendChild(panelSvg(D.w, D.h - 12, rr(0, 0, 1102, 151, 26)));
+      corona(st, 482, 79, 526, 108);
+      texto(st, 'sombra', 440, 108, 568, 137, 26, 'REY DEL'); texto(st, 'oro', 422, 134, 588, 178, 41, 'TRONO');
+      caja(st, 'vdiv', 593, 84, 595, 184);
+      st.appendChild(rey);
+      R.av = foto(reyin, 622, 88, 723, 190, 4); R.corona = corona(reyin, 637, 64, 708, 102);
+      R.nm = texto(reyin, 'sombra nmrey', 736, 90, 878, 128, 29);
+      R.mon = monedas(reyin, 'pv oroc', 730, 134, 885, 173, 30);
+      caja(st, 'vdiv', 910, 84, 912, 184);
+      premio(st, 997, [90, 112], 928, 112, 1068, 156, 18, 17, 928, 1068);
+      caja(st, 'vdiv', 1079, 84, 1081, 184);
+      R.reloj = relojPil(st, 1097, 95, 1230, 148, 27);
+      caja(st, 'vdiv', 1244, 74, 1246, 184);
+      const o = { r: 14, bx0: 1267, bx1: 1293, by: 1, fsb: 17, nx0: 1307, nx1: 1408, cx0: 1417, cs: 19, vx0: 1440, vx1: 1488, fs: 15 };
+      fila(st, R, 0, 1262, 78, 1494, 106, o); fila(st, R, 1, 1262, 114, 1494, 142, o); fila(st, R, 2, 1262, 150, 1494, 178, o);
+      R.sup = cartel(st, 722, 187, 1215, 227, 20, 25, false);
+    } else {
+      // ═ C · TRONO (865 × 735 u) ═
+      // el trono es ARTE (img/subasta/trono.webp, de ChatGPT, violeta y dorado, NO cambia con la piel); todo lo demás va encima y sí sigue los tokens
+      const arte = caja(st, 'arte', 574, 250, 1296, 984, 'img'); arte.alt = ''; arte.src = 'img/subasta/trono.webp'; arte.style.height = 'auto'; arte.onerror = () => { arte.style.visibility = 'hidden'; };
+      // base del trono: vidrio oscuro con borde violeta, sostiene PREMIO | reloj
+      const tr = document.createElementNS(NS, 'svg'); tr.setAttribute('class', 'pn tr'); tr.setAttribute('width', D.w); tr.setAttribute('height', D.h); tr.setAttribute('viewBox', '0 0 ' + D.w + ' ' + D.h);
+      tr.innerHTML = '<g transform="translate(60,-10)"><path class="base" d="M130 482H620Q640 484 650 502L702 592H48L100 502Q110 484 130 482Z"/></g>';
+      st.appendChild(tr);
+      corona(st, 897, 253, 977, 303);
+      laurel(st, 783, 312, 825, 388, false); laurel(st, 1070, 312, 1112, 388, true);
+      texto(st, 'sombra', 850, 306, 1020, 342, 38, 'REY DEL'); texto(st, 'oro', 815, 338, 1055, 396, 62, 'TRONO');
+      st.appendChild(rey);
+      R.av = foto(reyin, 830, 446, 1042, 658, 6); R.corona = corona(reyin, 858, 388, 1006, 464);
+      const pl = caja(reyin, 'pd', 768, 607, 1103, 668); pl.style.borderRadius = '30px';
+      R.nm = texto(reyin, 'sombra nmrey', 800, 607, 1071, 668, 38);
+      R.mon = monedas(reyin, 'pd oroc', 789, 675, 1082, 731, 46);
+      premio(st, 813, [747, 771], 715, 768, 892, 820, 22, 21, 715, 892);
+      caja(st, 'vdiv', 935, 746, 937, 818);
+      R.reloj = relojPil(st, 977, 747, 1172, 812, 37);
+      // fichas más anchas, como en la imagen: «el_tano22» entra entero al 100 %
+      [0, 1, 2].forEach((i) => { const x = 500 + i * 292; fila(st, R, i, x, 830, x + 282, 907, { r: 28, bx0: x + 12, bx1: x + 46, by: 19, fsb: 26, nx0: x + 54, nx1: x + 176, cx0: x + 180, cs: 23, vx0: x + 206, vx1: x + 270, fs: 22 }); });
+      R.sup = cartel(st, 543, 908, 1322, 980, 36, 38, false);
+    }
+    refs = R; actualizar(e);
+    lienzo.appendChild(st);
+    ajustarTodo();
+  }
+
+  // achica hasta ~70 %; si no entra, 2 líneas con puntos suspensivos. Las cifras achican hasta ~40 % y nunca se cortan.
+  function ajustarTexto(s, num, una) {
+    s.style.fontSize = ''; s.style.lineHeight = ''; s.classList.remove('dos'); s.classList.remove('el');
+    const caja = s.parentNode; if (!caja.clientWidth) return;
+    if (caja.dataset.dos && !num) { s.classList.add('dos'); s.style.lineHeight = '1.08'; if (s.scrollHeight <= caja.clientHeight + 2) return; }
+    const f0 = parseFloat(getComputedStyle(caja).fontSize);
+    const cabe = () => (s.classList.contains('dos') ? s.scrollHeight <= caja.clientHeight + 2 : s.scrollWidth <= caja.clientWidth + 1);
+    if (cabe()) return;
+    const minK = num ? .4 : .7;
+    for (let k = .95; k >= minK - .001; k -= .05) { s.style.fontSize = (f0 * k) + 'px'; if (cabe()) return; }
+    if (num) return;
+    if (una) { s.classList.add('el'); return; }          // fichas de «los que siguen»: 1 sola línea, nunca se parte una palabra
+    s.classList.add('dos'); s.style.lineHeight = '1.05';
+  }
+  function ajustarPil(p) {
+    p.v.style.fontSize = '';
+    const f0 = parseFloat(getComputedStyle(p.raiz).fontSize), disp = () => p.raiz.scrollWidth <= p.raiz.clientWidth + 1;
+    for (let k = 1; k >= .39 && !disp(); k -= .05) p.v.style.fontSize = (f0 * k) + 'px';
+  }
+  function ajustarTodo() {
+    const R = refs; if (!R) return;
+    ajustarTexto(R.nm, false); ajustarPil(R.mon); ajustarPil(R.reloj);
+    if (R.premioT) ajustarTexto(R.premioT, false);
+    R.fila.forEach((f) => { ajustarTexto(f.n, false, true); ajustarTexto(f.v, true); });
+    ajustarTexto(R.sup.t, false);
+  }
+
+  // ---- lo que cambia con los datos ----
+  const letra = (n) => String(n || '?').charAt(0).toUpperCase();
+  function ponerFoto(av, p) {
+    av.textContent = '';
+    if (p && p.foto) { const im = el('img'); im.alt = ''; im.src = p.foto; im.onerror = () => { im.remove(); av.textContent = letra(p.nombre); }; av.appendChild(im); }
+    else if (p) av.textContent = letra(p.nombre);
+  }
+  function actualizar(e) {
+    const R = refs, fin = !e.activa, gan = e.ganador || null, rey = gan || e.rey, sin = !rey;
+    R.rey.classList.toggle('gana', !!gan);
+    // rey (o ganador): foto, corona, nombre y monedas
+    R.av.classList.toggle('vacio', sin); R.corona.classList.toggle('vacia', sin);
+    ponerFoto(R.av, rey);
+    R.nm.textContent = sin ? 'Trono vacío' : String(rey.nombre); R.nm.parentNode.classList.toggle('vacio-t', sin);
+    R.mon.v.textContent = sin ? '0' : miles(rey.monedas); R.mon.raiz.classList.toggle('vacio', sin);
+    // siguientes (puestos 2 a 4): los que faltan quedan ocultos
+    const sig = e.siguientes;
+    R.fila.forEach((f, i) => {
+      const p = sig[i], oc = !p;
+      [f.f, f.b, f.m].forEach((x) => x.classList.toggle('oc', oc)); f.n.parentNode.classList.toggle('oc', oc); f.v.parentNode.classList.toggle('oc', oc);
+      f.n.textContent = p ? String(p.nombre) : ''; f.v.textContent = p ? miles(p.monedas) : '';
+    });
+    // premio y reloj
+    const conPremio = !!e.premio;
+    R.premioP.parentNode.classList.toggle('oc', !conPremio); R.premioT.parentNode.classList.toggle('oc', !conPremio); R.premioT.textContent = conPremio ? String(e.premio) : '';
+    R.reloj.raiz.classList.toggle('vacio', !fin && e.terminaEn == null);
+    if (fin) R.reloj.v.textContent = 'Final'; else if (e.terminaEn != null) R.reloj.v.textContent = fmtReloj(Math.ceil((e.terminaEn - ahora()) / 1000));
+    // cartel
+    const T = R.sup.t, br = estilo === 'tarjeta';
+    if (gan) T.innerHTML = '¡Ganó el trono con <b class="oro">' + miles(gan.monedas) + '</b>!';
+    else if (sin) T.textContent = 'Sé el primero en sentarte en el trono';
+    else T.innerHTML = 'Supera <b class="oro">' + miles(rey.monedas) + '</b>' + (br ? '<br>' : ' ') + 'para quitarle el trono';
+    R.sup.raiz.parentNode && R.sup.raiz.classList.toggle('gana', !!gan);
+    if (lienzo.firstChild) ajustarTodo();
+    reloj(e);
+  }
+  // nuevo rey: entra una sola vez con transform/opacity y queda quieto
+  function animarRey() {
+    if (!refs || (VISTA && !SKX_MU) || liviano() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = Date.now(); if (t - tAnim < 800) return; tAnim = t;
+    const r = refs.rey; r.classList.remove('nuevo'); void r.offsetWidth; r.classList.add('nuevo');
+    clearTimeout(animarRey.t); animarRey.t = setTimeout(() => r.classList.remove('nuevo'), 900);
+  }
+
+  // 1 tick por segundo con setTimeout (no rAF); se detiene en 0:00, al terminar o si el overlay está oculto
+  function reloj(e) {
+    clearTimeout(relojT);
+    if (VISTA || DEMO || !e.activa || e.terminaEn == null || oculto()) return;
+    const resta = e.terminaEn - Date.now();
+    if (resta <= 0) { if (refs) refs.reloj.v.textContent = '00:00'; return; }
+    relojT = setTimeout(() => { if (!estado || estado !== e || !refs) return; refs.reloj.v.textContent = fmtReloj(Math.ceil((e.terminaEn - Date.now()) / 1000)); reloj(e); }, resta % 1000 || 1000);
+  }
+
+  // 16 dic 2026 · tarjeta 48 (medida fija por overlay): la página se acomoda a la ventana de la fuente de OBS y centra el estilo, sin agrandarlo para llenarla.
+  // VIEJA = la ventana recomendada de siempre de cada estilo (con ella se ve igual que antes); FIJA = la medida fija nueva (Barra 1300 × 260; Tarjeta y Trono 900 × 820).
+  const VIEJA = { tarjeta: [420, 780], barra: [1300, 260], trono: [900, 820] }, FIJA = { tarjeta: [900, 820], barra: [1300, 260], trono: [900, 820] };
+  function ajustar() {
+    const W = innerWidth, H = innerHeight; if (!W || !H) return;
+    const v = VIEJA[estilo], f = FIJA[estilo], dw = DIS[estilo], base = v[0] / dw, dh = v[1] / base;   // dh = alto de diseño (u) del estilo
+    const k = Math.min(W / dw, H / dh, base * Math.max(1, Math.min(W / v[0], H / v[1]), Math.min(W / f[0], H / f[1])));   // nunca más grande que su tamaño natural (× lo que el streamer agrande la ventana vieja o la fija)
+    lienzo.style.width = dw + 'px';
+    lienzo.style.transform = 'translate(' + ((W - dw * k) / 2) + 'px, ' + Math.max(0, (H - dh * k) / 2) + 'px) scale(' + k + ')';
+  }
+
+  function pintar() {
+    const nuevoEstilo = estiloActual();
+    document.body.classList.toggle('liviano', !!liviano());
+    // sin subasta (no activa y sin ganador): lienzo transparente
+    if (!estado || (!estado.activa && !estado.ganador)) { lienzo.textContent = ''; refs = null; firma = ''; reyAntes = null; return; }
+    const e = estado, quien = (e.ganador || e.rey), nom = quien ? quien.nombre : null;
+    estilo = nuevoEstilo; ajustar();
+    const cambio = reyAntes !== null && nom !== reyAntes && nom != null;
+    if (nuevoEstilo !== firma || !refs) { firma = nuevoEstilo; armar(e); } else actualizar(e);
+    if (cambio) animarRey();
+    reyAntes = nom;
+  }
+
+  // ---- datos ----
+  const persona = (p) => (p && typeof p === 'object' && p.nombre != null ? { nombre: String(p.nombre), foto: p.foto ? String(p.foto) : '', monedas: Math.max(0, Number(p.monedas) || 0) } : null);
+  function limpiar(x) {
+    if (!x || typeof x !== 'object') return null;
+    return { activa: !!x.activa, rey: persona(x.rey), siguientes: (Array.isArray(x.siguientes) ? x.siguientes : []).slice(0, 3).map(persona).filter(Boolean), terminaEn: x.terminaEn != null && isFinite(x.terminaEn) ? Number(x.terminaEn) : null, premio: x.premio ? String(x.premio) : null, ganador: persona(x.ganador) };
+  }
+  function poner(x) {
+    const e = limpiar(x); if (!e) return;
+    const k = JSON.stringify(e) + estiloActual(); if (k === ultimo) return;
+    ultimo = k; estado = e; pintar();
+  }
+  function recargar() {
+    if (enLinea) return;
+    fetch('/subasta/estado', { cache: 'no-store' }).then((r) => { if (r.status === 404) { enLinea = true; cerrarRed(); return null; } return r.json(); })
+      .then((j) => { if (j && !enLinea) poner(j); }).catch(() => { });
+  }
+  function cerrarRed() { if (es) { es.close(); es = null; } clearInterval(cfgTimer); }
+  function avisos() {
+    es = new EventSource('/subasta/eventos?avisos=1');
+    es.onmessage = (ev) => {
+      let d; try { d = JSON.parse(ev.data); } catch { return; }
+      if (d && d.tipo === 'subasta' && d.estado) poner(d.estado);
+      else if (d && d.tipo === 'subasta-trono' && estado) { const r = persona(d.rey); if (r) { animarRey(); poner(Object.assign({}, estado, { activa: true, rey: r })); reyAntes = r.nombre; recargar(); } }
+    };
+    es.onopen = recargar;
+  }
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : c;
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    const antes = estiloActual();
+    if (typeof m.estiloSubasta === 'string' && EST[m.estiloSubasta]) CFG.estiloSubasta = m.estiloSubasta;
+    if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0) { CFG.piel = m.piel; aplicarPiel(); }
+    if (typeof m.colorJuego === 'string') { CFG.colorJuego = String(m.colorJuego).replace(/[^#0-9a-fA-F]/g, '').slice(0, 7).toLowerCase(); aplicarPiel(); }   // 2 dic: color (postMessage y config)
+    if (estiloActual() !== antes && estado) { ultimo = ''; pintar(); }
+  }
+
+  // datos de ejemplo (los de la imagen): sofi.plays 2.450 en el trono; el_tano22 1.900, mili.costa 1.200, valen_xd 650
+  const F = { sofi: 'img/juega-demo/sofi.webp', tano: 'img/juega-demo/tano.webp', mili: 'img/juega-demo/mili.webp', valen: 'img/juega-demo/valen.webp', nico: 'img/juega-demo/nico.webp' };
+  const PER = [['sofi.plays', 'sofi', 2450], ['el_tano22', 'tano', 1900], ['mili.costa', 'mili', 1200], ['valen_xd', 'valen', 650]];
+  const fp = (a) => ({ nombre: a[0], foto: F[a[1]], monedas: a[2] });
+  function demoEstado() {
+    const pre = P.has('sinpremio') ? null : 'Elige el próximo mapa', fin = P.get('final');
+    let e = { activa: true, rey: fp(PER[0]), siguientes: PER.slice(1).map(fp), terminaEn: FIJO + 130000, premio: pre, ganador: null };
+    if (P.has('sinrey')) e = Object.assign(e, { rey: null, siguientes: [] });
+    if (fin) e = Object.assign(e, { activa: false, terminaEn: null, ganador: fp(PER[0]) });
+    return e;
+  }
+  // ?vista&demo: bucle (cada 6 s alguien supera al rey, 30 s de reloj, 6 s de final con ganador y vuelve a empezar). 1 tick por segundo con setTimeout; solo en la vista previa.
+  function bucleDemo() {
+    let t = 0; const T = 30, FINAL = 6;
+    const orden = [['sofi.plays', 'sofi'], ['el_tano22', 'tano'], ['mili.costa', 'mili'], ['valen_xd', 'valen'], ['sofi.plays', 'sofi']];
+    const paso = () => {
+      clearTimeout(demoT);
+      const k = t % (T + FINAL), ronda = Math.floor(k / 6), tope = Math.min(ronda, 4);
+      let monto = 900, lista = [];
+      if (k < T) {
+        // el rey de la ronda y los demás con cifras menores
+        const rey = orden[tope], resto = orden.slice(0, 4).filter((o) => o[0] !== rey[0]);
+        monto = 1200 + ronda * 450;
+        lista = [rey].concat(resto).map((o, i) => ({ nombre: o[0], foto: F[o[1]], monedas: Math.max(150, Math.round(monto * (1 - i * .27) / 10) * 10) }));
+      } else {
+        const rey = orden[4]; monto = 1200 + 4 * 450;
+        lista = [rey].concat(orden.slice(1, 4)).map((o, i) => ({ nombre: o[0], foto: F[o[1]], monedas: Math.round(monto * (1 - i * .27) / 10) * 10 }));
+      }
+      const e = { activa: k < T, rey: lista[0], siguientes: lista.slice(1), terminaEn: k < T ? Date.now() + (T - k) * 1000 : null, premio: P.has('sinpremio') ? null : 'Elige el próximo mapa', ganador: k < T ? null : lista[0] };
+      poner(e); t++;
+      if (!oculto()) demoT = setTimeout(paso, 1000);
+    };
+    paso();
+    addEventListener('skx-oculto', () => { if (!oculto()) paso(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) paso(); });
+  }
+
+  addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.config) tomarConfig(d.config);
+    if (d.subasta) { enLinea = true; cerrarRed(); poner(d.subasta); }
+  });
+  addEventListener('resize', () => { if (estado && refs) ajustar(); });
+  addEventListener('skx-liviano', () => { if (estado) pintar(); });
+  addEventListener('skx-oculto', () => { if (estado && refs) reloj(estado); });
+  document.addEventListener('visibilitychange', () => { if (estado && refs) { if (!document.hidden && estado.terminaEn != null && estado.activa) refs.reloj.v.textContent = fmtReloj(Math.ceil((estado.terminaEn - ahora()) / 1000)); reloj(estado); } });
+
+  const arrancar = () => {
+    if (VISTA) {
+      if (DEMO) bucleDemo(); else {
+        poner(demoEstado());
+        let kEj = 0;   // 9 dic 2026 · tarjeta 402: el evento de ejemplo cambia el rey (entra con su animación; sin la clase «vista» el resto también se mueve)
+        skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { const e = demoEstado(), o = [PER[1], PER[0], PER[2], PER[3]]; kEj++; const l = o.map(fp); l[0].monedas = 2450 + 400 * kEj; e.rey = l[0]; e.siguientes = l.slice(1); if (!SKX_QUIETO) document.body.classList.remove('vista'); poner(e); }, ms: 1200 });
+      }
+      return;
+    }
+    if (DEMO) { bucleDemo(); return; }
+    recargar(); avisos();
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    cfg(); cfgTimer = setInterval(cfg, 5000);
+  };
+  const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  if (VISTA) fin();                                   // ?vista: cero red, sin _comun.js
+  else { const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin; document.head.appendChild(s); }
+})();
+</script>
+</body>
+</html>

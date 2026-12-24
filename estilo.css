@@ -1,0 +1,165 @@
+/* =====================================================================
+   Skalix Tool · estilo compartido de las páginas internas (11 nov 2026)
+   Sistema de diseño Skalix aprobado: Unbounded (títulos y números), Geist
+   (interfaz) y Geist Mono; negro con UNA gota de violeta (#9500ff).
+   Es lo mismo que trae inline el inicio (index.html): si cambias algo común
+   (menú, botones, pie, preguntas), cámbialo en los dos hasta que el inicio
+   también use este archivo.
+   ===================================================================== */
+@font-face { font-family: "Unbounded"; src: url("/fuentes/Unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("/fuentes/Geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/fuentes/GeistMono-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --bg-000: #08060f; --bg-100: #0e0b16; --bg-200: #15121f; --bg-300: #1e1a2a; --bg-400: #28233a;
+  --line-100: rgba(255, 255, 255, .08); --line-200: rgba(255, 255, 255, .14);
+  --text-100: #f6f4fa; --text-200: #c2bccd; --text-300: #948ea2;
+  --accent: #9500ff; --accent-hover: #a01aff; --accent-pressed: #7a00d4; --accent-text: #c08cff;
+  --accent-soft: rgba(149, 0, 255, .16); --accent-line: rgba(177, 68, 255, .55);
+  --focus: #c08cff;
+  --success: #2fcf94; --warning: #ffc53d;
+  --display: "Unbounded", "Geist", system-ui, sans-serif;
+  --sans: "Geist", "Segoe UI", system-ui, sans-serif;
+  --mono: "Geist Mono", Consolas, monospace;
+  --curva: cubic-bezier(.2, 0, 0, 1);
+  --shadow-raised: 0 12px 32px -8px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
+  --glow-accent: 0 8px 28px -6px rgba(149, 0, 255, .65);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 96px; scroll-behavior: smooth;
+       /* 12 nov (Chucho): sin barra de scroll a la vista; la rueda va suave con /suave.js */
+       scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg-000); color: var(--text-100); font: 400 16px/1.6 var(--sans);
+       -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.saltar { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 14px; border-radius: 10px;
+          background: var(--bg-300); color: var(--text-100); font: 600 14px/1 var(--sans); }
+.saltar:focus { top: 16px; }
+
+/* ---------- botones ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px;
+       font: 600 15px/1 var(--sans); white-space: nowrap; cursor: pointer;
+       transition: background-color 120ms var(--curva), box-shadow 120ms var(--curva), transform 120ms var(--curva); }
+.btn-1 { background: var(--accent); color: #fff; box-shadow: var(--glow-accent); }
+.btn-1:hover { background: var(--accent-hover); }
+.btn-1:active { background: var(--accent-pressed); transform: translateY(1px); }
+.enlace { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font: 600 15px/1 var(--sans); color: var(--accent-text); }
+.enlace:hover { color: var(--text-100); }
+
+/* ---------- menú en píldora ---------- */
+.menu { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 60;
+        width: min(960px, calc(100% - 32px)); height: 56px; padding: 0 9px 0 28px;
+        display: flex; align-items: center; gap: 24px; border-radius: 999px;
+        background: rgba(14, 11, 22, .72); border: 1px solid var(--line-100);
+        -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+        box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .8); }
+.marca { font: 600 20px/1 var(--display); letter-spacing: -.02em; color: var(--text-100); }
+/* 14 nov 2026: el logo mide 20 px de alto; la zona de clic suma 6 px arriba y abajo, sin cambiar cómo se ve */
+a.marca { position: relative; }
+a.marca::after { content: ""; position: absolute; inset: -6px -4px; }
+.marca img { display: block; height: 30px; width: auto; }   /* 9 dic: el logo aprobado (2 dic) en lugar de la palabra */
+.menu-links { display: flex; gap: 8px; margin-inline: auto; }
+.menu-links a { padding: 8px 14px; border-radius: 10px; font: 500 15px/1 var(--sans); color: var(--text-200);
+                transition: color 120ms var(--curva), background-color 120ms var(--curva); }
+.menu-links a:hover, .menu-links a[aria-current="page"] { color: var(--text-100); background: rgba(255, 255, 255, .05); }
+.menu .btn-1 { height: 38px; padding: 0 18px; box-shadow: none; }
+
+/* ---------- piezas comunes ---------- */
+.insignia { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 22px; border-radius: 999px;
+            border: 1px solid var(--accent-line); background: rgba(149, 0, 255, .06);
+            font: 500 16px/1 var(--sans); color: var(--text-100); white-space: nowrap; }
+.insignia i { width: 3px; height: 3px; border-radius: 50%; background: var(--text-300); }
+.seccion { position: relative; padding: clamp(96px, 11vw, 144px) 24px 0; }
+.ancho { max-width: 1200px; margin-inline: auto; }
+.ceja { display: block; font: 600 13px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--text-300); }
+.seccion h2 { margin: 14px 0 0; font: 600 clamp(30px, 4.3vw, 56px)/1.05 var(--display); letter-spacing: -.03em; color: var(--text-100); text-wrap: balance; }
+.seccion .intro { margin: 18px 0 0; max-width: 62ch; font-size: 18px; line-height: 1.55; color: var(--text-200); text-wrap: pretty; }
+.centro { text-align: center; }
+.centro .intro { margin-inline: auto; }
+.panel { position: relative; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .14); }
+.tarj { border-radius: 16px; background: var(--bg-200); border: 1px solid var(--line-100); box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 18px 40px -24px rgba(0, 0, 0, .8); }
+.letra-chica { margin: 14px 0 0 3px; font: 400 16px/1.4 var(--sans); color: var(--text-300); }
+/* ⛔ La página es color-scheme: dark y los overlays no declaran ninguno: sin esto el
+   navegador les pinta un fondo blanco opaco. */
+iframe.overlay { color-scheme: light; border: 0; background: transparent; }
+
+/* revelado al bajar: solo si el JS confirma que anda */
+.anim .rev { opacity: 0; transform: translateY(18px); transition: opacity 600ms var(--curva), transform 600ms var(--curva); }
+.anim .rev.visto { opacity: 1; transform: none; }
+/* ⛔ Las portadas no tienen entrada (12 nov 2026, revisión UX): el título, la bajada y los botones se
+   pintan en el primer cuadro. Antes arrancaban transparentes y el botón se veía recién a ~0,8 s.
+   Un movimiento al abrir puede ir encima, pero nunca esconder lo primero que se ve. */
+
+/* ---------- dos columnas y preguntas ---------- */
+.dos-col { display: grid; grid-template-columns: minmax(0, 420fr) minmax(0, 700fr); gap: 56px; align-items: start; }
+.dos-col h2 { font-size: clamp(28px, 3.3vw, 44px); }
+.preguntas { display: grid; gap: 12px; }
+.preguntas details { border-radius: 14px; background: var(--bg-200); border: 1px solid var(--line-100); transition: border-color 200ms var(--curva); }
+.preguntas details[open] { border-color: var(--line-200); }
+.preguntas summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 24px;
+                     font: 600 17px/1.35 var(--sans); color: var(--text-100); }
+.preguntas summary::-webkit-details-marker { display: none; }
+.preguntas summary svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--text-200); stroke-width: 2; stroke-linecap: round; transition: transform 200ms var(--curva); }
+.preguntas details[open] summary svg { transform: rotate(45deg); }
+.preguntas details p { margin: 0; padding: 0 24px 22px; font-size: 16px; line-height: 1.6; color: var(--text-200); }
+
+/* ---------- cierre ---------- */
+.cierre { max-width: 1160px; margin-inline: auto; padding: 64px 32px 60px; text-align: center; overflow: hidden; }
+.cierre::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 70%; height: 2px; transform: translateX(-50%);
+                 background: linear-gradient(90deg, transparent, rgba(190, 120, 255, .9), transparent); box-shadow: 0 0 30px 6px rgba(149, 0, 255, .5); }
+.cierre::before { content: ""; position: absolute; left: 50%; bottom: -120px; width: 90%; height: 260px; transform: translateX(-50%);
+                  background: radial-gradient(closest-side, rgba(149, 0, 255, .32), transparent); pointer-events: none; }
+.cierre h2 { margin: 0 !important; position: relative; }
+.cierre p { position: relative; margin: 18px auto 0; max-width: 60ch; font-size: 18px; color: var(--text-200); }
+.cierre .acciones { position: relative; margin-top: 30px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 28px; }
+.cierre .btn-1 { height: 58px; padding: 0 32px; font-size: 19px; }
+.cierre .letra-chica { position: relative; margin: 14px auto 0; font-size: 15px; }
+
+/* ---------- pie ---------- */
+.pie { padding: 96px 24px 32px; }
+.pie-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); gap: 32px; }
+.pie-cols h2, .pie-cols h4 { margin: 0 0 14px; font: 600 15px/1 var(--sans); color: var(--text-100); }
+.pie-cols a { display: block; padding: 5px 0; font-size: 15px; color: var(--text-300); transition: color 120ms var(--curva); }
+.pie-cols a:hover { color: var(--text-100); }
+.pie-cols p { margin: 0; max-width: 34ch; font-size: 15px; line-height: 1.55; color: var(--text-300); }
+.pie-cols a.marca { display: inline-block; padding: 0; margin-bottom: 14px; font-size: 22px; color: var(--text-100); }
+.pie-cols a.marca img { height: 40px; }
+.firma { margin-top: 56px; container-type: inline-size; }
+/* ⛔ Con contorno (text-stroke) Unbounded muestra los cruces internos de K, A y X: va con relleno degradado. */
+.firma b { display: block; font: 600 11.2cqi/1 var(--display); letter-spacing: -.02em; white-space: nowrap; text-align: center;
+           color: transparent; background: linear-gradient(180deg, rgba(190, 140, 255, .26), rgba(190, 140, 255, .03) 92%);
+           -webkit-background-clip: text; background-clip: text; user-select: none; }
+.pie-abajo { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13.5px; color: var(--text-300); }
+.pie-abajo .mono { margin-left: auto; font-family: var(--mono); }
+.aviso-epic { margin: 14px 0 0; font-size: 12px; line-height: 1.55; color: var(--text-300); opacity: .8; max-width: 80ch; }
+
+@media (max-width: 980px) {
+  .menu-links { display: none; }
+  .menu { justify-content: space-between; }
+  .dos-col { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .pie-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pie-cols > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .menu { padding-left: 20px; }
+  .seccion { padding-inline: 16px; }
+  .insignia { height: 34px; padding: 0 14px; font-size: 13.5px; gap: 8px; }
+  .cierre { padding: 44px 18px 48px; }
+  .cierre .btn-1 { width: 100%; }
+  .pie { padding-top: 72px; }
+}
+
+/* lote 2 (21 dic 2026): franja del botón de arrepentimiento (Res. 424/2020) y enlaces del pie con 44 px en celular (M13) */
+@media (max-width: 640px) { .pie-cols a:not(.marca) { display: flex; align-items: center; min-height: 44px; } }
+
+/* arrepentimiento (21 dic 2026): franja del botón de arrepentimiento (Res. 424/2020), 44 px */
+.arrep { max-width: 1200px; margin: 56px auto 0; padding: 0 24px; display: flex; justify-content: center; }
+.arrep-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 10px; border: 1px solid rgba(177, 68, 255, .55);
+             background: rgba(149, 0, 255, .12); color: #f6f4fa; font: 600 15px/1 "Geist", "Segoe UI", system-ui, sans-serif; text-decoration: none; }
+.arrep-btn:hover { background: rgba(149, 0, 255, .22); }

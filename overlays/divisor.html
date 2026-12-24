@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Divisor · Skalix</title>
+<!-- 18 nov 2026 · Paquete Neón · Miami (Overlays). Pedido de Chucho: «hagamos otro que sea de división… para TikTok… entre
+     el juego y la cámara». Fuente de navegador del tamaño de TODA la escena vertical (1080 × 1920): una franja de lado a
+     lado con atardecer, sol a rayas y palmeras que separa el juego (arriba) de la cámara (abajo). Se puede subir, bajar y
+     hacer más alta o más fina. Con cada regalo dice «¡Gracias, fulano!» y llueve plata por toda la pantalla (el billete es inventado:
+     «Banco de la Costa»; ⛔ nada de un juego: ni logo, ni nombre, ni personajes).
+       ?demo          regalos inventados (vista previa)        ?vista   vista previa de la app (postMessage {config} y {evento})
+       ?fondo=verde   fondo verde, para usarlo sin OBS
+     18 nov (2) · estilo «premium» (por defecto): la misma cápsula de atardecer de la referencia (arte/barra-premium.webp, de
+     ChatGPT, sin logo ni personajes) estirada de lado a lado; el texto o tu logo van en la cápsula oscura.
+     Ajustes (config-overlays.js → 'divisor'): estiloDivisor premium | atardecer | noche · posDivisor (0–100, % de la altura donde va
+     el centro de la franja) · altoDivisor (px sobre 1920) · textoDivisor (tu @ o una frase) · regalosDivisor (sí/no) ·
+     logo (una imagen de «Tus imágenes», en el medio sobre el sol; con logo no se muestra el texto, salvo el «¡Gracias!».
+     La sube cada streamer bajo su responsabilidad. ⛔ Skalix nunca pone ni sugiere el logo oficial de un juego).
+     Abajo, en vertical, TikTok tapa ~30 % con comentarios y botones: la franja va bien entre el 35 % y el 65 %. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00ff00; }
+  .franja { position: absolute; left: 0; right: 0; overflow: visible; }
+  .franja svg.f { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+  .txt { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; pointer-events: none;
+    font-family: "Anton", "Segoe UI", sans-serif; color: #fff; line-height: 1.05; }   /* 18 nov · Chucho eligió Anton */
+  .txt .a { display: inline-block; font-size: 64px; letter-spacing: .02em; transform-origin: center; }
+  .txt .b { display: block; margin-top: 6px; font-size: 30px; }
+  .t-atardecer .txt .a { -webkit-text-stroke: 10px #3a0a3d; paint-order: stroke fill; text-shadow: 0 6px 0 #3a0a3d; }
+  .t-atardecer .txt .b { color: #3a0a3d; text-shadow: 0 2px 0 rgba(255,255,255,.35); }
+  .t-noche .txt .a { color: #f2fffe; text-shadow: 0 0 4px #fff, 0 0 14px #ff4fb3, 0 0 30px rgba(255,31,158,.9); }
+  .t-noche .txt .b { color: #bff7ff; text-shadow: 0 0 10px rgba(63,230,255,.9); }
+  .t-premium .franja { background: url(arte/barra-premium.webp) 0 0 / 100% 100% no-repeat; }
+  .t-premium .txt { top: 50% !important; }
+  .t-premium .txt .a { color: #f1e9ff; text-shadow: 0 3px 0 rgba(0,0,0,.6), 0 0 16px rgba(190,120,255,.55); }
+  .t-premium .txt .b { color: #ffd76a; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+  .logo { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); object-fit: contain; display: none; pointer-events: none;
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); transition: opacity .35s; }
+  .logo.si { display: block; }
+  .logo.oculto { opacity: 0; }
+  .capa { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  /* 23 nov · sin filter ni will-change por billete: la sombra y la luz vienen horneadas en la imagen (ver hornear) */
+  .capa img { position: absolute; left: 0; top: 0; }
+  /* 18 nov · Chucho: palmeras que rebotan */
+  .palma { transform-box: fill-box; transform-origin: 50% 100%; animation: mece 3.4s ease-in-out infinite; }
+  .palma.b { animation-duration: 4.1s; animation-delay: -1.6s; }
+  @keyframes mece {
+    0% { transform: rotate(-6deg) scale(1, 1); }
+    30% { transform: rotate(7deg) scale(1.02, .96); }
+    38% { transform: rotate(4deg) scale(.99, 1.03); }
+    46% { transform: rotate(6deg) scale(1, 1); }
+    80% { transform: rotate(-7deg) scale(1.02, .96); }
+    88% { transform: rotate(-4deg) scale(.99, 1.03); }
+    100% { transform: rotate(-6deg) scale(1, 1); }
+  }
+  .reflejo { animation: reflejo 2.6s ease-in-out infinite alternate; }
+  .reflejo.b { animation-delay: -1.3s; }
+  @keyframes reflejo { from { opacity: .25; } to { opacity: .85; } }
+  .brillo { animation: brillo 8s ease-in-out infinite; }
+  @keyframes brillo { 0%, 72% { transform: translateX(-400px) skewX(-20deg); opacity: 0; } 78% { opacity: .9; } 100% { transform: translateX(1300px) skewX(-20deg); opacity: 0; } }
+  .golpe { animation: golpe .6s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes golpe { 0% { transform: translate(-50%, -50%) scale(.6); opacity: 0; } 60% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; } 100% { transform: translate(-50%, -50%); } }
+  /* 25 nov · ola 4 · miniatura (?vista): palmeras, reflejos y brillo parados (el brillo, que sin animación quedaría a la vista, se esconde) */
+  body.congelada .palma, body.congelada .reflejo, body.congelada .brillo, body.congelada .golpe { animation: none !important; }
+  body.congelada .franja { z-index: 2; }   /* los billetes quietos pasan por DETRÁS de la franja: no tapan el texto */
+  body.congelada .reflejo { opacity: .6; } body.congelada .brillo { display: none; }
+  .capa img.fijo { transform-origin: 50% 50%; }
+  @media (prefers-reduced-motion: reduce) { .palma, .reflejo, .brillo, .golpe { animation: none !important; } .capa { display: none; } }
+</style>
+</head>
+<body>
+<div class="franja" id="franja"><svg class="f" id="svg" aria-hidden="true"></svg><img class="logo" id="logo" alt=""><div class="txt" id="txt"><span class="a"></span><span class="b"></span></div></div>
+<div class="capa" id="capa"></div>
+<script src="_comun.js"></script>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+(() => {
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  const DEMO = P.has('demo'), VISTA = P.has('vista'), ID = P.get('o') || 'divisor';
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let congelada = VISTA && !DEMO;   // 25 nov · ola 4: miniatura quieta y llena (ver vistaLlena)
+  const CFG = { estiloDivisor: P.get('estilo') || 'premium', posDivisor: Number(P.get('pos')) || 50, altoDivisor: Number(P.get('alto')) || 220,
+    textoDivisor: P.get('texto') || '', regalosDivisor: P.get('regalos') !== '0', logo: '' };
+  const logoValido = (u) => typeof u === 'string' && /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/skalix-imagenes\/[a-f0-9]{24}\/[a-f0-9]{16}\.(png|webp|gif|jpg)$/.test(u);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, at, padre) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (padre) padre.appendChild(e); return e; };
+  const $ = (s) => document.querySelector(s);
+
+  function palmera(g, x, base, alto, lado, color, clase) {
+    const p = el('g', { class: 'palma' + (clase || '') }, g);
+    const cx = x + lado * alto * .16, cy = base - alto;
+    el('path', { d: `M${x} ${base} C${x + lado * alto * .02} ${base - alto * .45} ${x + lado * alto * .12} ${base - alto * .8} ${cx} ${cy}`, stroke: color, 'stroke-width': alto * .05, fill: 'none', 'stroke-linecap': 'round' }, p);
+    for (const gr of [-172, -146, -120, -92, -62, -34, -10, 12]) {
+      const a = gr * Math.PI / 180, L = alto * (.44 + .1 * Math.cos(a * 2)), cae = alto * .17;
+      const tx = cx + Math.cos(a) * L, ty = cy + Math.sin(a) * L * .55 + cae;
+      const mx = cx + Math.cos(a) * L * .55, my = cy + Math.sin(a) * L * .55 - alto * .05;
+      const nx = -Math.sin(a) * alto * .085, ny = Math.cos(a) * alto * .085;
+      el('path', { d: `M${cx} ${cy} Q${mx + nx} ${my + ny} ${tx} ${ty} Q${mx - nx * .7} ${my - ny * .7 + alto * .02} ${cx} ${cy}Z`, fill: color }, p);
+    }
+    // cocos
+    el('circle', { cx: cx - lado * 3, cy: cy + alto * .04, r: alto * .028, fill: color }, p);
+    el('circle', { cx: cx + lado * 4, cy: cy + alto * .06, r: alto * .024, fill: color }, p);
+  }
+  function sol(g, d, cx, cy, r, colores) {
+    const lg = el('linearGradient', { id: 'gsol', x1: 0, y1: 0, x2: 0, y2: 1 }, d);
+    colores.forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, lg));
+    const cp = el('clipPath', { id: 'rayas' }, d);
+    const y0 = cy - r * .35;
+    el('rect', { x: cx - r, y: cy - r, width: 2 * r, height: y0 - (cy - r) }, cp);
+    let y = y0;
+    for (let i = 0; i < 12 && y < cy; i++) { const hueco = 2.5 + i * 2, banda = Math.max(3, 10 - i * 1.5); y += hueco; el('rect', { x: cx - r, y, width: 2 * r, height: banda }, cp); y += banda; }
+    const halo = el('circle', { cx, cy, r: r * 1.3, fill: colores[0][1], opacity: .45 }, g); halo.style.filter = 'blur(' + Math.round(r * .18) + 'px)';
+    el('circle', { cx, cy, r, fill: 'url(#gsol)', 'clip-path': 'url(#rayas)' }, g);
+  }
+
+  function dibujar() {
+    const W = innerWidth, H = innerHeight, k = W / 1080;
+    const alto = Math.max(60, Math.min(420, Number(CFG.altoDivisor) || 220));
+    const pos = Math.max(0, Math.min(100, Number(CFG.posDivisor)));
+    const f = $('#franja'), hpx = alto * k;
+    f.style.height = hpx + 'px';
+    f.style.top = Math.round(Math.max(0, Math.min(H - hpx, H * pos / 100 - hpx / 2))) + 'px';
+    const noche = CFG.estiloDivisor === 'noche', premium = !['noche', 'atardecer'].includes(CFG.estiloDivisor);
+    document.body.className = (P.get('fondo') === 'verde' ? 'verde ' : '') + (congelada ? 'congelada ' : '') + 't-' + (premium ? 'premium' : noche ? 'noche' : 'atardecer');
+    const s = $('#svg'); s.textContent = '';
+    if (premium) {
+      // la cápsula de la referencia: el dibujo es la imagen; acá solo el logo y el texto
+      f.style.filter = 'drop-shadow(0 8px 16px rgba(0,0,0,.55))';
+      const lg = $('#logo'), hay = logoValido(CFG.logo);
+      if (hay && lg.getAttribute('src') !== CFG.logo) lg.src = CFG.logo;
+      lg.classList.toggle('si', hay); lg.style.maxHeight = (hpx * .46).toFixed(0) + 'px'; lg.style.maxWidth = (W * .6).toFixed(0) + 'px'; lg.style.top = '50%';
+      const t = $('#txt'); t.style.fontSize = '0'; t.style.zoom = String((k * Math.min(1, alto / 220) * .78).toFixed(3));
+      return texto(false);
+    }
+    $('#logo').style.top = '';
+    s.setAttribute('viewBox', `0 0 1080 ${alto}`); s.setAttribute('preserveAspectRatio', 'none');
+    // el fondo queda adentro de la franja; solo las palmeras asoman por arriba
+    const d = el('defs', {}, s), hor = alto * .74;
+    const corte = el('clipPath', { id: 'corte' }, d); el('rect', { x: 0, y: 0, width: 1080, height: alto }, corte);
+    const g = el('g', { 'clip-path': 'url(#corte)' }, s), gp = el('g', {}, s);
+    const grad = (id, stops, x2 = 0, y2 = 1) => { const lg = el('linearGradient', { id, x1: 0, y1: 0, x2, y2 }, d); stops.forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, lg)); };
+    const tinta = noche ? '#2a0f45' : '#3a0a3d';
+    if (noche) {
+      grad('cielo', [[0, '#0d0820'], [.6, '#3a1155'], [1, '#7a1f6e']]);
+      el('rect', { x: 0, y: 0, width: 1080, height: hor, fill: 'url(#cielo)' }, g);
+      for (let i = 0; i < 26; i++) el('circle', { cx: (i * 397) % 1080, cy: ((i * 131) % Math.max(10, hor * .7)) + 4, r: i % 4 ? 1.1 : 1.8, fill: '#fff', opacity: .5 + (i % 3) * .2 }, g);
+      sol(g, d, 540, hor, alto * .5, [[0, '#ffe36e'], [.5, '#ff8a3d'], [1, '#ff2f8e']]);
+      // piso de neón a cuadros que se va al horizonte
+      el('rect', { x: 0, y: hor, width: 1080, height: alto - hor, fill: '#120621' }, g);
+      const red = el('g', { stroke: '#ff4fb3', 'stroke-width': 1.6, opacity: .8 }, g);
+      for (let i = -12; i <= 12; i++) el('line', { x1: 540 + i * 18, y1: hor, x2: 540 + i * 140, y2: alto }, red);
+      for (let j = 1; j <= 4; j++) { const yy = hor + (alto - hor) * Math.pow(j / 4, 1.8); el('line', { x1: 0, y1: yy, x2: 1080, y2: yy }, red); }
+      el('rect', { x: 0, y: hor - 1, width: 1080, height: 2.5, fill: '#ff9de0' }, g);
+    } else {
+      grad('cielo', [[0, '#ff4f9a'], [.55, '#ff8a4c'], [1, '#ffcd63']]);
+      el('rect', { x: 0, y: 0, width: 1080, height: hor, fill: 'url(#cielo)' }, g);
+      sol(g, d, 540, hor, alto * .5, [[0, '#fff6b0'], [.5, '#ffb347'], [1, '#ff4f8b']]);
+      grad('mar', [[0, '#5a1450'], [1, '#2b0833']]);
+      el('rect', { x: 0, y: hor, width: 1080, height: alto - hor, fill: 'url(#mar)' }, g);
+      // el reflejo del sol en el agua
+      const rf = (y, w, c) => el('rect', { x: 540 - w / 2, y, width: w, height: 2.6, rx: 1.3, fill: '#ffc56a', class: 'reflejo' + c }, g);
+      for (let i = 0; i < 5; i++) rf(hor + 5 + i * ((alto - hor - 8) / 5), alto * (.62 - i * .1), i % 2 ? ' b' : '');
+    }
+    // palmeras: dos a cada lado, a contraluz
+    palmera(gp, 70, hor + 4, alto * .9, 1, tinta); palmera(gp, 175, hor + 4, alto * .62, 1, tinta, ' b');
+    palmera(gp, 1010, hor + 4, alto * .86, -1, tinta, ' b'); palmera(gp, 905, hor + 4, alto * .58, -1, tinta);
+    // bordes: arriba y abajo una línea fina (neón en la noche)
+    if (noche) {
+      el('rect', { x: 0, y: 0, width: 1080, height: 4, fill: '#ff4fb3' }, s); el('rect', { x: 0, y: alto - 4, width: 1080, height: 4, fill: '#3fe6ff' }, s);
+      f.style.filter = 'drop-shadow(0 0 10px rgba(255,79,179,.6))';
+    } else {
+      el('rect', { x: 0, y: 0, width: 1080, height: 5, fill: '#3a0a3d' }, s); el('rect', { x: 0, y: 5, width: 1080, height: 2, fill: 'rgba(255,255,255,.55)' }, s);
+      el('rect', { x: 0, y: alto - 5, width: 1080, height: 5, fill: '#3a0a3d' }, s);
+      f.style.filter = 'drop-shadow(0 6px 14px rgba(0,0,0,.45))';
+    }
+    if (!QUIETO) { grad('b', [[0, 'rgba(255,255,255,0)'], [.5, 'rgba(255,255,255,.3)'], [1, 'rgba(255,255,255,0)']], 1, 0); el('rect', { x: 0, y: 0, width: 220, height: alto, fill: 'url(#b)', class: 'brillo' }, s); }
+    // tu logo (si hay): en el medio, del alto de la franja
+    const lg = $('#logo'), hay = logoValido(CFG.logo);
+    if (hay && lg.getAttribute('src') !== CFG.logo) lg.src = CFG.logo;
+    lg.classList.toggle('si', hay); lg.style.maxHeight = (hpx * .82).toFixed(0) + 'px'; lg.style.maxWidth = (W * .42).toFixed(0) + 'px';
+    // el texto se escala con la franja
+    const t = $('#txt'); t.style.fontSize = '0'; t.style.zoom = String((k * Math.min(1.25, alto / 220)).toFixed(3));
+    texto(false);
+  }
+
+  let gracias = null;
+  function texto(animar) {
+    const t = $('#txt'), a = t.querySelector('.a'), b = t.querySelector('.b');
+    const hayLogo = logoValido(CFG.logo);
+    const linea1 = gracias ? gracias[0] : hayLogo ? '' : (CFG.textoDivisor || '').trim(), linea2 = gracias ? gracias[1] : '';
+    $('#logo').classList.toggle('oculto', !!gracias);
+    a.textContent = linea1; b.textContent = linea2;
+    t.style.display = linea1 ? '' : 'none';
+    t.style.top = linea2 ? '40%' : '44%';
+    a.style.transform = '';
+    const libre = 1080 * .62, w = a.getBoundingClientRect().width / (parseFloat(t.style.zoom) || 1);
+    if (w > libre) a.style.transform = `scale(${(libre / w).toFixed(3)})`;
+    if (animar && !QUIETO) { t.classList.remove('golpe'); void t.offsetWidth; t.classList.add('golpe'); }
+  }
+
+  // 18 nov · Chucho: «cuando donan, que caiga dinero». Lluvia de billetes reales («Banco de la Costa») por toda la pantalla
+  // vertical: más grande el regalo, más plata y más larga; desde el mediano caen también fajos. Tope de billetes en pantalla.
+  const FAJOS = ['arte/fajo-real.webp', 'arte/fajo-real2.webp'];
+  let enPantalla = 0;
+  // 23 nov 2026 · rendimiento (los directos se trababan con los overlays puestos): antes CADA billete llevaba su propio `filter`
+  // (brightness + drop-shadow), hasta 140 a la vez, y un will-change cada uno; Chrome re-filtraba todos en cada cuadro (~1100 ms de CPU
+  // por segundo). Ahora la luz y la sombra se pintan UNA VEZ en un canvas al cargar (mismas cifras del filter de antes) y los <img> solo
+  // animan transform. Cada variante lleva un margen simétrico para la sombra (PAD px a la medida de referencia), así el centro del dibujo
+  // no se mueve y la sombra gira con el billete igual que antes. Si el navegador no hornea, se usa el arte tal cual (sin sombra).
+  const PAD = 24, BRILLOS = [.82, .88, .94, 1, 1.06], BILLETE = 'arte/billete-real.webp';
+  const REF = { billete: 205, fajo: 240 };   // ancho de pantalla promedio de cada pieza (px, a 1080 de ancho)
+  const HORNO = new Map(), listas = new Map();
+  let horneadoListo = false;
+  const clave = (s, b) => s + '|' + b;
+  function hornear(src, brillo, ref, dy, desen, alfa) {
+    const k = clave(src, brillo);
+    if (!HORNO.has(k)) HORNO.set(k, new Promise((ok) => {
+      const falla = () => ok({ url: src, pad: 0, g: 1 });
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const nw = im.naturalWidth, nh = im.naturalHeight, sc = nw / ref, p = Math.round(PAD * sc);
+          const c = document.createElement('canvas'); c.width = nw + 2 * p; c.height = nh + 2 * p;
+          const x = c.getContext('2d');
+          x.filter = `brightness(${brillo}) drop-shadow(0 ${(dy * sc).toFixed(1)}px ${(desen * sc).toFixed(1)}px rgba(0, 0, 0, ${alfa}))`;
+          x.drawImage(im, p, p);
+          c.toBlob((b) => b ? ok({ url: URL.createObjectURL(b), pad: p / nw, g: 1 + 2 * p / nw }) : falla(), 'image/png');
+        } catch (e) { falla(); }
+      };
+      im.onerror = falla; im.src = src;
+    }));
+    return HORNO.get(k).then((v) => (listas.set(k, v), v));
+  }
+  // billete: brightness al azar + sombra 0 6 6 .35 · fajo: sombra 0 8 10 .45 (las mismas cifras del filter de antes)
+  const horno = Promise.all([].concat(BRILLOS.map(b => hornear(BILLETE, b, REF.billete, 6, 6, .35)), FAJOS.map(s => hornear(s, 1, REF.fajo, 8, 10, .45)))).then(() => { horneadoListo = true; });
+  const horneada = (s, esFajo) => listas.get(clave(s, esFajo ? 1 : BRILLOS[Math.floor(Math.random() * BRILLOS.length)])) || { url: s, pad: 0, g: 1 };
+  // modo liviano (body.liviano, lo pone _comun.js con ?liviano=1): la mitad de billetes y de tope
+  const LIV = () => document.body.classList.contains('liviano');
+  const TOPE = () => LIV() ? 50 : 100;
+  // se reciclan los <img> en vez de crear y borrar: los libres quedan en display:none (y sin will-change: la animación ya los promueve)
+  const libres = [];
+  function nodo(capa) { let im = libres.pop(); if (!im) { im = document.createElement('img'); im.alt = ''; capa.appendChild(im); } im.style.display = ''; enPantalla++; return im; }
+  function soltar(im) { im.style.display = 'none'; libres.push(im); enPantalla--; }
+  function aleteo(t, i, x, y, giro, w) {
+    const ry = 72 * Math.sin(t * Math.PI * (2.2 + (i % 3) * .6) + i), rx = 48 * Math.sin(t * Math.PI * (1.6 + (i % 4) * .35) + i * 1.7);
+    return `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) perspective(${Math.round(w * 5)}px) rotate(${giro.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateX(${rx.toFixed(1)}deg)`;
+  }
+  function lluviaDinero(cuantos, fajos, durMs) {
+    if (QUIETO) return;
+    // 23 nov: las imágenes horneadas tienen que estar listas antes de la primera lluvia (tarda un instante al cargar)
+    if (!horneadoListo) { horno.then(() => lluviaDinero(cuantos, fajos, durMs)); return; }
+    const W = innerWidth, H = innerHeight, k = W / 1080, capa = $('#capa'), mit = LIV() ? .5 : 1;
+    cuantos = Math.round(cuantos * mit); fajos = Math.round(fajos * mit);
+    const sitio = Math.max(0, TOPE() - enPantalla);   // 23 nov: tope 140 → 100 (50 en liviano)
+    fajos = Math.min(fajos, sitio); cuantos = Math.min(cuantos, sitio - fajos);   // los fajos (pocos y vistosos) tienen prioridad
+    for (let i = 0; i < cuantos + fajos; i++) {
+      const esFajo = i >= cuantos;
+      const im = nodo(capa), h = horneada(esFajo ? FAJOS[i % 2] : BILLETE, esFajo);
+      im.src = h.url;
+      const w = (esFajo ? 200 + Math.random() * 80 : 150 + Math.random() * 110) * k, off = w * h.pad;
+      im.style.width = (w * h.g) + 'px';
+      const x0 = Math.random() * (W + 160) - 80, deriva = (Math.random() - .5) * 300 * k, vueltas = (Math.random() - .5) * (esFajo ? 260 : 540);
+      const meceA = (30 + Math.random() * 60) * k, dur = (esFajo ? 1900 : 3000 + Math.random() * 2000) * (durMs / 3000);
+      const kf = [];
+      for (let p = 0; p <= 16; p++) {
+        const t = p / 16, y = -w * 1.4 + t * (H + w * 2.6), x = x0 + deriva * t + (esFajo ? 0 : Math.sin(t * Math.PI * 3 + i) * meceA);
+        kf.push({ offset: t, transform: esFajo ? `translate(${(x - off).toFixed(1)}px, ${(y - off).toFixed(1)}px) rotate(${(vueltas * t).toFixed(1)}deg)` : aleteo(t, i, x - off, y - off, vueltas * t, w) });
+      }
+      const an = im.animate(kf, { duration: dur, delay: Math.random() * durMs * .55, easing: esFajo ? 'cubic-bezier(.5,0,.9,.6)' : 'linear', fill: 'backwards' });
+      an.onfinish = () => { an.cancel(); soltar(im); };
+    }
+  }
+
+  // 25 nov · ola 4 · MINIATURA (?vista[&estilo=premium|atardecer|noche]): la franja con su texto (el tuyo o «@tunombre»), las palmeras paradas y,
+  // si «regalos» está activo, una lluvia de billetes CONGELADA (imágenes con transform fijo, sin animate ni filter) como en un regalo grande.
+  // Con el primer regalo por postMessage se quita todo lo quieto y funciona como siempre; {config} no la despierta.
+  function vistaLlena() {
+    const capa = $('#capa'); capa.textContent = '';
+    if (!CFG.regalosDivisor) return;
+    const W = innerWidth, H = innerHeight, k = W / 1080;
+    let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const pone = (src, w, i) => {
+      const im = document.createElement('img'); im.className = 'fijo'; im.alt = ''; im.src = src; im.style.width = w + 'px';
+      const x = rnd() * (W + 40) - 40, y = rnd() * (H + 40) - 40;
+      im.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) perspective(${Math.round(w * 5)}px) rotate(${((rnd() - .5) * 120).toFixed(0)}deg) rotateY(${((rnd() - .5) * 110).toFixed(0)}deg) rotateX(${((rnd() - .5) * 70).toFixed(0)}deg)`;
+      capa.appendChild(im);
+    };
+    for (let i = 0; i < 20; i++) pone(BILLETE, (150 + rnd() * 110) * k, i);
+    for (let i = 0; i < 3; i++) pone(FAJOS[i % 2], (200 + rnd() * 80) * k, i);
+  }
+  function despertar() {
+    if (!congelada) return;
+    congelada = false; document.body.classList.remove('congelada'); $('#capa').textContent = '';
+  }
+  let tGracias = 0;
+  function alEvento(ev) {
+    if (!ev || ev.tipo !== 'regalo' || !CFG.regalosDivisor) return;
+    despertar();   // 25 nov · ola 4: el primer regalo saca a la miniatura de su estado quieto
+    const u = ev.usuario || {}, nombre = String(u.nombre || u.arroba || 'Alguien').slice(0, 26).toUpperCase();
+    const reg = (ev.regalo && ev.regalo.nombre) || 'un regalo', c = Number(ev.cantidad) || 1, m = Number(ev.monedas) || 0;
+    gracias = ['¡GRACIAS, ' + nombre + '!', reg + (c > 1 ? ' ×' + c : '')];
+    texto(true);
+    if (m >= 300) lluviaDinero(60, 8, 4400); else if (m >= 20) lluviaDinero(32, 3, 3400); else lluviaDinero(14 + Math.min(16, m * 2), 0, 2800);
+    clearTimeout(tGracias); tGracias = setTimeout(() => { gracias = null; texto(true); }, 5200);
+  }
+
+  function tomarConfig(c) {
+    const m = c && c[ID]; if (!m || typeof m !== 'object') return;
+    const antes = JSON.stringify(CFG);
+    ['estiloDivisor', 'textoDivisor', 'logo'].forEach(x => { if (typeof m[x] === 'string') CFG[x] = m[x]; });
+    ['posDivisor', 'altoDivisor'].forEach(x => { if (m[x] != null && isFinite(m[x])) CFG[x] = Number(m[x]); });
+    if (typeof m.regalosDivisor === 'boolean') CFG.regalosDivisor = m.regalosDivisor;
+    if (JSON.stringify(CFG) !== antes) dibujar();
+  }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.evento) alEvento(e.data.evento);
+    if (e.data.regalo) alEvento(Object.assign({ tipo: 'regalo' }, e.data.regalo));
+  });
+  let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(dibujar, 100); });
+  const listo = document.fonts ? Promise.race([document.fonts.load('64px "Anton"'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve();
+  listo.then(() => {
+    if ((DEMO || VISTA) && !CFG.textoDivisor) CFG.textoDivisor = '@tunombre';
+    dibujar();
+    if (DEMO) {
+      const gente = ['sofi.plays', 'el_tano22', 'mili.costa', 'kira.ttv'], R = [['Rosa', 1, 5], ['Dona', 30, 1], ['León', 29999, 1]];
+      let i = 0; const tirar = () => { const [r, m, c] = R[i % 3]; alEvento({ tipo: 'regalo', usuario: { nombre: gente[i % 4] }, regalo: { nombre: r }, cantidad: c, monedas: m * c }); i++; };
+      setTimeout(tirar, 1500); setInterval(tirar, 7000);
+    } else if (!VISTA) {
+      const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+      leer(); setInterval(leer, 5000);
+      conectar({ alEvento });
+    } else vistaLlena();
+  });
+  // 9 dic 2026 · tarjeta 402: muestra (galería): ya entra por vistaLlena (sin red ni intervalos). El ejemplo es un «gracias» por un regalo.
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado(ID);
+    SKXM.alEjemplo(() => alEvento({ tipo: 'regalo', usuario: { nombre: 'sofi.plays' }, regalo: { nombre: 'Dona' }, cantidad: 1, monedas: 30 }), 5200);
+    SKXM.pintado(listo);
+  }
+})();
+</script>
+</body>
+</html>

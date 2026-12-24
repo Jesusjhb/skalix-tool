@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#9500FF">
+<meta name="referrer" content="no-referrer">
+<title>Skalix Admin</title>
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/admin/apple-touch-icon-180.png">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/admin/admin.css">
+<script src="/admin/admin.js" defer></script>
+</head>
+<body>
+<!-- 11 dic 2026 · admin-celular-11dic · la página va vacía: todo sale de POST /api/admin y se pinta con textContent -->
+<!-- 16 dic 2026 · #646 · pantallas nuevas (Hoy, Mensajes, Dar Pro, Más): se arman en admin.js dentro de #vista; la barra de abajo es #nav y las hojas «Antes → Después» van en #capa -->
+<header class="cab">
+  <h1>Skalix Admin</h1>
+  <button type="button" id="salir" class="chico" hidden>Cerrar sesión</button>
+</header>
+<div id="aviso" class="aviso" role="status"></div>
+
+<main id="entrada" hidden>
+  <section class="tarjeta" id="paso-twitch">
+    <h2>1. Entrar con Twitch</h2>
+    <p>Toca el botón, aprueba en Twitch con tu cuenta y vuelve aquí.</p>
+    <button type="button" id="tw-empezar" class="grande">Entrar con Twitch</button>
+    <div id="tw-codigo" hidden>
+      <p>Tu código de Twitch:</p>
+      <p class="codigo" id="tw-user-code"></p>
+      <a id="tw-abrir" class="boton grande" target="_blank" rel="noopener noreferrer">Abrir Twitch</a>
+      <p class="chica">Esperando que apruebes…</p>
+    </div>
+  </section>
+
+  <section class="tarjeta" id="paso-clave" hidden>
+    <h2>2. Clave de admin</h2>
+    <form id="form-clave" action="/admin/" method="post" autocomplete="on">
+      <input type="text" name="username" id="usuario-fijo" value="skalix-admin" autocomplete="username" readonly hidden>
+      <label for="clave">Clave de admin</label>
+      <input type="password" name="password" id="clave" autocomplete="current-password" required minlength="16" maxlength="200">
+      <button type="submit" id="clave-ok" class="grande">Entrar</button>
+    </form>
+    <p class="chica">La clave solo vive en la memoria de esta página. Si quieres que no te la pida, deja que el gestor de contraseñas del celular la guarde.</p>
+  </section>
+</main>
+
+<main id="app" hidden>
+  <div id="vista"></div>
+</main>
+<nav class="nav" id="nav" aria-label="Navegación principal" hidden></nav>
+<div id="capa"></div>
+</body>
+</html>

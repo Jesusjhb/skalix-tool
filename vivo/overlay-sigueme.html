@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="es" data-piel="skalix">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Recordatorio Sígueme</title>
+<!-- 25 nov 2026 · «Recordatorio Sígueme» (nombre interno: sigueme). Chucho aprobó recordatorio-sigueme.png y pidió las 3 como estilos; cada uno calcado midiendo la imagen.
+     estiloSigueme: 'tarjeta' (A, de fábrica) | 'pastilla' (B) | 'cinta' (C) · Pro  |  'oscuro' | 'claro' | 'texto' · Free (25 nov, Chucho: «Los Free»: simples, sin arte).   piel: 'skalix' (de fábrica) | 'ciudad' | 'battle' | 'bloques' | 'shooter'
+     (pieles.css: cambian COLORES, nunca el diseño; el verde de «¡SIGUIENDO!» es fijo; ?piel= manda sobre la config).
+     Cada estilo se dibuja en «unidades de imagen» (1 u = 1 px de la imagen de ChatGPT) y la página lo escala para que entre entero en la ventana (esquina de arriba a la izquierda).
+     Tamaños de lienzo recomendados (ancho × alto, escala 1):
+       tarjeta  700 × 300   · pastilla 710 × 190   · cinta 770 × 270   · oscuro 700 × 300   · claro 700 × 300   · texto 700 × 300
+     · Sin Pro: tarjeta, pastilla y cinta se DIBUJAN como «oscuro» (GET /pro/estado → {pro}; solo en OBS local; 404/error/null = se respeta lo elegido). La config no se toca.
+     · Qué hace: cada cadaMinSigueme minutos (2–60, de fábrica 10; la primera vez a los 30 s de cargar) el cartel ENTRA; a 1,2 s un cursor (mano) entra y aprieta el botón;
+       a 2,0 s el botón pasa a «¡SIGUIENDO!» (verde, con tilde); a 6,0 s se va. UNA sola línea de tiempo por aparición (Web Animations: transform y opacity, todo con la misma duración).
+       En reposo el lienzo está VACÍO (sin nodos, sin animaciones, sin timers salvo 1 setTimeout hasta la próxima aparición y el sondeo de config cada 5 s).
+       Con SKX.liviano o prefers-reduced-motion: sin movimiento (el cartel aparece y el botón cambia por opacidad, sin cursor). Si el overlay está oculto (SKX.oculto) se salta esa aparición.
+     · Contenido: ícono de la plataforma (plataformaSigueme: tiktok|youtube|twitch|kick), foto redonda, «@usuario», texto chico (textoSigueme) y botón «SEGUIR»
+       (tiktok/twitch/kick) o «SUSCRIBIRME» (youtube; al apretar dice «¡SUSCRITO!»). Sin usuario no se dibuja nada (lienzo transparente).
+     · Foto: 1) fotoSigueme de la config si es https; 2) la de GET /yo/estado → { twitch:{usuario,nombre,foto|null}|null, tiktok:{usuario,nombre,foto|null}|null } de la plataforma elegida;
+       3) un círculo con la inicial. Si usuarioSigueme está vacío se usa el usuario de /yo/estado (de la plataforma elegida, y si no hay, de la otra). 404 o error = se sigue sin eso, sin reintentos.
+       Se pide UNA vez al cargar (no en ?vista, no online). Online (o.html): postMessage { config:{ sigueme:{…} } } y { yo: {twitch,tiktok} }, sin red.
+     · Config (config-overlays.js → 'sigueme'): { estiloSigueme, plataformaSigueme, usuarioSigueme, fotoSigueme, textoSigueme, cadaMinSigueme, piel }.
+     · Nombres largos: el usuario achica hasta 70 % y después 1 línea con «…» (es una ficha chica). El texto igual.
+     · ?vista = cartel quieto «antes del clic» con datos de ejemplo, CERO red.   ?vista&demo = el ciclo completo cada 8 s (para la vista previa de la app).
+     · 9 dic · sigueme-estilos-9dic: en ?vista, lo elegido en la app (estilo, plataforma, usuario, foto y texto; llega por postMessage {config}) se dibuja al momento.
+       Lo que no se eligió sigue de ejemplo; la foto propia (https) es la única red. La app pide un solo tamaño de fuente para todos los estilos: 700 × 300
+       (cada estilo entra centrado; en otra medida se acomoda como antes).
+       Para probar: ?estilo= ?piel= ?plataforma= ?usuario= ?texto= ?foto= ?paso=antes|cursor|siguiendo (cuadros quietos; sin paso = cursor sobre el botón, como el diseño) ?fondo=verde -->
+<style id="piel-base">
+/* Valores de la piel «skalix» (la neutra, de fábrica) idénticos a pieles.css: si el archivo no está, el overlay se ve neutro. */
+:root {
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+}
+</style>
+<link rel="stylesheet" href="pieles.css">
+<style>
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root { --ok: #3dff72; --ok-rgb: 61, 255, 114; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Geist", "Poppins", "Segoe UI", system-ui, sans-serif; color: var(--p-texto); }
+  #lienzo { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; pointer-events: none; }
+  #lienzo:empty { display: none; }
+  .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .est { position: relative; will-change: transform, opacity; }
+  .ab { position: absolute; box-sizing: border-box; }
+  .pn { position: absolute; left: 0; top: 0; overflow: visible; }
+  .pn .pf { fill: rgba(var(--p-panel-rgb), .93); }
+  .pn .pv { fill: url(#s-vel); }
+  .pn .pg { fill: none; stroke: var(--p-acento-2); stroke-width: 14; opacity: .28; }
+  .pn .pg2 { fill: none; stroke: var(--p-acento-2); stroke-width: 6; opacity: .5; }
+  .pn .pc { fill: none; stroke: url(#s-borde); stroke-width: 3; }
+  .pn .og { fill: none; stroke: var(--p-oro); stroke-width: 4; }
+  .pn .ogg { fill: none; stroke: var(--p-oro); stroke-width: 10; opacity: .3; }
+  .pn .bri { fill: rgba(255,255,255,.05); }
+  .pn .ra { fill: none; stroke-width: 5; stroke-linecap: butt; }
+  .pn .ra.o { stroke: var(--p-oro); } .pn .ra.v { stroke: var(--p-acento-2); }
+  .pn .sl { fill: rgba(var(--p-acento-rgb), .55); }
+
+  .ico { position: absolute; display: block; }
+  .ico svg { display: block; width: 100%; height: 100%; fill: url(#s-oro); filter: drop-shadow(0 0 4px rgba(var(--p-oro-rgb), .55)); }
+  .ico svg.kk { filter: none; }   /* 16 dic 2026 · Kick: la píldora lleva sus propios colores, sin brillo dorado */
+  .foto { position: absolute; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--p-oro); box-shadow: 0 0 10px rgba(var(--p-oro-rgb), .6), 0 0 22px rgba(var(--p-acento-rgb), .45); overflow: hidden;
+    background: linear-gradient(160deg, var(--p-acento-2), var(--p-acento-osc)); }
+  .foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .foto .ini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 800 54px "Poppins", "Geist", sans-serif; color: var(--p-oro-claro); text-transform: uppercase; }
+  .sep { position: absolute; width: 2px; background: linear-gradient(180deg, transparent, rgba(var(--p-oro-rgb), .75) 20%, rgba(var(--p-oro-rgb), .75) 80%, transparent); }
+
+  .tb { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; line-height: 1.1; }
+  .tb .tx { flex: none; }
+  .tb .tx.el { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .q { font-weight: 500; font-style: italic; color: var(--p-texto); text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .u { font-weight: 800; background: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .u .tx { padding: 0 .04em; }
+  /* 9 dic · 593: con animaciones por letra el degradé (recortado al texto) pasa a cada letra: una letra con transform dentro de un padre con background-clip:text queda invisible */
+  .u:is(.anim-letra-por-letra, .anim-maquina, .anim-palabra-por-palabra, .anim-onda, .anim-foco, .anim-onda-color) { background: none; }
+  .u .skx-l, .u .skx-p { background: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* botón: dos capas apiladas (seguir / siguiendo) que se cruzan por opacidad */
+  .bt { position: absolute; }
+  .b { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px;
+    font-weight: 800; color: #fff; white-space: nowrap; }
+  .b .lb { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; }
+  .b .lb .tx { flex: none; }
+  .b .lb .tx.el { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .b svg { flex: none; display: block; }
+  .b.seg { border: 2.5px solid var(--p-oro); background: linear-gradient(180deg, var(--p-acento-2), var(--p-acento-osc)); box-shadow: 0 0 10px rgba(var(--p-oro-rgb), .6), inset 0 0 10px rgba(255,255,255,.12); }
+  .b.seg svg { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; }
+  .b.ok { border: 2.5px solid var(--ok); background: linear-gradient(180deg, rgba(10, 60, 28, .95), rgba(4, 30, 14, .95)); box-shadow: 0 0 10px rgba(var(--ok-rgb), .7), inset 0 0 12px rgba(var(--ok-rgb), .25); opacity: 0; }
+  .b.ok svg { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .rf { position: absolute; }
+  .rf svg { display: block; overflow: visible; fill: none; stroke-width: 3.4; stroke-linecap: round; }
+  .rf.seg svg { stroke: var(--p-oro-claro); } .rf.ok svg { stroke: var(--ok); } .rf.ok { opacity: 0; }
+  .cur { position: absolute; transform-origin: 30% 6%; }
+  .cur svg { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+
+  /* ---- tarjeta (A) ---- */
+  .s-tarjeta .q { font-size: 29px; } .s-tarjeta .u { font-size: 40px; } .s-tarjeta .b { font-size: 32px; }
+  /* ---- pastilla (B) ---- */
+  .s-pastilla .q { font-size: 21px; } .s-pastilla .u { font-size: 33px; } .s-pastilla .b { font-size: 22px; gap: 6px; padding: 0 10px; }
+  .s-pastilla .foto { border-width: 2.5px; } .s-pastilla .foto .ini { font-size: 38px; }
+  /* ---- cinta (C) ---- */
+  .s-cinta .q { font-size: 27px; } .s-cinta .u { font-size: 38px; } .s-cinta .b { font-size: 29px; } .s-cinta .foto .ini { font-size: 48px; }
+
+  /* ---- Free simples (25 nov): oscuro | claro | texto. Mismo contenido que los Pro (plataforma, foto con inicial, texto, @usuario, botón), sin arte. Colores con --p-*; el verde de «¡SIGUIENDO!» es fijo.
+     Se arman con flex (no con coordenadas) porque no hay arte que calcar; la maqueta aprobada es la referencia de medidas. ---- */
+  .sx { font-family: "Geist", "Segoe UI", system-ui, sans-serif; }
+  .sx .plc { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; box-sizing: border-box; }
+  .sx .fila { position: absolute; inset: 0; display: flex; align-items: center; gap: 28px; padding: 0 34px; box-sizing: border-box; }
+  .sx .col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .sx .qf { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .sx .qf .pi { flex: none; display: flex; font-size: 26px; }
+  .sx .qf .pi svg { display: block; width: 1em; height: 1em; fill: currentColor; }
+  .sx .qf .pi svg.kk { width: 1.65em; height: 1em; filter: none; }   /* 16 dic 2026 · Kick: píldora más ancha que el glifo cuadrado */
+  .sx .tb { position: relative; justify-content: flex-start; text-align: left; }
+  .sx .qs { flex: 1 1 0; min-width: 0; font: 600 26px/1.25 "Geist", "Segoe UI", system-ui, sans-serif; }
+  .sx .us { width: 100%; font: 800 44px/1.18 "Poppins", "Geist", sans-serif; }
+  .sx .foto { position: relative; flex: none; width: 150px; height: 150px; border: 0; }
+  .sx .foto .ini { font-size: 64px; color: #fff; }
+  .sx .bt { position: relative; align-self: flex-start; margin-top: 6px; }
+  .sx .b { font: 800 28px/1.1 "Poppins", "Geist", sans-serif; gap: 10px; padding: 12px 30px; border: 0; box-shadow: none; }
+  .sx .b.seg { position: relative; }
+  .sx .b.ok { left: 0; top: 0; right: auto; bottom: auto; height: 100%; width: max-content; }
+  .sx .b.seg svg { fill: currentColor; stroke: none; }
+  .sx .rf { display: none; }
+  /* oscuro */
+  .s-oscuro .plc { background: linear-gradient(180deg, var(--p-panel-1), var(--p-panel-2)); border: 2px solid rgba(var(--p-acento-rgb), .55);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 12px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07); }
+  .s-oscuro .plc::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% 0%, rgba(var(--p-acento-rgb), .28), transparent 60%); }
+  .s-oscuro .pi { color: var(--p-acento-claro); } .s-oscuro .qs { color: var(--p-texto-2); } .s-oscuro .us { color: var(--p-texto); }
+  .s-oscuro .foto { box-shadow: 0 0 0 4px var(--p-panel-1), 0 0 0 7px var(--p-acento); }
+  .s-oscuro .b.seg, .s-claro .b.seg { background: var(--p-acento); color: #fff; }
+  .s-oscuro .b.ok, .s-claro .b.ok { background: #1fa24f; color: #fff; }
+  /* claro */
+  .s-claro .plc { background: #fff; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+  .s-claro .plc::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--p-acento); }
+  .s-claro .pi { color: var(--p-acento); } .s-claro .qs { color: #5d566c; } .s-claro .us { color: #16121f; }
+  .s-claro .foto { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--p-acento); }
+  /* texto: sin fondo, letras grandes con sombra para leerse sobre el juego */
+  .s-texto .plc { display: none; }
+  .s-texto .qs, .s-texto .us, .s-texto .b { text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 4px 18px rgba(0,0,0,.85); }
+  .s-texto .pi { color: var(--p-acento-claro); } .s-texto .pi svg { filter: drop-shadow(0 2px 0 rgba(0,0,0,.55)) drop-shadow(0 4px 12px rgba(0,0,0,.8)); }
+  .s-texto .qs { color: rgba(255,255,255,.85); } .s-texto .us { color: #fff; }
+  .s-texto .foto { box-shadow: 0 0 0 5px var(--p-acento), 0 6px 24px rgba(0,0,0,.8); }
+  .s-texto .b { background: none; color: #fff; border: 3px solid var(--p-acento-claro); box-shadow: 0 4px 18px rgba(0,0,0,.7); }
+  .s-texto .b.ok { border-color: var(--ok); }
+</style>
+<link rel="stylesheet" href="animaciones.css">   <!-- 9 dic · 593: animaciones por parte (después del CSS propio) -->
+</head>
+<body>
+<svg class="defs" aria-hidden="true" width="0" height="0"><defs>
+  <linearGradient id="s-oro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-oro-claro)"/><stop offset="1" style="stop-color:var(--p-oro)"/></linearGradient>
+  <linearGradient id="s-borde" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--p-acento-2)"/><stop offset=".55" style="stop-color:var(--p-borde)"/><stop offset="1" style="stop-color:var(--p-oro)"/></linearGradient>
+  <linearGradient id="s-vel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--p-acento);stop-opacity:.2"/><stop offset=".6" style="stop-color:var(--p-acento);stop-opacity:.04"/><stop offset="1" style="stop-color:var(--p-acento);stop-opacity:.12"/></linearGradient>
+</defs></svg>
+<div id="lienzo"></div>
+<script src="animaciones-texto.js"></script>
+<script>
+(function () {
+  'use strict';
+  const ID = 'sigueme';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = el cuadro quieto de ?vista
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  // 9 dic 2026 · tarjeta 593 (piloto de animaciones por parte). Mismas partes que PARTES_ED (bloque de UX/UI al final) y mismos elementos: ninguno de ellos usa transform para ubicarse
+  // (van con left/top/width/height en px o en flex), así que se animan directo, sin envolver nada. fondo → .pn (svg de tarjeta/pastilla/cinta) y .plc (placa de los simples) · imagen → .foto
+  // titulo → .tb.q / .tb.qs · usuario → .tb.u / .tb.us. El cartel se arma de cero en cada aparición (el lienzo queda vacío entre una y otra): la entrada corre cada vez que se muestra.
+  // Sin nada elegido no hace nada: el cartel se ve y se mueve igual que siempre.
+  const ANIM_NADA = { config() { }, entra() { }, sale() { return Promise.resolve(true); }, limpiar() { }, texto() { }, rehecho() { } };   // si animaciones-texto.js no cargó, el overlay sigue como siempre
+  const anim = window.SkxAnim && SkxAnim.montar ? SkxAnim.montar({ partes: [['fondo', '.est .pn, .est .plc', 'caja'], ['imagen', '.est .foto', 'i'], ['titulo', '.est .tb.q, .est .tb.qs', 't'], ['usuario', '.est .tb.u, .est .tb.us', 't']], vista: P.has('vista') || P.has('demo') || !!SKX_MU }) : ANIM_NADA;
+  let tSal = 0;   // setTimeout de las Salidas de las partes (corren cuando el cartel empieza a irse)
+
+  let LIV = P.has('liviano') && (P.get('liviano') === '' || P.get('liviano') === '1' || P.get('liviano') === 'true');
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : LIV);
+  const quieto = () => liviano() || sinMov.matches;
+  const oculto = () => (typeof window.__skxOculto === 'function' ? window.__skxOculto() : document.hidden);
+
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const PLATS = ['tiktok', 'youtube', 'twitch', 'kick'];
+  const CFG = { estiloSigueme: 'tarjeta', plataformaSigueme: 'tiktok', usuarioSigueme: '', fotoSigueme: '', textoSigueme: '¿Te gusta el directo?', cadaMinSigueme: 10, piel: 'skalix' };
+  const pielActual = () => { const q = P.get('piel'); return PIELES.indexOf(q) >= 0 ? q : (PIELES.indexOf(CFG.piel) >= 0 ? CFG.piel : 'skalix'); };
+  const aplicarPiel = () => { const v = pielActual(); if (document.documentElement.getAttribute('data-piel') !== v) document.documentElement.setAttribute('data-piel', v); };
+  aplicarPiel();
+
+  // Glifos simples y propios (no son los logos oficiales). [viewBox, trazo]
+  const ICONOS = {
+    tiktok: ['0 0 256 290', 'M133.8,11.7 C148.3,11.5 162.7,11.6 177.1,11.5 C178,28.5 184.1,45.8 196.6,57.8 C209,70.1 226.5,75.7 243.6,77.6 L243.6,122.3 C227.6,121.7 211.5,118.4 197,111.5 C190.7,108.7 184.8,105 179,101.2 C178.9,133.6 179.1,166 178.8,198.3 C177.9,213.8 172.8,229.2 163.8,242 C149.3,263.3 124.1,277.1 98.3,277.6 C82.4,278.5 66.6,274.1 53,266.2 C30.6,253 14.9,228.8 12.5,202.8 C12.3,197.3 12.2,191.7 12.4,186.3 C14.4,165.2 24.9,145 41.1,131.3 C59.5,115.3 85.2,107.7 109.3,112.2 C109.5,128.6 108.8,145 108.8,161.5 C97.8,157.9 85,158.9 75.3,165.6 C68.3,170.1 63,177.1 60.2,185 C57.9,190.6 58.6,196.8 58.7,202.8 C61.4,221 78.9,236.3 97.5,234.7 C109.9,234.6 121.8,227.3 128.2,216.8 C130.3,213.1 132.7,209.4 132.8,205 C133.9,185.2 133.4,165.5 133.6,145.6 C133.7,100.9 133.4,56.3 133.8,11.7 Z'],
+    youtube: ['0 0 256 180', 'M250.3,28.0 C247.3,17.0 238.7,8.4 227.6,5.4 C207.8,0 127.8,0 127.8,0 C127.8,0 47.9,0.1 28.0,5.5 C17.0,8.5 8.3,17.1 5.3,28.2 C-0.6,63.5 -2.9,117.3 5.5,151.2 C8.5,162.2 17.1,170.8 28.2,173.8 C48.0,179.2 128.0,179.2 128.0,179.2 C128.0,179.2 207.9,179.2 227.8,173.8 C238.8,170.8 247.5,162.2 250.5,151.2 C256.8,115.8 258.8,62.1 250.3,28.0 Z M102.4 128.06 L168.7 89.64 L102.4 51.22 Z'],
+    twitch: ['0 0 256 268', 'M17.4,0 L0,46.5 L0,232.7 L63.9,232.7 L63.9,267.6 L98.9,267.6 L133.8,232.7 L186.1,232.7 L256,162.9 L256,0 L17.4,0 Z M40.7,23.2 L232.7,23.2 L232.7,151.2 L191.9,192.0 L128,192.0 L93.1,226.9 L93.1,192.0 L40.7,192.0 L40.7,23.2 Z M104.7,139.6 L127.9,139.6 L127.9,69.8 L104.7,69.8 L104.7,139.6 Z M168.7,139.6 L191.9,139.6 L191.9,69.8 L168.7,69.8 L168.7,139.6 Z'],
+    kick: ['0 0 102 62', ''],   // 16 dic 2026 · Kick fase 1: ya no se dibuja la «K» del logo de Kick (regla legal). Ver ico(): píldora #53FC18 con la palabra «KICK»
+  };
+  // 16 dic 2026 · Kick fase 1: distintivo propio (nunca el logo ni una K sola): píldora #53FC18, «KICK» en Poppins 800, letras #0B0B0B. Lleva sus colores (no toma el dorado ni currentColor).
+  const PILDORA_KICK = '<svg class="kk" viewBox="0 0 102 62" aria-hidden="true"><rect width="102" height="62" rx="31" ry="31" fill="#53FC18"/><text x="51" y="42" text-anchor="middle" font-family="Poppins, Segoe UI, system-ui, sans-serif" font-weight="800" font-size="29" letter-spacing=".5" fill="#0B0B0B">KICK</text></svg>';
+  const ico = (red) => { if (red === 'kick') return PILDORA_KICK; const i = ICONOS[red] || ICONOS.tiktok; return '<svg viewBox="' + i[0] + '" aria-hidden="true"><path d="' + i[1] + '"' + (red === 'youtube' ? ' fill-rule="evenodd"' : '') + '/></svg>'; };
+
+  const CORAZON = '<svg viewBox="0 0 28 26" width="1.05em" height="1em" aria-hidden="true"><path d="M14 23.5C5 17 2.2 12.6 2.2 8.7 2.2 5.2 4.9 2.6 8.2 2.6c2.4 0 4.4 1.3 5.8 3.5 1.4-2.2 3.4-3.5 5.8-3.5 3.3 0 6 2.6 6 6.1 0 3.9-2.8 8.3-11.8 14.8z"/></svg>';
+  const TILDE = '<svg viewBox="0 0 28 22" width="1.05em" height=".85em" aria-hidden="true"><path d="M3 11.5l7.2 7.2L25 3.5"/></svg>';
+  const MANO = '<svg viewBox="0 0 40 46" width="100%" height="100%" aria-hidden="true"><path d="M12 6a4 4 0 0 1 8 0v12.5a3.4 3.4 0 0 1 5.6-.9 3.4 3.4 0 0 1 5.2.6 3.2 3.2 0 0 1 5.2 2.4V30c0 7.2-4.6 12.5-12 12.5h-2.6c-4 0-6.8-1.6-9-4.6L4.6 30.2a3.1 3.1 0 0 1 .4-4.1 3.1 3.1 0 0 1 4.3.2L12 29V6z" fill="#fff" stroke="#14101c" stroke-width="2.2" stroke-linejoin="round"/><path d="M20 20v8M25.6 21v7M31 22v6" stroke="#14101c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>';
+  const RAFAGA = '<svg viewBox="0 0 40 30" width="48" height="36" aria-hidden="true"><path d="M4 24 L12 14 M16 20 L19 7 M28 20 L37 12"/></svg>';
+
+  // Estilos: tamaño del panel (w × h) y relleno alrededor (pad), en unidades de imagen.
+  // 25 nov · oscuro, claro y texto: los Free (simples, 668 × 268 con 16 de margen = lienzo de 700 × 300). Se arman con flex, no con coordenadas.
+  const EST = { tarjeta: { w: 642, h: 241, pad: 30 }, pastilla: { w: 649, h: 132, pad: 30 }, cinta: { w: 700, h: 203, pad: 34 },
+    oscuro: { w: 668, h: 268, pad: 16 }, claro: { w: 668, h: 268, pad: 16 }, texto: { w: 668, h: 268, pad: 16 } };
+  const SIMPLES = ['oscuro', 'claro', 'texto'];
+  // 25 nov · Pro (Chucho: tarjeta, pastilla y cinta son Pro; oscuro, claro y texto son Free). El servidor ya no deja GUARDARLOS sin Pro; este es el respaldo al DIBUJAR:
+  // una config vieja o un link con ?estilo= no muestran un estilo Pro a quien no lo tiene. Se guarda lo elegido y se calcula lo que se dibuja (patrón de overlay-encuesta).
+  // El plan (GET RUTA_PLAN → { pro }) se pide al abrir y cada 60 s, solo en OBS local (ni ?vista ni ?demo ni online). Sin dato (404, error, null) se respeta lo elegido.
+  const RUTA_PLAN = '/pro/estado';
+  const SOLO_PRO = ['tarjeta', 'pastilla', 'cinta'];
+  let SIN_PRO = false, planTimer = 0;
+  // 10 dic 2026 · quitar-estilos-10dic (Chucho): la Cinta se quitó; un link con ?estilo=cinta o una config guardada con «cinta» dibuja Pastilla. El dibujo de la cinta sigue en EST / PANEL, sin usarse.
+  const QUITADOS = { cinta: 'pastilla' }, cae = (e) => (Object.prototype.hasOwnProperty.call(QUITADOS, e) ? QUITADOS[e] : e);
+  const estiloElegido = () => { const q = cae(P.get('estilo')), c = cae(CFG.estiloSigueme); return EST[q] ? q : (EST[c] ? c : 'tarjeta'); };
+  const estiloActual = () => { const e = estiloElegido(); return (SIN_PRO && SOLO_PRO.indexOf(e) >= 0) ? 'oscuro' : e; };   // lo que se dibuja
+
+  // Plantillas (coordenadas locales: origen = esquina del panel)
+  const PANEL = {
+    tarjeta: () => {
+      const d = 'M24,0H642V217L618,241H0V24Z';
+      return '<svg class="pn" width="642" height="241" viewBox="0 0 642 241"><path class="pf" d="' + d + '"/><path class="pv" d="' + d + '"/><path class="bri" d="M24,0H330L246,241H0V24Z"/>' +
+        '<path class="pg" d="' + d + '"/><path class="pg2" d="' + d + '"/><path class="pc" d="' + d + '"/>' +
+        '<path class="ogg" d="M556,0H642V24"/><path class="og" d="M556,0H642V24"/><path class="ogg" d="M0,218V241H84"/><path class="og" d="M0,218V241H84"/>' +
+        '<path class="ra o" d="M12,38 L40,10 M24,40 L54,10 M36,42 L66,12" style="stroke-width:4;opacity:.8"/><path class="ra v" d="M28,230 L52,206 M42,232 L66,208 M56,234 L80,210" style="stroke-width:5;opacity:.9"/></svg>';
+    },
+    pastilla: () => '<svg class="pn" width="649" height="132" viewBox="0 0 649 132"><rect class="pf" width="649" height="132" rx="66"/><rect class="pv" width="649" height="132" rx="66"/>' +
+      '<rect class="pg" x="1" y="1" width="647" height="130" rx="65"/><rect class="pg2" x="1" y="1" width="647" height="130" rx="65"/><rect class="pc" x="1" y="1" width="647" height="130" rx="65"/></svg>',
+    cinta: () => {
+      const d = 'M100,6L698,16L606,203L128,192L0,175Z';
+      return '<svg class="pn" width="700" height="203" viewBox="0 0 700 203"><path class="pf" d="' + d + '"/><path class="pv" d="' + d + '"/><path class="sl" d="M640,16L698,16L664,96L612,96Z"/>' +
+        '<path class="pg" d="' + d + '"/><path class="pg2" d="' + d + '"/><path class="pc" d="' + d + '"/>' +
+        '<path class="ogg" d="M446,150L606,203"/><path class="og" d="M507,10L525,-4H650L663,2"/><circle cx="665" cy="1" r="5" fill="none" stroke="var(--p-oro)" stroke-width="3"/>' +
+        '<path class="ra v" d="M108,28 L132,8 M124,30 L148,10 M140,32 L164,12" style="stroke-width:5;opacity:.9"/><path class="ra o" d="M46,186 L62,160 M64,188 L80,162 M82,190 L98,164 M100,192 L116,166" style="stroke-width:6;opacity:.95"/></svg>';
+    },
+  };
+  // x, y, w, h de cada pieza por estilo (relativo al panel)
+  const GEO = {
+    tarjeta:  { ico: [34, 88, 58, 60], foto: [112, 38, 160, 160], sep: [297, 30, 172], q: [322, 22, 272, 52], u: [322, 70, 272, 46], bt: [325, 137, 263, 63], rf: [578, 124], cur: [548, 176, 56, 62] },
+    pastilla: { ico: [28, 38, 52, 54], foto: [93, 14, 100, 100], sep: [213, 26, 80], q: [226, 14, 212, 52], u: [226, 50, 212, 38], bt: [446, 45, 172, 48], rf: [584, 14], cur: [580, 56, 40, 46] },
+    cinta:    { ico: [68, 62, 56, 60], foto: [143, 29, 128, 128], sep: [297, 46, 112], q: [312, 14, 276, 38], u: [312, 52, 276, 46], bt: [329, 110, 233, 56], rf: [560, 94], cur: [522, 146, 50, 56] },
+  };
+  const R = (a) => 'left:' + a[0] + 'px;top:' + a[1] + 'px;width:' + a[2] + 'px;height:' + a[3] + 'px';
+  // Free simples: placa (según el estilo), foto con inicial, [ícono + texto], @usuario y botón. El cursor se coloca sobre el botón después de medir.
+  const HTML_SIMPLE = (plat) => '<div class="plc"></div><div class="fila"><div class="foto"><div class="ini"></div></div>' +
+    '<div class="col"><div class="qf"><span class="pi">' + ico(plat) + '</span><div class="tb qs"><span class="tx"></span></div></div><div class="tb us"><span class="tx"></span></div>' +
+    '<div class="bt"><div class="b seg">' + CORAZON + '<span class="lb"><span class="tx"></span></span></div><div class="b ok">' + TILDE + '<span class="lb"><span class="tx"></span></span></div></div></div></div>' +
+    '<div class="rf seg"></div><div class="rf ok"></div><div class="cur" style="width:44px;height:50px">' + MANO + '</div>';
+
+  // Datos que se muestran
+  const DEMO_D = { plat: 'tiktok', usuario: '@sofi.plays', foto: 'img/juega-demo/sofi.webp', texto: '¿Te gusta el directo?' };
+  let YO = null;           // /yo/estado
+  const httpsOk = (u) => /^https:\/\/[^\s"'<>]+$/i.test(String(u || '').trim());
+  const fotoOk = (u) => httpsOk(u) || (VISTA && /^img\/[\w\/.-]+$/.test(String(u || '')));
+  const limp = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
+  const conArroba = (u) => { u = limp(u, 40); if (!u) return ''; return (/^@/.test(u) || /\s/.test(u)) ? u : '@' + u; };
+  function datos() {
+    if (VISTA) {   // 9 dic · sigueme-estilos-9dic: lo que no trae el link sale de lo elegido en la app (CFG); sin usuario propio, el de ejemplo
+      const q = (k) => P.get(k);
+      const plat = PLATS.indexOf(q('plataforma')) >= 0 ? q('plataforma') : (PLATS.indexOf(CFG.plataformaSigueme) >= 0 ? CFG.plataformaSigueme : DEMO_D.plat);
+      const uCfg = conArroba(CFG.usuarioSigueme), fCfg = httpsOk(CFG.fotoSigueme) ? CFG.fotoSigueme.trim() : '';   // con usuario propio y sin foto: la inicial (no la foto de ejemplo)
+      return { plat, usuario: q('usuario') != null ? conArroba(q('usuario')) : (uCfg || DEMO_D.usuario), foto: q('foto') === '' ? '' : (q('foto') || fCfg || (uCfg ? '' : DEMO_D.foto)),
+        texto: q('texto') != null ? limp(q('texto'), 40) : limp(CFG.textoSigueme, 40) };
+    }
+    const plat = PLATS.indexOf(CFG.plataformaSigueme) >= 0 ? CFG.plataformaSigueme : 'tiktok';
+    const yo = YO && typeof YO === 'object' ? YO : {};
+    const delaPlat = (yo[plat] && typeof yo[plat] === 'object') ? yo[plat] : null;
+    const otra = delaPlat ? null : (yo.twitch && yo.twitch.usuario ? yo.twitch : (yo.tiktok && yo.tiktok.usuario ? yo.tiktok : null));
+    const usuario = conArroba(CFG.usuarioSigueme) || conArroba((delaPlat && delaPlat.usuario) || (otra && otra.usuario) || '');
+    const foto = httpsOk(CFG.fotoSigueme) ? CFG.fotoSigueme.trim() : (delaPlat && httpsOk(delaPlat.foto) ? delaPlat.foto : '');
+    return { plat, usuario, foto, texto: limp(CFG.textoSigueme, 40) };
+  }
+
+  const lienzo = document.getElementById('lienzo');
+  let estilo = '', anims = [], refs = null, siguiente = 0, cfgTimer = 0, enLinea = false, primera = true;
+
+  // Encaja un texto en su caja: achica hasta 70 % y después deja 1 línea con «…» (fichas chicas)
+  function encajar(caja, tx) {
+    tx.style.fontSize = ''; tx.classList.remove('el');
+    const base = parseFloat(getComputedStyle(tx).fontSize), W = caja.clientWidth;
+    if (!W) return;
+    let a = tx.offsetWidth;
+    if (a > W) { tx.style.fontSize = Math.max(base * .7, base * W / a) + 'px'; }
+    if (tx.scrollWidth > W + .5 || tx.offsetWidth > W + .5) tx.classList.add('el');
+  }
+  function construir() {
+    const D = datos(); if (!D.usuario) return false;
+    estilo = estiloActual(); const E = EST[estilo], G = GEO[estilo];
+    const yt = D.plat === 'youtube';
+    const lbSeg = yt ? 'SUSCRIBIRME' : 'SEGUIR', lbOk = yt ? '¡SUSCRITO!' : '¡SIGUIENDO!';
+    lienzo.textContent = '';
+    const simple = SIMPLES.indexOf(estilo) >= 0;
+    const est = document.createElement('div'); est.className = 'est s-' + estilo + (simple ? ' sx' : ''); est.style.cssText = 'width:' + E.w + 'px;height:' + E.h + 'px;margin:' + E.pad + 'px';
+    est.innerHTML = simple ? HTML_SIMPLE(D.plat) : PANEL[estilo]() +
+      '<div class="ico" style="' + R(G.ico) + '">' + ico(D.plat) + '</div>' +
+      '<div class="foto" style="' + R(G.foto) + '"><div class="ini"></div></div>' +
+      '<div class="sep" style="left:' + G.sep[0] + 'px;top:' + G.sep[1] + 'px;height:' + G.sep[2] + 'px"></div>' +
+      '<div class="tb q" style="' + R(G.q) + '"><span class="tx"></span></div>' +
+      '<div class="tb u" style="' + R(G.u) + '"><span class="tx"></span></div>' +
+      '<div class="rf seg" style="left:' + G.rf[0] + 'px;top:' + G.rf[1] + 'px">' + RAFAGA + '</div><div class="rf ok" style="left:' + G.rf[0] + 'px;top:' + G.rf[1] + 'px">' + RAFAGA + '</div>' +
+      '<div class="bt" style="' + R(G.bt) + '"><div class="b seg">' + CORAZON + '<span class="lb"><span class="tx"></span></span></div><div class="b ok">' + TILDE + '<span class="lb"><span class="tx"></span></span></div></div>' +
+      '<div class="cur" style="' + R(G.cur) + '">' + MANO + '</div>';
+    lienzo.appendChild(est);
+    const q = (s) => est.querySelector(s);
+    const foto = q('.foto'), ini = q('.ini');
+    ini.textContent = (D.usuario.replace(/^@/, '').charAt(0) || '?');
+    if (D.foto && fotoOk(D.foto)) {
+      const im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer';
+      im.onload = () => { if (ini.parentNode) { foto.insertBefore(im, ini); ini.remove(); } };
+      im.src = D.foto;                       // si no carga (onerror) queda la inicial
+    }
+    const caQ = q('.q') || q('.qs'), caU = q('.u') || q('.us');
+    caQ.querySelector('.tx').textContent = D.texto; if (!D.texto) caQ.style.display = 'none';
+    caU.querySelector('.tx').textContent = D.usuario;
+    const l = est.querySelectorAll('.b .lb .tx'); l[0].textContent = lbSeg; l[1].textContent = lbOk;
+    refs = { est, cur: q('.cur'), bt: q('.bt'), seg: q('.b.seg'), ok: q('.b.ok'), rfs: q('.rf.seg'), rfo: q('.rf.ok') };
+    ajustar();
+    encajar(caQ, caQ.querySelector('.tx')); encajar(caU, caU.querySelector('.tx'));
+    if (simple) {   // el botón simple mide lo que mide su palabra; el cursor se apoya en su mitad
+      const b = refs.bt; refs.cur.style.left = (b.offsetLeft + b.offsetWidth * .6 - 17) + 'px'; refs.cur.style.top = (b.offsetTop + b.offsetHeight * .5 - 2) + 'px';
+    } else est.querySelectorAll('.b .lb').forEach((lb) => { const b = lb.parentNode; lb.style.maxWidth = (b.clientWidth - 28 - 34) + 'px'; encajar(lb, lb.firstChild); });
+    return true;
+  }
+  function ajustar() {
+    if (!refs) return;
+    const E = EST[estilo], W = E.w + 2 * E.pad, H = E.h + 2 * E.pad, s = Math.min(innerWidth / W, innerHeight / H);
+    // 9 dic · sigueme-estilos-9dic: en la medida única (700 × 300, o más grande en la misma proporción) cada estilo va centrado. En cualquier otra medida, igual que antes
+    // (arriba a la izquierda): así no se mueve nada en las fuentes de OBS que ya tienen 710 × 190, 770 × 270, 720 × 300, 2560 × 1080 u otra (v2: 7:3 exacto, ± 7 px).
+    const prop = Math.abs(innerWidth * 3 - innerHeight * 7) <= 7, dx = prop ? Math.max(0, (innerWidth - W * s) / 2) : 0, dy = prop ? Math.max(0, (innerHeight - H * s) / 2) : 0;
+    lienzo.style.width = W + 'px'; lienzo.style.height = H + 'px'; lienzo.style.transform = (dx || dy ? 'translate(' + dx + 'px, ' + dy + 'px) ' : '') + 'scale(' + s + ')';
+  }
+  function vaciar() { clearTimeout(tSal); anim.limpiar(); anims.forEach((a) => { try { a.cancel(); } catch { } }); anims = []; refs = null; lienzo.textContent = ''; }   // 9 dic · 593: anim.limpiar() antes de vaciar
+
+  // UNA línea de tiempo: todas las animaciones comparten la misma duración y salen del mismo instante
+  const T = 6600;
+  const k = (s) => s * 1000 / T;
+  function linea(opts) {
+    const q = quieto(), f = { duration: T, fill: 'both', easing: 'linear' };
+    const A = (el, kf) => { const a = el.animate(kf, f); anims.push(a); return a; };
+    const ent = q ? [{ opacity: 0, offset: 0 }, { opacity: 1, offset: k(.5) }] : [{ opacity: 0, transform: 'translateY(14px) scale(.96)', offset: 0, easing: 'cubic-bezier(.2,.8,.2,1)' }, { opacity: 1, transform: 'none', offset: k(.55) }];
+    const sal = q ? [{ opacity: 1, offset: k(6.0) }, { opacity: 0, offset: k(6.5) }] : [{ opacity: 1, transform: 'none', offset: k(6.0) }, { opacity: 0, transform: 'translateY(10px) scale(.97)', offset: k(6.55) }];
+    const kf = ent.concat(sal); kf.push({ opacity: 0, offset: 1 }); if (!q) kf[kf.length - 1].transform = 'translateY(10px) scale(.97)';
+    const main = A(refs.est, kf);
+    // cursor: entra a 1,2 s, aprieta a ~2,0 s y se va
+    if (q) refs.cur.style.display = 'none';
+    else A(refs.cur, [
+      { opacity: 0, transform: 'translate(64px,54px)', offset: 0 }, { opacity: 0, transform: 'translate(64px,54px)', offset: k(1.2), easing: 'cubic-bezier(.2,.8,.2,1)' },
+      { opacity: 1, transform: 'translate(0,0) scale(1)', offset: k(1.8) }, { opacity: 1, transform: 'translate(0,0) scale(1)', offset: k(1.95), easing: 'ease-in' },
+      { opacity: 1, transform: 'translate(-2px,-2px) scale(.84)', offset: k(2.05), easing: 'ease-out' }, { opacity: 1, transform: 'translate(0,0) scale(1)', offset: k(2.25) },
+      { opacity: 1, transform: 'translate(0,0) scale(1)', offset: k(2.5), easing: 'ease-in' }, { opacity: 0, transform: 'translate(34px,30px)', offset: k(2.9) }, { opacity: 0, transform: 'translate(34px,30px)', offset: 1 }]);
+    // botón: se hunde un poco al apretar y cruza a «¡SIGUIENDO!»
+    if (!q) A(refs.bt, [{ transform: 'scale(1)', offset: 0 }, { transform: 'scale(1)', offset: k(1.95) }, { transform: 'scale(.95)', offset: k(2.05) }, { transform: 'scale(1.04)', offset: k(2.35) }, { transform: 'scale(1)', offset: k(2.55) }, { transform: 'scale(1)', offset: 1 }]);
+    A(refs.seg, [{ opacity: 1, offset: 0 }, { opacity: 1, offset: k(2.0) }, { opacity: 0, offset: k(2.2) }, { opacity: 0, offset: 1 }]);
+    A(refs.ok, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: k(2.0) }, { opacity: 1, offset: k(2.2) }, { opacity: 1, offset: 1 }]);
+    A(refs.rfs, [{ opacity: 1, offset: 0 }, { opacity: 1, offset: k(2.0) }, { opacity: 0, offset: k(2.12) }, { opacity: 0, offset: 1 }]);
+    A(refs.rfo, q ? [{ opacity: 0, offset: 0 }, { opacity: 0, offset: k(2.0) }, { opacity: 1, offset: k(2.2) }, { opacity: 1, offset: 1 }]
+      : [{ opacity: 0, transform: 'scale(.5)', offset: 0 }, { opacity: 0, transform: 'scale(.5)', offset: k(2.05) }, { opacity: 1, transform: 'scale(1.12)', offset: k(2.3) }, { opacity: 1, transform: 'scale(1)', offset: k(2.5) }, { opacity: 1, transform: 'scale(1)', offset: 1 }]);
+    return main;
+  }
+
+  // Una aparición completa. Al terminar el lienzo queda VACÍO.
+  function aparecer(alTerminar) {
+    vaciar();
+    if (oculto() || !construir()) { vaciar(); if (alTerminar) alTerminar(); return; }
+    const main = linea();
+    anim.entra();   // 9 dic · 593: las partes entran con lo que eligió la persona (sin elección no hace nada)
+    let salida = null;
+    tSal = setTimeout(() => { salida = anim.sale(); }, 6000);   // el cartel empieza a irse a los 6,0 s: ahí corren las Salidas de las partes
+    main.onfinish = () => { const f = () => { vaciar(); if (alTerminar) alTerminar(); }; if (salida) salida.then(f); else f(); };   // el lienzo se vacía DESPUÉS de las Salidas
+  }
+  // Cuadro quieto (?vista, ?paso=): estado inicial, o con el cursor sobre el botón, o ya «siguiendo»
+  function cuadro(paso) {
+    vaciar(); if (!construir()) return;
+    anim.entra();   // 9 dic · 593: en la vista previa también (con una Entrada o un «Mientras se ve» elegidos se ve al instante)
+    if (paso === 'cursor' || !paso) { refs.cur.style.opacity = '1'; }
+    else if (paso === 'siguiendo') { refs.seg.style.opacity = '0'; refs.ok.style.opacity = '1'; refs.rfs.style.opacity = '0'; refs.rfo.style.opacity = '1'; refs.cur.style.opacity = '0'; }
+    else if (paso === 'antes') refs.cur.style.opacity = '0';
+  }
+
+  // Programación: 1 solo setTimeout hasta la próxima aparición
+  function programar(ms) { clearTimeout(siguiente); siguiente = setTimeout(() => aparecer(() => programar(cadaMs())), ms); }
+  const cadaMs = () => (DEMO && VISTA ? 1400 : Math.min(60, Math.max(2, Math.round(Number(CFG.cadaMinSigueme) || 10))) * 60000);
+  let cadaVisto = 0;
+
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const m = (c[ID] && typeof c[ID] === 'object') ? c[ID] : c;
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig && c[ID]) SKX.aplicarConfig(c, ID);
+    anim.config(m);   // 9 dic · 593: las animaciones elegidas (claves «parte.animEntrada»... y animMenos); no repite la entrada
+    if (EST[m.estiloSigueme]) CFG.estiloSigueme = m.estiloSigueme;
+    if (PLATS.indexOf(m.plataformaSigueme) >= 0) CFG.plataformaSigueme = m.plataformaSigueme;
+    if (typeof m.usuarioSigueme === 'string') CFG.usuarioSigueme = limp(m.usuarioSigueme, 40);
+    if (typeof m.fotoSigueme === 'string') CFG.fotoSigueme = httpsOk(m.fotoSigueme) ? m.fotoSigueme.trim() : '';
+    if (typeof m.textoSigueme === 'string') CFG.textoSigueme = limp(m.textoSigueme, 40);
+    if (m.cadaMinSigueme != null) CFG.cadaMinSigueme = Math.min(60, Math.max(2, Math.round(Number(m.cadaMinSigueme) || 10)));
+    if (typeof m.piel === 'string' && PIELES.indexOf(m.piel) >= 0) { CFG.piel = m.piel; aplicarPiel(); }
+    if (cadaVisto && cadaVisto !== CFG.cadaMinSigueme && !primera && !VISTA) programar(cadaMs());   // cambió el intervalo: se cuenta de nuevo
+    cadaVisto = CFG.cadaMinSigueme;
+  }
+  function tomarYo(y) { if (y && typeof y === 'object') YO = y; }
+  const leerPlan = () => ((VISTA || DEMO || enLinea) ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (enLinea || !d || typeof d.pro !== 'boolean') return;
+    SIN_PRO = d.pro === false;   // lo que se dibuja cambia en la próxima aparición (el lienzo está vacío entre apariciones)
+  }).catch(() => { }));
+  function pedirYo() { fetch('/yo/estado', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(tomarYo).catch(() => { }); }
+
+  let vistaLista = false;   // 9 dic · sigueme-estilos-9dic: ?vista quieta ya dibujada (antes de eso, lo que llega solo se anota)
+  addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data; if (!d || typeof d !== 'object') return;
+    if (d.config) { tomarConfig(d.config); if (VISTA && !DEMO && vistaLista) cuadro(P.get('paso')); }   // 9 dic · sigueme-estilos-9dic: con Pro la vista se quedaba en «Tarjeta»
+    if (d.yo) { enLinea = true; clearInterval(cfgTimer); clearInterval(planTimer); tomarYo(d.yo); }
+    if (d.config && !enLinea) { enLinea = true; clearInterval(cfgTimer); clearInterval(planTimer); }
+  });
+  addEventListener('resize', ajustar);
+
+  const arrancar = () => {
+    const paso = P.get('paso');
+    if (VISTA) { if (DEMO) { programar(300); } else { cuadro(paso); vistaLista = true; } skxMuestra({ guardado: [ID, (c) => dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin }))], conFin: true, ejemplo: (fin) => { if (SKX_QUIETO) { cuadro('siguiendo'); fin(); } else aparecer(() => { cuadro(paso); fin(); }); } }); return; }   // 9 dic · sigueme-estilos-9dic: + vistaLista · 9 dic 2026 · tarjeta 402: el evento de ejemplo = una aparición completa (cursor y «¡SIGUIENDO!») y vuelve al cuadro quieto
+    pedirYo();
+    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(tomarConfig).catch(() => { });
+    cfgTimer = setInterval(cfg, 5000);
+    const c1 = cfg(), p1 = leerPlan();
+    planTimer = setInterval(leerPlan, 60000);
+    primera = false;
+    Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => programar(Math.min(30000, cadaMs())));   // la 1.ª aparición espera config y plan (tope 1,5 s)
+  };
+  const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };
+  if (VISTA) fin();                                   // ?vista: cero red, sin _comun.js
+  else { const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = fin; document.head.appendChild(s); }
+})();
+</script>
+<script>
+// 9 dic 2026 · editor v2 · tarjeta 296 (piloto): las PARTES de este overlay para el editor de la app. Solo en ?vista / ?demo / ?muestra (en OBS no hace nada).
+// El editor manda postMessage({skx:'partes'}) a la vista previa y aquí se contesta con las cajas de cada parte, en píxeles de ESTA ventana:
+// { skx:'partes', partes:[{ id, n, x, y, w, h }] }. Cada fila de PARTES_ED es [id, nombre que ve la persona, selector CSS de lo que la forma]; lo que no se ve en el estilo elegido se omite solo.
+// ids que entiende el editor: fondo · imagen · titulo · numero · barra · usuario · aviso (el id decide qué sección se abre; ver PARTE_CAT en editor-zonas.js).
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (!(Q.has('vista') || Q.has('demo') || Q.get('muestra'))) return;
+  const PARTES_ED = [["fondo","Fondo",".est .pn, .est .plc"],["imagen","Foto",".est .foto"],["titulo","Texto",".est .tb.q, .est .tb.qs"],["usuario","Usuario",".est .tb.u, .est .tb.us"]];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.skx !== 'partes') return;
+    const out = [];
+    for (const [id, n, sel] of PARTES_ED) {
+      let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      document.querySelectorAll(sel).forEach((el) => {
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+        if (r.width < 2 || r.height < 2 || c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) === 0) return;
+        x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom);
+      });
+      if (x2 > x1 && y2 > y1) out.push({ id, n, x: Math.round(x1), y: Math.round(y1), w: Math.round(x2 - x1), h: Math.round(y2 - y1) });
+    }
+    try { e.source.postMessage({ skx: 'partes', partes: out }, location.origin); } catch (er) { }
+  });
+})();
+</script>
+</body>
+</html>

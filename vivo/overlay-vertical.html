@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Fondo vertical para TikTok</title>
+<!-- 25 nov 2026 · Fondo vertical para TikTok (Chucho aprobó vertical-tiktok.png: los 3 estilos). Pantalla 9:16 para transmitir en vertical: arriba «EN DIRECTO»
+     con corona, abajo del título «GRACIAS POR EL APOYO», el marco 16:9 grande (hueco TRANSPARENTE: ahí va el juego/cámara) y una fila de hasta 3 redes
+     («SÍGUEME / EN TIKTOK», «SUSCRÍBETE / EN YOUTUBE»…, partido como en la imagen aprobada) con el corazón fijo «DEJA TU LIKE».
+     Lienzo: 1080 × 1920 (también sirve 720 × 1280 o 540 × 960: el overlay escala al lienzo con transform).
+     ARTE: app/img/vertical/<estilo>.webp (nebulosa | tecno | energia), 1080 × 1920 RGBA SIN texto, con el interior del marco transparente. Sale de
+     vertical-alta-*.png (1024 × 1536, ChatGPT, 25 nov) escalado al ancho de 1080 y completado arriba/abajo hasta 1920 (fundido, sin costura). El arte NO cambia con la piel.
+     Los textos, la corona, el subrayado y las redes se dibujan en código encima (calcados de la imagen); sí usan los tokens de la piel
+     (brillo del título, dorados de las líneas, separadores). Tipografía: «EN DIRECTO» en Barlow Condensed 900 itálica (la más parecida a la imagen:
+     Poppins 800 no trae itálica ni es condensada y no entra en el ancho); el resto Poppins 600/800. Todo local (fuentes/), sin Google Fonts.
+     Ajustes (config-overlays.js → 'vertical'): estiloVertical nebulosa | tecno | energia (de fábrica nebulosa) · tituloVertical («EN DIRECTO») ·
+       subVertical («GRACIAS POR EL APOYO») · piel. Las redes salen de la config de 'redes' (Tus redes): redes[] = {red: tiktok|instagram|youtube|twitch|x, usuario},
+       las 3 primeras. Con 3 redes no hay «DEJA TU LIKE»; con 1 o 2 el corazón completa la fila; sin redes la fila es solo el corazón.
+     URL (manda sobre la config): ?estilo=nebulosa|tecno|energia · ?piel= · ?vista (quieto, datos de ejemplo —TikTok + YouTube + corazón—, CERO red;
+       si llega postMessage {config:{vertical:{…}, redes:{redes:[…]}}} pasa a esa config) · ?vista&demo (igual, para la vista previa de la app) · ?fondo=verde.
+     Nombres largos: el título achica hasta ~70 %, después 2 líneas y recién ahí «…»; el subtítulo achica hasta ~70 % y corta con «…». Nunca parte una palabra.
+     Rendimiento: QUIETO en reposo (0 rAF, 0 animaciones infinitas, 0 filtros animados). Solo una entrada suave al cargar (opacity + transform, CSS, ~0,9 s, termina quieta);
+     en modo liviano (SKX.liviano) o prefers-reduced-motion aparece sin animar.
+     25 nov 2026 · Tres estilos FREE (Chucho: «los 3 van bien»): oscuro | claro | texto. Los de arte (nebulosa, tecno, energia) siguen siendo Pro.
+       · oscuro = fondo sólido de la piel (degradé panel-1 → panel-2) con borde violeta fino · claro = fondo blanco con franja violeta a la izquierda · texto = SIN fondo
+         (transparente fuera de las letras, la raya y el marco). Los tres dibujan en código (sin img/vertical/*.webp), con título en Poppins 800, subtítulo en Geist y las 3 llamadas en un solo color.
+       · El HUECO queda transparente y en el MISMO lugar que el arte de hoy (HUECO_S = nebulosa: x 66, y 637, 944 × 514 en el lienzo de 1080 × 1920): en oscuro y claro el fondo es un
+         trazo SVG «evenodd» con el hueco recortado; el marco violeta es un borde que rodea el hueco por fuera (el interior queda libre).
+       · Respaldo «sin Pro»: GET /pro/estado → { pro } al abrir y cada 60 s, solo en OBS local (ni ?vista ni ?demo). Con pro === false los estilos de arte se dibujan como «oscuro»;
+         con true, null, 404 o error se respeta lo elegido. Al abrir se espera la config y el plan con un tope de 1,5 s.
+       · Tamaño recomendado de los 3 estilos nuevos: 1080 × 1920 (igual que los demás; escala a 720 × 1280 o 540 × 960). -->
+<link rel="stylesheet" href="pieles.css">
+<style>
+  /* PIELES: tokens --p-* de pieles.css. Esta copia mínima es la piel skalix por si pieles.css no está (sin color-mix(): el CEF de OBS es viejo). */
+  :root { --p-acento: #9500ff; --p-acento-rgb: 149, 0, 255; --p-acento-claro: #c08cff; --p-acento-osc: #5a00a0; --p-acento-2: #b144ff; --p-acento-2-rgb: 177, 68, 255;
+    --p-panel-1: #1a1328; --p-panel-2: #0b0814; --p-panel-rgb: 21, 18, 31; --p-borde: #9500ff; --p-borde-rgb: 149, 0, 255;
+    --p-texto: #ffffff; --p-texto-2: rgba(255, 255, 255, .72); --p-oro: #ffc53d; --p-oro-claro: #ffe08a; --p-oro-rgb: 255, 197, 61; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "BarlowC"; src: url("fuentes/barlow-condensed-900-italic.woff2") format("woff2"); font-weight: 900; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Poppins", "Segoe UI", system-ui, sans-serif; color: var(--p-texto); }
+  /* Escenario 1080 × 1920 escalado al lienzo (contain) */
+  #esc { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; pointer-events: none; }
+  #esc > * { position: absolute; box-sizing: border-box; }
+  #fondo { left: 0; top: 0; width: 1080px; height: 1920px; display: block; }
+  /* Entrada suave: cada bloque sube 22 px y aparece; fill backwards (antes del inicio queda oculto), termina en su lugar y queda quieto */
+  @keyframes entra { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+  @keyframes entraFondo { from { opacity: 0; } to { opacity: 1; } }
+  #esc.ent #fondo { animation: entraFondo .6s ease-out backwards; }
+  #esc.ent .b { animation: entra .7s cubic-bezier(.2, .7, .2, 1) backwards; }
+  #esc.ent #corona { animation-delay: .15s; } #esc.ent #placa { animation-delay: .2s; } #esc.ent #cabeza { animation-delay: .25s; } #esc.ent #fila { animation-delay: .4s; }
+  body.oculto * { animation-play-state: paused !important; }
+
+  /* 25 nov · arte en alta: el hueco es EL MISMO en los 6 estilos (HUECO_S = 66, 637, 944 × 514) para que el juego acomodado en OBS no se mueva al cambiar de estilo.
+     Nebulosa y energía traen su PROPIA corona en el arte: se oculta la dibujada en código. Tecno usa la del código. Textos y fila en las mismas posiciones de siempre. */
+  #esc[data-estilo="nebulosa"] #corona, #esc[data-estilo="energia"] #corona { display: none; }
+  /* corona fina dorada */
+  #corona { left: 450px; top: 118px; width: 180px; height: 112px; overflow: visible; }
+  #corona svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 8px rgba(var(--p-oro-rgb), .55)); }
+  /* cabeza: título + subrayado + subtítulo (bloques centrados; el título crece hacia arriba desde su línea base) */
+  #cabeza { left: 0; top: 0; width: 1080px; height: 640px; }
+  #titulo { position: absolute; left: 60px; width: 960px; bottom: 208px; text-align: center; font-family: "BarlowC", "Barlow Condensed", "Poppins", sans-serif; font-weight: 900; font-style: italic;
+    text-transform: uppercase; line-height: .9; white-space: nowrap; letter-spacing: .03em; }
+  /* dos capas: atrás el contorno violeta con brillo, delante el relleno blanco con degradé plateado */
+  #titulo .t { display: block; padding: 0 14px; }
+  #titulo .t.atras { position: absolute; left: 0; right: 0; bottom: 0; color: rgba(var(--p-acento-rgb), .9); -webkit-text-stroke: 14px rgba(var(--p-acento-osc-rgb, 90, 0, 160), .85);
+    text-shadow: 0 0 22px rgba(var(--p-acento-2-rgb), .95), 0 0 48px rgba(var(--p-acento-rgb), .75), 0 6px 0 rgba(var(--p-panel-rgb), .9); }
+  #titulo .t.delante { position: relative; color: #fff; background: linear-gradient(180deg, #ffffff 0%, #ffffff 52%, #dcd4f0 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 0; }
+  #titulo.dos { white-space: normal; }
+  #titulo.dos .t { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  #titulo.corta .t { display: block; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+  #sub { position: absolute; left: 90px; width: 900px; top: 515px; height: 54px; display: flex; align-items: center; justify-content: center; gap: 28px; }
+  #sub i { display: block; flex: 0 1 92px; min-width: 28px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, rgba(var(--p-oro-rgb), 0), var(--p-oro) 35%, var(--p-oro)); box-shadow: 0 0 8px rgba(var(--p-oro-rgb), .55); }
+  #sub i.d { transform: scaleX(-1); }
+  #sub span { flex: 0 1 auto; min-width: 0; font-weight: 600; font-size: 50px; letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap; line-height: 1.25; color: var(--p-texto);
+    text-shadow: 0 2px 6px rgba(var(--p-panel-rgb), .9), 0 0 14px rgba(var(--p-acento-rgb), .6); overflow: hidden; text-overflow: ellipsis; }
+  #subrayado { position: absolute; left: 130px; top: 436px; width: 820px; height: 70px; overflow: visible; }
+  #subrayado svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 6px rgba(var(--p-oro-rgb), .6)); }
+
+  /* fila de redes */
+  /* placa hexagonal del título: solo en el estilo tecno (el arte de fondo no la trae; en la imagen aprobada rodea a «EN DIRECTO») */
+  #placa { left: 22px; top: 236px; width: 1036px; height: 252px; display: none; overflow: visible; }
+  #esc[data-estilo="tecno"] #placa { display: block; }
+  #placa svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  #fila { left: 0; top: 1302px; width: 1080px; height: 250px; display: flex; justify-content: center; align-items: flex-start; }
+  .cel { display: flex; flex-direction: column; align-items: center; padding: 0 44px; max-width: 460px; }
+  .sep { align-self: stretch; width: 3px; margin-top: 4px; height: 186px; flex: 0 0 3px; border-radius: 2px;
+    background: linear-gradient(180deg, rgba(var(--p-oro-rgb), 0), var(--p-oro) 18%, var(--p-oro) 82%, rgba(var(--p-oro-rgb), 0)); box-shadow: 0 0 8px rgba(var(--p-oro-rgb), .5); }
+  .ico { height: 100px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; }
+  .ico svg { display: block; height: 100%; width: auto; overflow: visible; }
+  .eti { font-weight: 800; font-size: 43px; line-height: 1.1; text-transform: uppercase; text-align: center; white-space: nowrap; color: var(--p-texto); letter-spacing: .3px;
+    text-shadow: 0 2px 5px rgba(var(--p-panel-rgb), .95), 0 0 12px rgba(var(--p-panel-rgb), .8); }
+  .eti b { display: block; font-weight: 800; }
+
+  /* ───── 25 nov · estilos FREE: oscuro | claro | texto (todo en código; el hueco queda transparente) ───── */
+  #esc[data-estilo="oscuro"] { --tx: var(--p-texto); --tx2: var(--p-texto-2); --ac: var(--p-acento-claro); }
+  #esc[data-estilo="claro"] { --tx: #16121f; --tx2: #5d566c; --ac: var(--p-acento); }
+  #esc[data-estilo="texto"] { --tx: #ffffff; --tx2: rgba(255, 255, 255, .85); --ac: var(--p-acento-claro); }
+  #solido { left: 0; top: 0; width: 1080px; height: 1920px; display: none; }
+  #solido svg { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; display: block; overflow: visible; }
+  /* marco del hueco: borde de 6 px por FUERA del hueco (hueco 66,637 944×514 → marco 60,631 956×526); el interior no se pinta */
+  #marco { position: absolute; left: 60px; top: 631px; width: 956px; height: 526px; box-sizing: border-box; border: 6px solid var(--p-acento); border-radius: 34px; box-shadow: 0 0 40px rgba(var(--p-acento-rgb), .5); }
+  #raya { display: none; left: 390px; top: 336px; width: 300px; height: 6px; border-radius: 6px; background: var(--p-acento); box-shadow: 0 0 18px rgba(var(--p-acento-rgb), .8); }
+  #esc.sim #solido { display: block; }
+  #esc[data-estilo="texto"] #raya { display: block; }
+  #esc.sim #fondo, #esc.sim #corona, #esc.sim #placa, #esc.sim #subrayado, #esc.sim #sub i, #esc.sim .sep, #esc.sim #titulo .t.atras { display: none; }
+  #esc.ent #solido { animation: entraFondo .6s ease-out backwards; }
+  #esc.sim #titulo { bottom: 340px; font-family: "Poppins", "Segoe UI", sans-serif; font-weight: 800; font-style: normal; letter-spacing: -.02em; line-height: .98; }
+  #esc.sim #titulo .t.delante { background: none; -webkit-text-fill-color: currentColor; color: var(--tx); }
+  #esc.sim #sub { left: 70px; width: 940px; top: 364px; }
+  #esc.sim #sub span { font-family: "Geist", "Segoe UI", system-ui, sans-serif; font-weight: 600; font-size: 46px; letter-spacing: .12em; color: var(--tx2); text-shadow: none; }
+  #esc.sim .ico { color: var(--ac); }
+  #esc.sim .eti { color: var(--tx); text-shadow: none; }
+  #esc[data-estilo="texto"] #titulo, #esc[data-estilo="texto"] #sub span, #esc[data-estilo="texto"] .eti, #esc[data-estilo="texto"] .ico { text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 4px 18px rgba(0, 0, 0, .85); }
+  #esc[data-estilo="texto"] .ico svg { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .55)) drop-shadow(0 4px 14px rgba(0, 0, 0, .8)); }
+</style>
+</head>
+<body>
+<div id="esc">
+  <img id="fondo" alt="" src="">
+  <div id="solido"><svg id="solSvg" viewBox="0 0 1080 1920" aria-hidden="true"></svg><div id="marco"></div></div>
+  <div id="raya" class="b"></div>
+  <div id="corona" class="b"></div>
+  <div id="placa" class="b"><svg viewBox="0 0 1036 252" aria-hidden="true"><defs><linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(var(--p-panel-rgb),.35)" /><stop offset="1" stop-color="rgba(var(--p-panel-rgb),.7)" /></linearGradient></defs>
+    <path d="M46 4 H990 L1032 46 V206 L990 248 H46 L4 206 V46 Z" fill="url(#gp)" stroke="var(--p-acento-2)" stroke-width="6" stroke-linejoin="round" style="filter:drop-shadow(0 0 10px rgba(var(--p-acento-rgb),.85))"/>
+    <path d="M58 18 H978 L1018 56 V196 L978 234 H58 L18 196 V56 Z" fill="none" stroke="var(--p-acento-claro)" stroke-opacity=".55" stroke-width="2"/>
+    <g fill="none" stroke="var(--p-oro)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 0 6px rgba(var(--p-oro-rgb),.6))"><path d="M880 4 H990 L1032 46"/><path d="M4 150 V206 L46 248 H150"/><path d="M890 248 H990 L1032 206 V160"/></g></svg></div>
+  <div id="cabeza" class="b">
+    <div id="titulo"></div>
+    <div id="subrayado"></div>
+    <div id="sub"><i></i><span></span><i class="d"></i></div>
+  </div>
+  <div id="fila" class="b"></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  const ID = 'vertical';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo de ?vista
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const ESTILOS = ['nebulosa', 'tecno', 'energia', 'oscuro', 'claro', 'texto'];
+  // 25 nov · Free: oscuro | claro | texto se dibujan en código. Pro: los 3 de arte. El respaldo «sin Pro» muestra «oscuro» en lugar de un estilo de arte.
+  const SIMPLES = ['oscuro', 'claro', 'texto'], SOLO_PRO = ['nebulosa', 'tecno', 'energia'], RUTA_PLAN = '/pro/estado';
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const CFG = { estiloVertical: 'nebulosa', tituloVertical: 'EN DIRECTO', subVertical: 'GRACIAS POR EL APOYO', piel: 'skalix' };
+  // Hueco transparente de cada arte, en fracciones del lienzo [x, y, ancho, alto] (medido sobre el alfa de los webp)
+  const HUECO = { nebulosa: [0.0611, 0.3318, 0.8741, 0.2677], tecno: [0.0611, 0.3318, 0.8741, 0.2677], energia: [0.0611, 0.3318, 0.8741, 0.2677] };   // 25 nov: arte en alta, hueco idéntico a HUECO_S en los 3
+  const DEMO_REDES = [{ red: 'tiktok', usuario: '@sofi.plays' }, { red: 'youtube', usuario: 'Sofi Plays' }];
+  // Hueco transparente de los estilos simples en px del lienzo 1080 × 1920: el mismo de la nebulosa (0,0611 · 0,3318 · 0,8741 · 0,2677)
+  const HUECO_S = [66, 637, 944, 514], RADIO_S = 28;
+  let redes = [], pintado = '', primera = true, SIN_PRO = false, planTimer = 0, entrada = VISTA || DEMO;   // entrada: en OBS local se espera config y plan (tope 1,5 s) antes del primer dibujo
+
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const quieto = () => (typeof SKX !== 'undefined' ? SKX.liviano : (P.get('liviano') === '1')) || sinMov.matches;
+  const $ = (id) => document.getElementById(id);
+  const esc = $('esc');
+
+  // Glifos simples (los mismos de Tus redes). [viewBox, trazo]; YouTube con el triángulo como hueco
+  const ICONOS = {
+    tiktok: ['0 0 256 290', 'M133.8,11.7 C148.3,11.5 162.7,11.6 177.1,11.5 C178,28.5 184.1,45.8 196.6,57.8 C209,70.1 226.5,75.7 243.6,77.6 L243.6,122.3 C227.6,121.7 211.5,118.4 197,111.5 C190.7,108.7 184.8,105 179,101.2 C178.9,133.6 179.1,166 178.8,198.3 C177.9,213.8 172.8,229.2 163.8,242 C149.3,263.3 124.1,277.1 98.3,277.6 C82.4,278.5 66.6,274.1 53,266.2 C30.6,253 14.9,228.8 12.5,202.8 C12.3,197.3 12.2,191.7 12.4,186.3 C14.4,165.2 24.9,145 41.1,131.3 C59.5,115.3 85.2,107.7 109.3,112.2 C109.5,128.6 108.8,145 108.8,161.5 C97.8,157.9 85,158.9 75.3,165.6 C68.3,170.1 63,177.1 60.2,185 C57.9,190.6 58.6,196.8 58.7,202.8 C61.4,221 78.9,236.3 97.5,234.7 C109.9,234.6 121.8,227.3 128.2,216.8 C130.3,213.1 132.7,209.4 132.8,205 C133.9,185.2 133.4,165.5 133.6,145.6 C133.7,100.9 133.4,56.3 133.8,11.7 Z'],
+    instagram: ['0 0 256 256', 'M127.9,23.0 C162.1,23.0 166.2,23.1 179.7,23.8 C192.2,24.3 198.9,26.4 203.4,28.2 C209.4,30.5 213.7,33.3 218.2,37.7 C222.6,42.2 225.4,46.5 227.7,52.5 C229.5,57.0 231.6,63.7 232.1,76.2 C232.8,89.7 232.9,93.8 232.9,128.0 C232.9,162.1 232.8,166.2 232.1,179.7 C231.6,192.2 229.5,198.9 227.7,203.4 C225.4,209.4 222.6,213.7 218.2,218.2 C213.7,222.6 209.4,225.4 203.4,227.7 C198.9,229.5 192.2,231.6 179.7,232.1 C166.2,232.8 162.1,232.9 127.9,232.9 C93.8,232.9 89.7,232.8 76.2,232.1 C63.7,231.6 57.0,229.5 52.5,227.7 C46.5,225.4 42.2,222.6 37.7,218.2 C33.3,213.7 30.5,209.4 28.2,203.4 C26.4,198.9 24.3,192.2 23.8,179.7 C23.1,166.2 23.0,162.1 23.0,128.0 C23.0,93.8 23.1,89.7 23.8,76.2 C24.3,63.7 26.4,57.0 28.2,52.5 C30.5,46.5 33.3,42.2 37.7,37.7 C42.2,33.3 46.5,30.5 52.5,28.2 C57.0,26.4 63.7,24.3 76.2,23.8 C89.7,23.1 93.8,23.0 127.9,23.0 M127.9,0 C93.2,0 88.8,0.1 75.2,0.7 C61.6,1.3 52.2,3.5 44.1,6.7 C35.7,9.9 28.5,14.3 21.4,21.4 C14.3,28.5 9.9,35.7 6.7,44.1 C3.5,52.2 1.3,61.6 0.7,75.2 C0.1,88.8 0,93.2 0,128.0 C0,162.7 0.1,167.1 0.7,180.7 C1.3,194.3 3.5,203.7 6.7,211.8 C9.9,220.2 14.3,227.4 21.4,234.5 C28.5,241.6 35.7,246.0 44.1,249.2 C52.2,252.4 61.6,254.6 75.2,255.2 C88.8,255.8 93.2,256 127.9,256 C162.7,256 167.1,255.8 180.7,255.2 C194.3,254.6 203.7,252.4 211.8,249.2 C220.2,246.0 227.4,241.6 234.5,234.5 C241.6,227.4 246.0,220.2 249.2,211.8 C252.4,203.7 254.6,194.3 255.2,180.7 C255.8,167.1 256,162.7 256,128.0 C256,93.2 255.8,88.8 255.2,75.2 C254.6,61.6 252.4,52.2 249.2,44.1 C246.0,35.7 241.6,28.5 234.5,21.4 C227.4,14.3 220.2,9.9 211.8,6.7 C203.7,3.5 194.3,1.3 180.7,0.7 C167.1,0.1 162.7,0 127.9,0 Z M127.9,62.2 C91.6,62.2 62.2,91.6 62.2,128.0 C62.2,164.3 91.6,193.7 127.9,193.7 C164.3,193.7 193.7,164.3 193.7,128.0 C193.7,91.6 164.3,62.2 127.9,62.2 Z M127.9,170.6 C104.4,170.6 85.3,151.5 85.3,128.0 C85.3,104.4 104.4,85.3 127.9,85.3 C151.5,85.3 170.6,104.4 170.6,128.0 C170.6,151.5 151.5,170.6 127.9,170.6 Z M211.6,59.6 C211.6,68.1 204.8,75.0 196.3,75.0 C187.8,75.0 180.9,68.1 180.9,59.6 C180.9,51.1 187.8,44.3 196.3,44.3 C204.8,44.3 211.6,51.1 211.6,59.6 Z'],
+    twitch: ['0 0 256 268', 'M17.4,0 L0,46.5 L0,232.7 L63.9,232.7 L63.9,267.6 L98.9,267.6 L133.8,232.7 L186.1,232.7 L256,162.9 L256,0 L17.4,0 Z M40.7,23.2 L232.7,23.2 L232.7,151.2 L191.9,192.0 L128,192.0 L93.1,226.9 L93.1,192.0 L40.7,192.0 L40.7,23.2 Z M104.7,139.6 L127.9,139.6 L127.9,69.8 L104.7,69.8 L104.7,139.6 Z M168.7,139.6 L191.9,139.6 L191.9,69.8 L168.7,69.8 L168.7,139.6 Z'],
+    x: ['0 0 251 256', 'M149.0,108.3 L242.3,0 L220.2,0 L139.2,94.1 L74.5,0 L0,0 L97.7,142.3 L0,256 L22.0,256 L107.6,156.6 L175.9,256 L250.4,256 L149.0,108.3 L149.0,108.3 Z M118.8,143.5 L108.9,129.4 L30.0,16.6 L64.0,16.6 L127.6,107.6 L137.5,121.8 L220.2,240.1 L186.3,240.1 L118.8,143.5 L118.8,143.5 Z'],
+  };
+  const NOMBRES_RED = ['tiktok', 'instagram', 'youtube', 'twitch', 'x'];
+  // Texto de cada red, como en la imagen aprobada: línea de arriba (verbo) y línea de abajo («EN » + nombre)
+  const ETI = { tiktok: ['SÍGUEME', 'EN TIKTOK'], instagram: ['SÍGUEME', 'EN INSTAGRAM'], youtube: ['SUSCRÍBETE', 'EN YOUTUBE'], twitch: ['SÍGUEME', 'EN TWITCH'], x: ['SÍGUEME', 'EN X'] };
+
+  // Simples: glifos de un solo color (currentColor); YouTube = placa con el triángulo recortado; corazón relleno
+  const svgSimple = (red) => {
+    if (red === 'youtube') return '<svg viewBox="0 0 160 112" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M30 0H130A30 30 0 0 1 160 30V82A30 30 0 0 1 130 112H30A30 30 0 0 1 0 82V30A30 30 0 0 1 30 0Z M63 31L113 56L63 81Z"/></svg>';
+    const [vb, d] = ICONOS[red];
+    return '<svg viewBox="' + vb + '" aria-hidden="true"><path d="' + d + '" fill="currentColor"/></svg>';
+  };
+  const CORAZON_S = '<svg viewBox="0 0 120 108" aria-hidden="true"><path d="M60 100 C20 70 6 52 6 33 C6 18 17 8 31 8 C42 8 53 14 60 25 C67 14 78 8 89 8 C103 8 114 18 114 33 C114 52 100 70 60 100 Z" fill="currentColor"/></svg>';
+  const svgRed = (red) => {
+    if (esSimple()) return svgSimple(red);
+    if (red === 'tiktok') {   // como en la imagen: la nota blanca con un reflejo cian y otro rojo corridos
+      const d = ICONOS.tiktok[1];
+      return '<svg viewBox="-6 0 268 290" aria-hidden="true"><path d="' + d + '" fill="#25f4ee" transform="translate(-7 6)"/><path d="' + d + '" fill="#fe2c55" transform="translate(7 -4)"/><path d="' + d + '" fill="#fff"/></svg>';
+    }
+    if (red === 'youtube') {   // placa roja redondeada con el triángulo blanco
+      return '<svg viewBox="0 0 160 112" aria-hidden="true"><rect width="160" height="112" rx="30" fill="#ff1f2d"/><path d="M63 31 L113 56 L63 81 Z" fill="#fff"/></svg>';
+    }
+    const [vb, d] = ICONOS[red];
+    return '<svg viewBox="' + vb + '" aria-hidden="true"><path d="' + d + '" fill="#fff"/></svg>';
+  };
+  // Corazón de contorno blanco con halo
+  const CORAZON = '<svg viewBox="0 0 120 108" aria-hidden="true"><path d="M60 100 C20 70 6 52 6 33 C6 18 17 8 31 8 C42 8 53 14 60 25 C67 14 78 8 89 8 C103 8 114 18 114 33 C114 52 100 70 60 100 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" style="filter:drop-shadow(0 0 7px rgba(255,255,255,.55))"/></svg>';
+
+  // Corona fina dorada (contorno): 3 picos con bolitas y una banda
+  $('corona').innerHTML = '<svg viewBox="0 0 180 112" aria-hidden="true"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--p-oro-claro)"/><stop offset="1" stop-color="var(--p-oro)"/></linearGradient></defs>'
+    + '<g fill="none" stroke="url(#gc)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M12 98 L2 28 L52 62 L90 8 L128 62 L178 28 L168 98 Z"/><path d="M20 98 L160 98 M12 108 L168 108"/></g>'
+    + '<g fill="var(--p-oro-claro)"><circle cx="2" cy="24" r="6"/><circle cx="90" cy="6" r="7"/><circle cx="178" cy="24" r="6"/></g></svg>';
+  // Subrayado dorado: remolino fino que engorda al centro y se afina a la derecha (la punta izquierda sube como en la imagen)
+  $('subrayado').innerHTML = '<svg viewBox="0 0 820 70" aria-hidden="true"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--p-oro)" stop-opacity="0"/><stop offset=".12" stop-color="var(--p-oro)"/><stop offset=".5" stop-color="var(--p-oro-claro)"/><stop offset=".88" stop-color="var(--p-oro)"/><stop offset="1" stop-color="var(--p-oro)" stop-opacity="0"/></linearGradient></defs>'
+    + '<path fill="url(#gs)" d="M0 22 C60 32 150 50 300 59 C450 63 620 54 820 20 C650 42 470 49 300 44 C170 42 70 33 0 22 Z"/>'
+    + '<path fill="var(--p-oro)" opacity=".9" d="M28 60 C120 66 330 70 520 63 C620 59 720 50 790 38 C700 52 610 58 520 59 C360 64 170 64 28 60 Z"/></svg>';
+
+  const limpiarTexto = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, n).trim();
+  const limpiarRedes = (v) => (Array.isArray(v) ? v : []).filter((x) => x && NOMBRES_RED.includes(x.red) && String(x.usuario == null ? '' : x.usuario).replace(/[\u0000-\u001f\u007f]/g, '').trim())
+    .slice(0, 3).map((x) => ({ red: x.red, usuario: limpiarTexto(x.usuario, 40) }));
+  const estiloElegido = () => { const e = P.get('estilo') || CFG.estiloVertical; return ESTILOS.includes(e) ? e : 'nebulosa'; };
+  const estiloActual = () => { const e = estiloElegido(); return (SIN_PRO && SOLO_PRO.includes(e)) ? 'oscuro' : e; };   // lo que se dibuja
+  const esSimple = () => SIMPLES.includes(estiloActual());
+  const aplicarPiel = () => { const u = P.get('piel'); const v = PIELES.includes(u) ? u : (PIELES.includes(CFG.piel) ? CFG.piel : 'skalix'); if (document.documentElement.getAttribute('data-piel') !== v) document.documentElement.setAttribute('data-piel', v); };
+  aplicarPiel();
+
+  function ajustar() {
+    const s = Math.min(innerWidth / 1080, innerHeight / 1920);
+    esc.style.transform = 'translate(' + ((innerWidth - 1080 * s) / 2) + 'px,' + ((innerHeight - 1920 * s) / 2) + 'px) scale(' + s + ')';
+  }
+
+  // Título: 190 px (cabe 1 línea hasta 900 px); si no entra achica hasta ~70 %; si aún no, 2 líneas más chicas (≈62 %) y recién ahí «…». Nunca parte una palabra.
+  const TFS_PRO = 196, TFS_SIM = 150, TMAX = 960 - 28;   // 25 nov: los simples usan Poppins 800 a 150 px (más ancha que la Barlow condensada)
+  function pintarTitulo(t) {
+    const TFS = esSimple() ? TFS_SIM : TFS_PRO;
+    const cont = $('titulo'); cont.textContent = ''; cont.classList.remove('dos', 'corta'); cont.style.fontSize = '';
+    if (!t) return;
+    for (const c of ['atras', 'delante']) { const s = document.createElement('span'); s.className = 't ' + c; if (c === 'atras') s.setAttribute('aria-hidden', 'true'); s.textContent = t; cont.appendChild(s); }
+    cont.style.fontSize = TFS + 'px';
+    const ancho = () => { const s = cont.lastChild; cont.style.whiteSpace = 'nowrap'; s.style.display = 'inline-block'; const w = s.getBoundingClientRect().width / (esc.getBoundingClientRect().width / 1080); s.style.display = ''; cont.style.whiteSpace = ''; return w - 28; };
+    const w = ancho();
+    if (w <= TMAX) return;
+    const f = Math.max(0.7, TMAX / w);
+    cont.style.fontSize = (TFS * f) + 'px';
+    if (ancho() <= TMAX) return;
+    cont.classList.add('dos'); let fs2 = TFS * 0.56; cont.style.fontSize = fs2 + 'px';
+    // una palabra sola más ancha que la línea no se parte: se achica el tamaño hasta que entre (piso 30 %)
+    const pal = t.split(/\s+/).sort((a, b) => b.length - a.length)[0], sp = cont.lastChild, ori = sp.textContent;
+    // se mide la palabra sola y se achica en pasos hasta que entre (piso 30 % del tamaño base); si ni al piso entra, 1 línea con «…»
+    sp.textContent = pal; let fs3 = fs2;
+    for (let n = 0; n < 12 && ancho() > TMAX && fs3 > TFS * 0.3; n++) { fs3 = Math.max(TFS * 0.3, fs3 * Math.min(0.96, TMAX / ancho())); cont.style.fontSize = fs3 + 'px'; }
+    if (ancho() > TMAX + 1) cont.classList.add('corta');
+    sp.textContent = ori;
+  }
+  function pintarSub(t) {
+    const s = $('sub'), sp = s.querySelector('span');
+    s.style.display = t ? '' : 'none'; sp.textContent = t; sp.style.fontSize = '';
+    if (!t) return;
+    const sim = esSimple(), base = sim ? 46 : 50;
+    const maxW = sim ? 940 : 900 - 2 * (28 + 28);   // lo que queda entre las dos rayitas mínimas (en los simples no hay rayitas)
+    const k = esc.getBoundingClientRect().width / 1080;
+    sp.style.overflow = 'visible'; const w = sp.getBoundingClientRect().width / k; sp.style.overflow = '';
+    if (w > maxW) sp.style.fontSize = (base * Math.max(0.7, maxW / w)) + 'px';
+  }
+
+  function pintarFila() {
+    const fila = $('fila'); fila.textContent = '';
+    const cels = redes.map((r) => ({ ico: svgRed(r.red), eti: ETI[r.red], alto: r.red === 'youtube' ? 0.86 : (r.red === 'tiktok' ? 1 : 0.9) }));
+    if (redes.length < 3) cels.push({ ico: esSimple() ? CORAZON_S : CORAZON, eti: ['DEJA', 'TU LIKE'], alto: 0.94 });
+    cels.forEach((c, i) => {
+      if (i) { const s = document.createElement('div'); s.className = 'sep'; fila.appendChild(s); }
+      const d = document.createElement('div'); d.className = 'cel';
+      d.innerHTML = '<div class="ico">' + c.ico + '</div><div class="eti"><b></b><b></b></div>';
+      d.querySelector('.ico svg').style.height = Math.round(100 * c.alto) + 'px';
+      const bs = d.querySelectorAll('.eti b'); bs[0].textContent = c.eti[0]; bs[1].textContent = c.eti[1];
+      fila.appendChild(d);
+    });
+    // un casillero no pasa de 460 px: si el texto es más ancho, achica hasta ~70 % (con 3 redes + separadores cabe todo en 1080)
+    [...fila.querySelectorAll('.eti')].forEach((e) => { const k = esc.getBoundingClientRect().width / 1080; const w = e.getBoundingClientRect().width / k; const lim = 350; if (w > lim) e.style.fontSize = (43 * Math.max(0.7, lim / w)) + 'px'; });
+    // fila de 3: si aún así se pasa del ancho, se compacta el relleno lateral
+    // si la suma de casilleros + separadores pasa de 1030 px, se compacta el relleno lateral (mínimo 14 px)
+    const k = esc.getBoundingClientRect().width / 1080;
+    const total = () => [...fila.children].reduce((a, c) => a + c.getBoundingClientRect().width / k, 0);
+    for (let pad = 44; pad > 14 && total() > 1030; pad -= 4) fila.querySelectorAll('.cel').forEach((c) => { c.style.padding = '0 ' + pad + 'px'; });
+    // sin redes: el corazón solo, más grande
+    if (!redes.length) { fila.querySelector('.ico svg').style.height = '120px'; fila.querySelector('.eti').style.fontSize = '50px'; }
+  }
+
+  // Fondo de los simples: trazo SVG con el hueco recortado (evenodd). oscuro = degradé de la piel + luz arriba a la derecha + borde fino; claro = blanco + franja violeta; texto = nada (solo el marco)
+  function armarSolido(est) {
+    const [x, y, w, h] = HUECO_S, r = RADIO_S;
+    const d = 'M0 0H1080V1920H0Z M' + (x + r) + ' ' + y + ' H' + (x + w - r) + ' A' + r + ' ' + r + ' 0 0 1 ' + (x + w) + ' ' + (y + r) + ' V' + (y + h - r) + ' A' + r + ' ' + r + ' 0 0 1 ' + (x + w - r) + ' ' + (y + h) + ' H' + (x + r) + ' A' + r + ' ' + r + ' 0 0 1 ' + x + ' ' + (y + h - r) + ' V' + (y + r) + ' A' + r + ' ' + r + ' 0 0 1 ' + (x + r) + ' ' + y + ' Z';
+    let s = '';
+    if (est === 'oscuro') {
+      s = '<defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--p-panel-1)"/><stop offset="1" style="stop-color:var(--p-panel-2)"/></linearGradient>'
+        + '<radialGradient id="vr" cx="0" cy="0" r="1" gradientTransform="translate(.85 0) scale(1.2 .9)"><stop offset="0" style="stop-color:rgb(var(--p-acento-rgb));stop-opacity:.28"/><stop offset=".6" style="stop-color:rgb(var(--p-acento-rgb));stop-opacity:0"/></radialGradient></defs>'
+        + '<path fill="url(#vg)" fill-rule="evenodd" d="' + d + '"/><path fill="url(#vr)" fill-rule="evenodd" d="' + d + '"/>'
+        + '<rect x="1" y="1" width="1078" height="1918" fill="none" stroke-width="2" style="stroke:rgba(var(--p-acento-rgb),.55)"/>';
+    } else if (est === 'claro') {
+      s = '<path fill="#ffffff" fill-rule="evenodd" d="' + d + '"/><rect x="0" y="0" width="10" height="1920" style="fill:var(--p-acento)"/>';
+    }
+    $('solSvg').innerHTML = s;
+  }
+  function dibujar() {
+    const est = estiloActual(), sim = SIMPLES.includes(est);
+    esc.classList.toggle('sim', sim);
+    if (!sim) { const img = $('fondo'); const url = 'img/vertical/' + est + '.webp'; if (img.getAttribute('src') !== url) img.src = url; }   // los simples no cargan arte
+    esc.dataset.estilo = est;
+    if (sim) armarSolido(est);
+    aplicarPiel(); ajustar();
+    pintarTitulo(CFG.tituloVertical); pintarSub(CFG.subVertical); pintarFila();
+    if (primera) { primera = false; if (!quieto()) { esc.classList.add('ent'); setTimeout(() => esc.classList.remove('ent'), 1400); } }
+  }
+
+  // ---- datos ----
+  function usar() {
+    if (!entrada) return;   // 25 nov · todavía se espera el plan junto con la config: no entrar con un estilo y saltar a otro
+    const clave = JSON.stringify([CFG, redes, estiloActual(), P.get('piel')]);
+    if (clave === pintado) return; pintado = clave; dibujar();
+  }
+  // c = config entera {vertical:{…}, redes:{redes:[…]}} o la de un solo overlay
+  function tomarConfig(c) {
+    if (!c || typeof c !== 'object') return;
+    const v = c[ID] && typeof c[ID] === 'object' ? c[ID] : null;
+    const r = c.redes && !Array.isArray(c.redes) && typeof c.redes === 'object' ? c.redes : (Array.isArray(c.redes) ? c : null);
+    if (v) {
+      if (typeof SKX !== 'undefined' && SKX.aplicarConfig) SKX.aplicarConfig(c, ID);
+      if (typeof v.estiloVertical === 'string') CFG.estiloVertical = v.estiloVertical;
+      if (typeof v.tituloVertical === 'string') CFG.tituloVertical = limpiarTexto(v.tituloVertical, 30);
+      if (typeof v.subVertical === 'string') CFG.subVertical = limpiarTexto(v.subVertical, 40);
+      if (typeof v.piel === 'string') CFG.piel = v.piel;
+    }
+    if (r && Array.isArray(r.redes)) redes = limpiarRedes(r.redes);
+    usar();
+  }
+
+  // 25 nov · plan: sin Pro (pro === false) los estilos de arte se dibujan como «oscuro». Sin dato (404, error, null) se respeta lo elegido.
+  const leerPlan = () => fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
+    if (!d || typeof d.pro !== 'boolean') return;
+    SIN_PRO = d.pro === false; usar();
+  }).catch(() => { });
+  const arrancar = () => {
+    if (VISTA || DEMO) { redes = limpiarRedes(DEMO_REDES); usar(); }
+    if (VISTA || DEMO) addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarConfig(e.data.config); });
+    skxMuestra({ guardado: [ID, tomarConfig], ms: 60 });   // 9 dic 2026 · tarjeta 402: la respuesta trae su config y la de «Tus redes» juntas; no reacciona a eventos: el pedido de ejemplo solo avisa «listo»
+    if (!VISTA && !DEMO) {
+      // fuera de ?vista: la config propia y la de Tus redes (cada 5 s; si no cambió, no se repinta)
+      const pedir = (o) => fetch('/config-overlay?o=' + o, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+      const cfg = () => Promise.all([pedir(ID), pedir('redes')]).then(([a, b]) => {
+        const c = {}; if (a) c[ID] = a[ID] && typeof a[ID] === 'object' ? a[ID] : a; if (b) c.redes = b.redes && !Array.isArray(b.redes) ? b.redes : b;
+        tomarConfig(c);
+      });
+      const c1 = cfg(), p1 = leerPlan();
+      setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
+      Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { entrada = true; usar(); });
+    }
+  };
+  addEventListener('resize', ajustar);
+  sinMov.addEventListener && sinMov.addEventListener('change', () => { esc.classList.remove('ent'); });
+
+  const fin = () => {
+    const l = document.fonts ? Promise.race([Promise.all([document.fonts.load('900 italic 80px "BarlowC"'), document.fonts.load('800 40px "Poppins"'), document.fonts.load('600 40px "Poppins"'), document.fonts.load('600 40px "Geist"')]), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
+    l.then(arrancar);
+  };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = () => {
+    if (!window.__skxOculto) document.addEventListener('visibilitychange', () => document.body.classList.toggle('oculto', document.hidden));
+    fin();
+  };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

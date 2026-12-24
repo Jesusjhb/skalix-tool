@@ -1,0 +1,1526 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta · Skalix</title>
+<style>
+  /* Fuente de navegador de 620 x 140. Una meta (Skalix Tool › En vivo › Metas)
+     con su barra. Al cumplirse, festeja y queda dorada.
+       ?m=m1         cuál meta (cada una tiene su link)
+       ?fondo=verde  fondo verde, para usarlo sin OBS
+       ?demo         meta de ejemplo
+       ?color=       18 nov · Chucho: «que la Meta de likes se pueda cambiar de colores». auto (el color propio de cada tema) | rosa |
+                     violeta | celeste | verde | oro | rojo | naranja | blanco. En la app: el ajuste colorMeta (vale para todas las metas).
+       ?tema=        24 nov (Ola 6): + linea | franja (estilos cálidos, calcados de las imágenes de Gemini: tarjeta con un aro de avance al centro; ver el CSS «cálidos»).
+                     linea = «Línea cálida» (negra, contorno naranja fino, números livianos en 1-2 líneas) · lienzo recomendado 320 x 384.
+                     franja = «Franja naranja» (gris carbón, aro grueso naranja sólido, números Barlow Condensed en 1 línea) · lienzo recomendado 320 x 336.
+                     Paleta y letra FIJAS en estos dos: colorMeta (?color=) y fuenteMeta (?fuente=) se ignoran. Sin ícono de tipo de meta.
+                     25 nov (Ola 7): + nuestra | nuestra-aro | nuestra-pastilla («Nuestra meta», FREE; Papoi o la imagen del regalo). Paleta y letra FIJAS (violeta y rosa).
+                     nuestra = tarjeta vertical (Papoi arriba, título y contador, barra fina) · lienzo 320 x 412 · nuestra-aro = aro de avance alrededor de Papoi · lienzo 320 x 454 ·
+                     nuestra-pastilla = horizontal, figura a la izquierda · lienzo 480 x 245. Datos del motor: ESPEC §24 (tipo manual/regalo, vueltas, alCumplir, regaloImagen).
+                     27 nov (Ola 8): + limpio («Solo números», FREE): SIN tarjeta, barra ni fondo; solo «3.250 / 5.000» en Poppins 800 (el actual grande en blanco, « / 5.000» más chico en blanco tenue),
+                     con el corazón chico de la meta de likes a la izquierda. Contorno oscuro fino y sombra corta y dura para leerse sobre un juego claro. Al cumplirse, los números pasan a dorado con un «pop» corto.
+                     El 5.000 es el objetivo que eligió el streamer en la app (no se fija acá). «Color» (colorMeta) tiñe el número y «Letra» (fuenteMeta) lo cambia. Lienzo recomendado 480 × 120.
+                     6 dic: + texto | texto-cifra | texto-contorno | texto-linea (hoja A: texto flotando, lienzo 1300 x 170) y tarjeta-broadcast | tarjeta-vidrio | tarjeta-escenario
+                     (hoja B: tarjeta de 1 o 2 metas, lienzo 700 x 290 · 1340 x 290 con segunda meta ?mb=<id>). Gratis; SÍ aceptan colorMeta y fuenteMeta. Ver el CSS «7 estilos nuevos».
+                     ?vista: ?act= (valor actual de ejemplo), ?obj=0 (contador sin objetivo), ?tipoB= ?objB= ?actB= ?titB= (segunda meta de la tarjeta).
+                     Antes: + pack-tecno | pack-energia | pack-fantasia | pack-neon (la barra de ChatGPT con el relleno calcado; lienzo ~640 x 119-166, ver el CSS «temas pack»). */
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Geist", "Segoe UI", system-ui, sans-serif; color: #F4F2F8; position: relative; }
+  /* 24 nov · lienzo compacto de 620 x 140 (la fuente de OBS), centrado y escalado: igual en 310x70 que en 1240x280 */
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 620px; height: 140px; display: grid; place-items: center;
+    transform: translate(-50%, -50%) scale(var(--k, 1)); transform-origin: center center; }
+  body.verde { background: #00ff00; }
+  .caja { width: 560px; padding: 16px 20px 18px; border-radius: 20px; background: linear-gradient(180deg, rgba(20,17,27,.94), rgba(9,8,13,.94));
+    border: 1px solid rgba(255,255,255,.09); box-shadow: 0 24px 50px -18px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06); }
+  .fila { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .tit { font-size: 19px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; min-width: 0; }
+  .num { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+  .num span { color: #8E889A; font-weight: 600; font-size: .7895em; }   /* 15/19: sigue a la letra del número cuando se achica */
+  .corta { overflow: hidden; text-overflow: ellipsis; }
+  .barra { position: relative; height: 18px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  /* 1.9.82: crece con transform (lo hace la tarjeta de video; antes width = recalcular la página en cada cambio) */
+  .barra i { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #FE2C55, #FFC53D);
+    transform: scaleX(0); transform-origin: left center; transition: transform .8s cubic-bezier(.16,1,.3,1); }
+  .barra i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+    transform: translateX(-100%); animation: brillo 2.4s ease-in-out infinite; }
+  @keyframes brillo { 60%, 100% { transform: translateX(100%); } }
+  /* 16 dic 2026 · #308: «lograda» en verde en todos los estilos. --lg lo pone ponerLograda() con colorLograda (editable); sin eso, el verde de fábrica #2fd27a */
+  .cumplida .barra i { background: var(--lg, #2fd27a); }
+  .cumplida .tit::after { content: ' · ¡lograda!'; color: var(--lg, #2fd27a); }
+  /* 16 dic 2026 · #123 Chucho: «al sumar, la barra se achica y vuelve». El festejo (y el latido) escalaban la tarjeta ENTERA con una curva que se pasa de largo (.34,1.56,.64,1):
+     al volver, la escala bajaba de 1 y la barra se veía encoger. Ahora el festejo es un destello de brillo (filter), sin tocar el tamaño. */
+  .festejo { animation: festejo .9s ease-out; }
+  @keyframes festejo { 40% { filter: brightness(1.45) saturate(1.15); } }
+  /* 1.9.57 · temas (Ajustes rápidos de Overlays → Meta). El clásico es el de arriba. */
+  @font-face { font-family: "Unbounded"; src: url("fuentes/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; }
+  /* Neón: vidrio negro con borde violeta que respira y barra violeta a rosa */
+  .t-neon .caja { background: rgba(8,6,15,.92); border: 1px solid rgba(177,68,255,.6); box-shadow: 0 0 0 1px rgba(149,0,255,.25), 0 0 28px rgba(149,0,255,.45), inset 0 1px 0 rgba(255,255,255,.08); }
+  .t-neon .tit { font-family: "Unbounded", "Geist", sans-serif; font-weight: 700; font-size: 17px; text-transform: uppercase; letter-spacing: .02em; }
+  .t-neon .num { color: #c08cff; }
+  .t-neon .barra { height: 14px; background: rgba(149,0,255,.14); box-shadow: inset 0 0 0 1px rgba(177,68,255,.35); }
+  .t-neon .barra i { background: linear-gradient(90deg, #9500ff, #ff4fd8); box-shadow: 0 0 16px rgba(255,79,216,.7); }
+  /* TikTok: tarjeta blanca, barra rosa y celeste, letra gruesa */
+  .t-tiktok .caja { background: #fff; color: #111; border: 0; box-shadow: 4px 4px 0 #25f4ee, -4px -4px 0 #fe2c55, 0 20px 40px -16px rgba(0,0,0,.6); }
+  .t-tiktok .tit { font-weight: 800; }
+  .t-tiktok .num span { color: #777; }
+  .t-tiktok .barra { background: #eee; }
+  .t-tiktok .barra i { background: linear-gradient(90deg, #25f4ee, #fe2c55); }
+  /* Oro: copa de torneo, dorado sobre negro */
+  .t-oro .caja { background: linear-gradient(180deg, #1c1408, #0b0803); border: 1px solid rgba(255,197,61,.55); box-shadow: inset 0 1px 0 rgba(255,230,160,.25), 0 20px 44px -16px rgba(0,0,0,.8); }
+  .t-oro .tit { font-family: "Unbounded", "Geist", sans-serif; font-size: 17px; font-weight: 700; color: #ffd978; }
+  .t-oro .tit::before { content: '🏆 '; }
+  .t-oro .num { color: #ffe9b0; }
+  .t-oro .barra { background: rgba(255,197,61,.12); box-shadow: inset 0 0 0 1px rgba(255,197,61,.3); }
+  .t-oro .barra i { background: linear-gradient(90deg, #b87a12, #ffc53d, #fff1c2); }
+  /* Mínimo: sin tarjeta, solo el texto con sombra y una barra fina */
+  .t-minimo .caja { background: none; border: 0; box-shadow: none; padding: 0; }
+  .t-minimo .tit, .t-minimo .num { text-shadow: 0 2px 6px rgba(0,0,0,.9), 0 0 2px #000; }
+  .t-minimo .barra { height: 8px; background: rgba(0,0,0,.45); }
+  /* Más vida: el número late cuando sube */
+  .sube { animation: sube .5s ease-out; }   /* 16 dic 2026 · #123: curva sin rebote: el número nunca baja de su tamaño al terminar */
+  @keyframes sube { 40% { transform: scale(1.12); } }
+  /* 18 nov · COLOR elegido (con «auto» queda el de cada tema): la barra, su brillo, el número y el borde del tema */
+  .con-color .barra i { background: linear-gradient(90deg, var(--m2), var(--m1)) !important; box-shadow: 0 0 14px var(--mg) !important; }
+  .con-color .num { color: var(--m1) !important; }
+  .con-color .num span { color: color-mix(in srgb, var(--m1) 55%, #8E889A) !important; }
+  .con-color.t-neon .caja { border-color: var(--m1) !important; box-shadow: 0 0 0 1px var(--mg), 0 0 28px var(--mg), inset 0 1px 0 rgba(255,255,255,.08) !important; }
+  .con-color.t-neon .barra { background: color-mix(in srgb, var(--m2) 18%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m1) 40%, transparent) !important; }
+  .con-color.t-oro .caja { border-color: color-mix(in srgb, var(--m1) 60%, transparent) !important; }
+  .con-color.t-oro .tit { color: var(--m1) !important; }
+  .con-color.t-tiktok .caja { box-shadow: 4px 4px 0 var(--m1), -4px -4px 0 var(--m2), 0 20px 40px -16px rgba(0,0,0,.6) !important; }
+  .con-color.t-tiktok .num { color: var(--m2) !important; }
+  .cumplida.con-color .barra i, .con-color .cumplida .barra i { background: var(--lg, #2fd27a) !important; }   /* 16 dic 2026 · #308: cumplida = verde también con color elegido */
+  /* ===== 16 dic 2026 · #652 · «Barra fina» (misma estructura que el Clásico: título, número y barra; sin tarjeta) ===== */
+  .t-barra-fina .caja { background: none; border: 0; box-shadow: none; padding: 0; }
+  .t-barra-fina .fila { margin-bottom: 9px; }
+  .t-barra-fina .tit, .t-barra-fina .num { font-size: 20px; text-shadow: 0 2px 6px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.6); }
+  .t-barra-fina .tit { font-weight: 600; }
+  .t-barra-fina .barra { height: 6px; background: rgba(255,255,255,.18); }
+  .t-barra-fina .caja:not(.cumplida) .barra i { background: linear-gradient(90deg, #9500FF, #c08cff); box-shadow: 0 0 12px rgba(149,0,255,.5); }
+  /* 16 dic 2026 · #652 · opciones POR META en las barras y círculos (opcionesG): colores, letra, fondo, brillo, trazo, mayúsculas y ocultar el número. Sin ellas no se toca nada. */
+  body.g-ct :is(#tit, #sTit, #rTit, #gTit, #cTit, #lqTit) { color: var(--g-ct) !important; }
+  body.g-cn :is(#num, #sNum, #rNum, #gNum, #cNum, #lqNum) { color: var(--g-cn) !important; }
+  body.g-cn :is(#num, #sNum, #gNum, #cNum, #lqNum) :is(span, .vo) { color: color-mix(in srgb, var(--g-cn) 60%, #8E889A) !important; }
+  body.g-fn :is(#tit, #sTit, #rTit, #gTit, #cTit, #lqTit, #num, #sNum, #rNum, #gNum, #cNum, #lqNum, #sPct, #cPct) { font-family: var(--g-fn) !important; }
+  body.g-sht :is(#tit, #sTit, #rTit, #gTit, #cTit, #lqTit) { text-shadow: var(--g-sht) !important; }
+  body.g-shn :is(#num, #sNum, #rNum, #gNum, #cNum, #lqNum) { text-shadow: var(--g-shn) !important; }
+  body.g-cf .caja { background: var(--g-cf) !important; }
+  /* #652 · fondo propio: Barra fina = bloque entero (título + barra) con aire; Corazón que se llena = tarjeta redondeada con borde sutil del color principal */
+  body.t-barra-fina.g-cf .caja { padding: 12px 16px; border-radius: 14px; }
+  body.t-liquido.g-cf .caja { border-radius: 28px; border: 1px solid color-mix(in srgb, var(--m2, #9500FF) 25%, transparent) !important; }
+  body.g-sf .caja { background: none !important; border-color: transparent !important; box-shadow: none !important; }
+  body.g-sn :is(#num, #sNum, #rNum, #gNum, #cNum, #lqNum, #sPct, #cPct, #rMeta) { display: none !important; }
+  body.g-may :is(#tit, #sTit, #rTit, #gTit, #cTit, #lqTit, #xT, #tA, #tB) { text-transform: uppercase; }
+  body.g-txok .tit::after, body.g-txok .vt .lg { content: none; display: none; }   /* con texto propio al cumplir no se suma « · ¡lograda!» */
+  /* ===== 24 nov · Ola 2: letra elegible (fuenteMeta) y 3 temas nuevos ===== */
+  @font-face { font-family: "Lilita One"; src: url("fuentes/lilita-one-latin.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Geist Mono"; src: url("fuentes/geist-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  .con-fuente .tit, .con-fuente .num, .con-fuente .vt, .con-fuente .vn, .con-fuente .vp, .con-fuente .vm, .con-fuente .vr-num, .con-fuente .vc-t, .con-fuente .vc-n, .con-fuente .vc-p, .con-fuente .lq-t, .con-fuente .lq-n, .con-fuente .lq-cum { font-family: var(--ft) !important; }   /* 10 dic 2026 · 279: + título, número y pastilla del Líquido */
+  .f-lilita .caja *, .f-impacto .caja * { font-weight: 400 !important; }   /* esas letras no tienen negrita: la falsa se ve fea */
+  .vs, .vr, .vg { display: none; }
+  .t-semicirculo .fila, .t-rayada .fila, .t-titulo .fila, .t-semicirculo .barra, .t-rayada .barra, .t-titulo .barra { display: none; }
+  .t-semicirculo .caja, .t-rayada .caja, .t-titulo .caja { box-sizing: border-box; width: 560px; }
+  .vt { display: flex; white-space: nowrap; min-width: 0; line-height: 1.2; }
+  .vt .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .vt .lg { flex: none; white-space: pre; color: var(--lg, #2fd27a); }
+  .vn { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 800; }
+  .vn .vo { color: #8E889A; font-weight: 600; }
+  .t-semicirculo { --ta: #FE2C55; --tb: #FFC53D; }
+  .t-rayada { --ra: #FE2C55; --rb: #E0164A; }
+  .t-titulo { --ta: #E0164A; --tb: #FE2C55; }
+  .con-color.t-semicirculo { --ta: var(--m2); --tb: var(--m1); }
+  .con-color.t-rayada { --ra: var(--m1); --rb: var(--m2); }
+  .con-color.t-titulo { --ta: var(--m2); --tb: var(--m1); }
+  /* 1 · Semicírculo */
+  .t-semicirculo .caja { height: 124px; padding: 0 22px 0 18px; }
+  .t-semicirculo .vs { display: flex; align-items: center; gap: 20px; height: 100%; }
+  .vs-med { position: relative; width: 200px; height: 108px; flex: none; }
+  .vs-med svg { display: block; }
+  .vs-pista { fill: none; stroke: rgba(255,255,255,.08); stroke-width: 16; stroke-linecap: round; }
+  .vs-prog { fill: none; stroke: url(#gSemi); stroke-width: 16; stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: 100;
+    transition: stroke-dashoffset .8s cubic-bezier(.16,1,.3,1); }
+  .sg1 { stop-color: var(--ta); } .sg2 { stop-color: var(--tb); }
+  .cumplida .vs-prog { stroke: var(--lg, #2fd27a); }
+  .vp { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .vs-der { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .vs .vt { width: 100%; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .vs .vn { font-size: 34px; line-height: 1.1; }
+  .vs .vn .vo { font-size: .5294em; }
+  /* 2 · Rayada */
+  .t-rayada .caja { padding: 14px 20px 16px; }
+  .t-rayada .vr { display: block; }
+  .vr-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .vr .vt { flex: 1 1 auto; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+  .vr .vm { flex: none; font-size: 13px; font-weight: 600; letter-spacing: .08em; color: #8E889A; white-space: nowrap; }
+  .vr-pista { position: relative; height: 40px; border-radius: 12px; background: rgba(255,255,255,.07); overflow: hidden; }
+  .vr-pista::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), inset 0 2px 5px rgba(0,0,0,.28); }
+  .vr-fill { position: absolute; inset: 0; border-radius: 12px; overflow: hidden; transform: translateX(-100%); transition: transform .8s cubic-bezier(.16,1,.3,1); }
+  .vr-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,0) 55%); }
+  /* capa de rayas más ancha (un período extra a la izquierda): quieta; al subir el número se corre un período y para */
+  .vr-rayas { position: absolute; top: 0; bottom: 0; left: -42px; right: 0; background: repeating-linear-gradient(-45deg, var(--ra) 0 14px, var(--rb) 14px 28px); }
+  .cumplida .vr-rayas { --ra: var(--lg, #2fd27a); --rb: color-mix(in srgb, var(--lg, #2fd27a) 80%, #000); }
+  .vr-num { position: absolute; right: 14px; top: 0; bottom: 0; display: flex; align-items: center; z-index: 1; color: #fff; font-size: 18px; font-weight: 800;
+    font-variant-numeric: tabular-nums; white-space: nowrap; transform-origin: right center; text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.6); }
+  /* 3 · Título grande */
+  .t-titulo .caja { position: relative; overflow: hidden; padding: 16px 24px 18px 30px; }
+  .t-titulo .caja::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--tb); }
+  .t-titulo .caja.cumplida::before { background: var(--lg, #2fd27a); }
+  .t-titulo .vg { display: block; }
+  .vg .vt { font-family: "Unbounded", "Geist", sans-serif; font-size: 30px; font-weight: 700; text-transform: uppercase; line-height: 1.25; }
+  .vg-fila { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+  .vg-barra { position: relative; flex: 1 1 auto; height: 10px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .vg-barra i { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, var(--ta), var(--tb));
+    transform: scaleX(0); transform-origin: left center; transition: transform .8s cubic-bezier(.16,1,.3,1); }
+  .cumplida .vg-barra i { background: var(--lg, #2fd27a); }
+  .vg .vn { flex: none; font-size: 22px; }
+  .vg .vn .vo { font-size: .82em; }
+  /* ===== 24 nov · meta2: ícono del tipo de meta (todos los temas) y tema «cuadradito» (lienzo 240 x 240) ===== */
+  /* el ícono sigue a la letra del número (em): si el número se achica, el ícono también. Sin tipo no hay ícono. */
+  .ic { display: inline-block; width: .86em; height: .86em; margin-right: .28em; vertical-align: -.1em; flex: none; }
+  .ic svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .t-minimo .ic { opacity: .8; }
+  .t-minimo .ic .m { fill: #fff !important; }   /* en «mínimo» el ícono va en blanco al 80 % */
+  .vc { display: none; }
+  body.t-cuadradito #lienzo { width: 240px; height: 240px; }
+  .t-cuadradito .fila, .t-cuadradito .barra { display: none; }
+  .t-cuadradito { --ca: #1a8cff; --cb: #4fe0ff; }   /* siempre de oscuro a claro, con la punta brillante en el extremo del progreso */
+  .con-color.t-cuadradito { --ca: var(--m2); --cb: var(--m1); }
+  /* tarjeta de 224 (no 240): deja 8 px de aire para el latido de «festejo» dentro del lienzo */
+  .t-cuadradito .caja { box-sizing: border-box; width: 224px; height: 224px; padding: 12px; border-radius: 22px; background: rgba(12,10,18,.72);
+    border: 1px solid rgba(255,255,255,.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+  .t-cuadradito .vc { display: flex; flex-direction: column; align-items: stretch; justify-content: center; height: 100%; gap: 6px; }
+  .vc-med { position: relative; width: 200px; height: 98px; margin: 0 auto; flex: none; }
+  .vc-med svg { display: block; }
+  .vc-pista { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 14; stroke-linecap: round; }
+  .vc-prog { fill: none; stroke: url(#gCuad); stroke-width: 14; stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: 100;
+    transition: stroke-dashoffset .8s cubic-bezier(.16,1,.3,1); }   /* solo cambia cuando cambia el número; en reposo nada se mueve */
+  .cg1 { stop-color: var(--ca); } .cg2 { stop-color: var(--cb); }
+  .cumplida .vc-prog { stroke: var(--lg, #2fd27a); }
+  .vc-p { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vc-n { display: block; text-align: center; font-size: 26px; font-weight: 800; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; }
+  .vc-n .vo { font-size: .6154em; font-weight: 600; color: #8E889A; }   /* 16/26 */
+  .vc-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-align: center;
+    font-size: 15px; font-weight: 600; line-height: 1.2; letter-spacing: -.005em; color: #F4F2F8; min-width: 0; }
+  /* ===== 24 nov · Ola 6 · estilos cálidos «linea» y «franja» (calcados de las imágenes aprobadas de Gemini) =====
+     Una tarjeta casi cuadrada: etiqueta chica arriba (el título de la meta, en mayúsculas), un aro de avance (arranca arriba, sentido horario) y «742 / 1.000» al centro.
+     Paleta y letra FIJAS (naranja): colorMeta y fuenteMeta no aplican (estas clases no están en la lista de .con-fuente / .con-color).
+     El aro crece con stroke-dashoffset (transición corta de siempre, solo cuando cambia el número): en reposo no se mueve nada, sin rAF ni animaciones infinitas.
+     Medidas sacadas de los recortes (tarjeta de 296 px de ancho = 752 px de la imagen de linea / 775 de la de franja). */
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+  .vk { display: none; }
+  .t-linea .fila, .t-franja .fila, .t-linea .barra, .t-franja .barra { display: none; }
+  .t-linea .vk, .t-franja .vk { display: block; position: absolute; inset: 0; }
+  .t-linea .caja, .t-franja .caja { position: relative; box-sizing: border-box; width: 296px; padding: 0; border-radius: 18px; }
+  .vk-t { position: absolute; left: 23px; right: 23px; top: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase;
+    font-size: 14px; font-weight: 400; line-height: 1.2; letter-spacing: .01em; color: #b9b1ab; }
+  .vk-t.dos { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: normal; }
+  .vk-aro { position: absolute; left: 50%; display: block; transform: translate(-50%, -50%); overflow: visible; }
+  .vk-aro circle { fill: none; stroke-linecap: round; }
+  .vk-prog { stroke-dasharray: 100 100; stroke-dashoffset: 100; transition: stroke-dashoffset .8s cubic-bezier(.16,1,.3,1); }
+  .vk-c { position: absolute; left: 0; right: 0; height: 120px; display: flex; align-items: center; justify-content: center; transform: translateY(-50%); }
+  .vk-n { flex: none; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; color: #fff; }
+  .vk-n b { font-weight: inherit; display: inline-block; }
+  .vk-n.dos b { display: block; }
+  .t-franja .vk-n.dos { line-height: 1.05; }
+  .vk-n.sube { animation: subeK .5s ease-out; }
+  @keyframes subeK { 40% { transform: scale(1.06); } }
+  /* «META CUMPLIDA»: el naranja sigue mandando; el dorado es solo la etiqueta */
+  .vk-t.ok { color: var(--lg, #2fd27a); font-weight: 600; }
+  /* Línea cálida: tarjeta casi negra y lisa, contorno naranja fino con brillo hacia afuera y resplandor que sube desde el borde de abajo */
+  .t-linea .caja { height: 360px; color: #fff;
+    background: radial-gradient(120% 34% at 50% 100%, rgba(255,90,20,.20), rgba(255,90,20,0) 72%), #0c0806;
+    border: 1.5px solid #ff5a14; box-shadow: 0 0 10px rgba(255,90,20,.35), 0 12px 26px -8px rgba(255,90,20,.40); }
+  .t-linea .vk-aro { top: 193px; width: 260px; height: 260px; }
+  .t-linea .vk-pista { stroke: #351a0e; stroke-width: 8; }
+  .t-linea .vk-prog { stroke: #ff5a14; stroke-width: 8; filter: drop-shadow(0 0 5px rgba(255,90,20,.85)); }
+  .t-linea .vk-c { top: 193px; }
+  .t-linea .vk-n { font-weight: 300; font-size: 50px; line-height: 1.04; letter-spacing: -.01em; }
+  /* Franja naranja: carbón mate, borde gris, aro grueso naranja sólido, números altos y angostos */
+  .t-franja .caja { height: 312px; background: #1c1b1d; border: 1px solid #38373a; box-shadow: 0 0 34px rgba(255,90,20,.20); }
+  .t-franja .vk-t { color: #a9a6a8; }
+  .t-franja .vk-aro { top: 167px; width: 228px; height: 228px; }
+  .t-franja .vk-pista { stroke: #4a2316; stroke-width: 25; }
+  .t-franja .vk-prog { stroke: #ff5a14; stroke-width: 25; }
+  .t-franja .vk-c { top: 167px; }
+  .t-franja .vk-n { font-family: "Barlow Condensed", "Geist", sans-serif; font-weight: 700; font-size: 74px; line-height: 1; letter-spacing: .01em; }
+  /* 25 nov · altos y angostos de trazo FINO como en la imagen: la letra es grande (altura) y se angosta con scaleX en un elemento propio (.vk-i), sin estirar a lo alto
+     (así el trazo vertical se afina). transform con función, no la propiedad suelta scale (el CEF de OBS es viejo). Factor calibrado contra la imagen de Gemini; igual en KFRANJA (JS). */
+  .vk-i { display: inline-block; }
+  .t-franja .vk-i { transform: scaleX(.415); transform-origin: center center; }
+  .vk-n i { font-style: normal; }
+  .t-franja .vk-n i { color: #a9a6a8; margin: 0 .08em; }
+  .sinT, .sinT * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { .barra i::after, .festejo, .sube { animation: none; } .barra i, .vs-prog, .vr-fill, .vg-barra i, .vc-prog, .vk-prog { transition: none; } .vk-n.sube { animation: none; } }
+  /* ===== 24 nov · Ola 6 · temas «pack» de la meta: pack-tecno | pack-energia | pack-fantasia | pack-neon (arte de ChatGPT aprobado) =====
+     La barra del pack (app/img/packs/<x>-barra.webp: marco + riel sin relleno) es el fondo de la tarjeta; el relleno es el mismo <i id="barra"> de siempre,
+     puesto DENTRO del riel y con el degradé calcado de la hoja (violeta con brillo arriba). Avanza con transform: scaleX y la transición corta de siempre:
+     en reposo no se mueve nada (el brillo que viaja del tema clásico está apagado acá). El título va arriba a la izquierda y la cifra «820 / 1.000» a la derecha (número en oro).
+     Lienzos recomendados (ancho × alto): tecno 640 × 119 · energia 640 × 151 · fantasia 640 × 166 · neon 640 × 165. Las opciones colorMeta (color) y fuenteMeta (letra) NO aplican a estos temas: el pack trae los suyos.
+     Medidas del arte en px de la imagen: bw/bh = la caja; rx0/ry0/rx1/ry1 = el riel; sx = cuánto se corre el título a la derecha (para no pisar las rayitas del arte). */
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-800-italic.woff2") format("woff2"); font-weight: 800; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Cinzel"; src: url("fuentes/cinzel-latin-wght.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }   /* 24 nov · Ola 6: serifa del pack fantasía (OFL) */
+  body[class*="t-pack-"] { --oro: #F5A92A; --blanco: #F2EFF5; --rell: linear-gradient(90deg, #a205f5, #8507db); --tf: 20px; --fam: "Unbounded", "Geist", sans-serif; --est: normal; --pes: 700; --esp: .03em; }
+  body.t-pack-tecno    { --img: url("img/packs/tecno-barra.webp");    --bw: 1026; --bh: 191; --rx0: 89;  --ry0: 89;  --rx1: 937;  --ry1: 147; --tf: 19px; --oro: #F5A92A;
+    --rell: linear-gradient(180deg, rgba(255,255,255,.3) 0, rgba(255,255,255,0) 50%, rgba(0,0,0,.14) 100%), linear-gradient(90deg, #cf02fb, #a205f5 58%, #8507db); }
+  body.t-pack-energia  { --img: url("img/packs/energia-barra.webp");  --bw: 1140; --bh: 269; --rx0: 120; --ry0: 129; --rx1: 1035; --ry1: 180; --tf: 27px; --oro: #F7B733; --fam: "Barlow Condensed", "Geist", sans-serif; --est: italic; --pes: 800; --esp: .04em;
+    --rell: linear-gradient(180deg, #f0a0ff 0, #b43bff 20%, #a40efb 52%, #9a0bfc 78%, #8a1ad0 100%); }
+  body.t-pack-fantasia { --img: url("img/packs/fantasia-barra.webp"); --bw: 1074; --bh: 279; --rx0: 127; --ry0: 142; --rx1: 944;  --ry1: 192; --tf: 17px; --oro: #E7C25A; --fam: "Cinzel", "Trajan Pro 3", "Palatino Linotype", "Book Antiqua", Georgia, serif; --pes: 600; --esp: .06em;
+    --rell: linear-gradient(180deg, #ea62fe 0, #8a2ee0 16%, #6a0dc5 46%, #650bbc 70%, #470a59 100%); }
+  body.t-pack-neon     { --img: url("img/packs/neon-barra.webp");     --bw: 860;  --bh: 222; --rx0: 67;  --ry0: 99;  --rx1: 793;  --ry1: 149; --tf: 21px; --sx: 42; --oro: #F5AA1F; --fam: "Poppins", "Geist", sans-serif; --est: italic; --pes: 800; --esp: .01em;
+    --rell: linear-gradient(180deg, rgba(255,255,255,.28) 0, rgba(255,255,255,0) 45%), linear-gradient(90deg, #e411ff, #d103fb 50%, #b907fe); }
+  body[class*="t-pack-"] .caja { box-sizing: border-box; position: relative; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: var(--img) center / 100% 100% no-repeat; box-shadow: none; }
+  body[class*="t-pack-"] .fila { position: absolute; left: calc(100% * (var(--rx0) + var(--sx, 0)) / var(--bw)); right: calc(100% * (var(--bw) - var(--rx1)) / var(--bw)); top: 0; height: calc(100% * var(--ry0) * 1.1 / var(--bh));
+    margin: 0; align-items: center; }
+  body[class*="t-pack-"] .tit { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; color: var(--blanco); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  body[class*="t-pack-"] .tit, body[class*="t-pack-"] .num { font-family: var(--fam) !important; font-style: var(--est); font-weight: var(--pes) !important; font-size: var(--tf); letter-spacing: var(--esp); }
+  body[class*="t-pack-"] .num { color: var(--oro) !important; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  body[class*="t-pack-"] .num span { color: var(--blanco) !important; font-size: 1em; font-weight: inherit; }
+  body[class*="t-pack-"] .num .ic { display: none; }
+  body[class*="t-pack-"] .barra { position: absolute; left: calc(100% * (var(--rx0) + 5) / var(--bw)); top: calc(100% * (var(--ry0) + 5) / var(--bh));
+    width: calc(100% * (var(--rx1) - var(--rx0) - 10) / var(--bw)); height: calc(100% * (var(--ry1) - var(--ry0) - 10) / var(--bh)); border-radius: 999px; background: none; box-shadow: none; overflow: hidden; }
+  body[class*="t-pack-"] .barra i { background: var(--rell) !important; box-shadow: none !important; }
+  body[class*="t-pack-"] .barra i::after { animation: none; display: none; }
+  body[class*="t-pack-"] .cumplida .barra i, body[class*="t-pack-"].cumplida .barra i { background: linear-gradient(180deg, color-mix(in srgb, var(--lg, #2fd27a) 40%, #fff) 0, var(--lg, #2fd27a) 45%, color-mix(in srgb, var(--lg, #2fd27a) 75%, #000) 100%) !important; }
+  body[class*="t-pack-"] .cumplida .tit::after { content: none; }   /* sin «· ¡lograda!»: chocaba con las rayitas del arte; la barra dorada y la cifra en oro ya lo dicen */
+  /* ===== 25 nov · Ola 7 · «Nuestra meta»: nuestra | nuestra-aro | nuestra-pastilla (calcados de ola7-nuestra-meta.png; FREE) =====
+     Una sola estructura (.nm) con 3 distribuciones. Figura: Papoi (img/papoi-caras/feliz.webp; al cumplirse, estrellas.webp) o, si la meta es de UN regalo
+     (tipo 'regalo' con regaloImagen https), la imagen del regalo en <img referrerpolicy="no-referrer"> (si falla, vuelve a Papoi). Barra y aro crecen con transform /
+     stroke-dashoffset, solo al cambiar el número: en reposo nada se mueve (0 rAF, 0 animaciones infinitas). Cumplida: el estado chico de la imagen (nuestra y aro; la pastilla
+     solo cambia el título a «¡Meta cumplida!») con el festejo de siempre (UNA animación). Paleta y letra FIJAS: colorMeta y fuenteMeta no aplican.
+     Lienzos (ancho × alto): nuestra 320 × 412 · nuestra-aro 320 × 454 · nuestra-pastilla 480 × 245 (la tarjeta deja ~12 px de aire para el latido del festejo). */
+  .nm { display: none; }
+  [class*="t-nuestra"] .fila, [class*="t-nuestra"] .barra { display: none; }
+  [class*="t-nuestra"] .caja { position: relative; box-sizing: border-box; padding: 0; color: #fff; border-radius: 40px; font-family: "Poppins", "Geist", sans-serif;
+    background: radial-gradient(110% 60% at 18% 0%, rgba(140,50,235,.40), rgba(140,50,235,0) 62%), linear-gradient(180deg, rgba(38,12,70,.95), rgba(12,5,24,.96));
+    border: 2px solid #b44cff; box-shadow: 0 0 16px rgba(149,0,255,.55), inset 0 0 22px rgba(149,0,255,.28), inset 0 2px 0 rgba(255,255,255,.14); }
+  [class*="t-nuestra"] .nm { display: grid; position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 20px 22px 22px; }   /* sin «body» delante: así cada tema (.t-nuestra-x .nm, más abajo) puede cambiar columnas y relleno */
+  .nm-fig { grid-area: fig; position: relative; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; }
+  .nm-img { display: block; max-width: 100%; max-height: 100%; width: auto; height: 100%; object-fit: contain; }
+  .nm-aro { display: none; position: absolute; left: 50%; top: 50%; width: 236px; height: 236px; margin: -118px 0 0 -118px; overflow: visible; }
+  .nm-aro circle { fill: none; stroke-width: 22; }
+  .nm-pista { stroke: #4a1990; }
+  .nm-prog { stroke: #ff2fd1; stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: 100; transition: stroke-dashoffset .8s cubic-bezier(.16,1,.3,1); }
+  .nm-cuerpo { grid-area: cuerpo; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: center; }
+  .nm-t { display: block; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase;
+    font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: .005em; color: #fff; margin-bottom: 4px; }
+  .nm-t.dos { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: normal; text-overflow: clip; }
+  .nm-n { display: block; min-width: 0; text-align: center; white-space: nowrap; font-size: 66px; font-weight: 800; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+  .nm-n b { font-weight: 800; color: #ff2fd1; }
+  .nm-n.dos { line-height: 1.02; }
+  .nm-n.dos .ob { display: block; }
+  .nm-t, .nm-n { flex: none; }   /* 3 dic · un número grande ya no aplasta el título */
+  .nm-barra { grid-area: barra; position: relative; height: 22px; margin-top: 12px; border-radius: 999px; overflow: hidden; background: rgba(60,18,115,.85); border: 2px solid rgba(176,80,255,.75); box-sizing: border-box; }
+  .nm-barra i { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 999px; background: linear-gradient(180deg, #ff7be6, #ff2fd1 55%, #e01bbd); transform: scaleX(0); transform-origin: left center;
+    transition: transform .8s cubic-bezier(.16,1,.3,1); }
+  .nm-v { display: none; position: absolute; top: 12px; right: 16px; z-index: 2; padding: 1px 9px 2px; border-radius: 999px; font-size: 14px; font-weight: 800; line-height: 1.3; color: #fff;
+    background: rgba(149,0,255,.9); border: 1px solid rgba(255,255,255,.35); }
+  .nm-v.on { display: block; }
+  /* 1 · nuestra: tarjeta vertical 296 x 388 */
+  .t-nuestra .caja { width: 296px; height: 388px; }
+  .t-nuestra .nm { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; grid-template-areas: "fig" "cuerpo" "barra"; }
+  .t-nuestra .nm-fig { padding-bottom: 6px; }
+  .t-nuestra .nm-img { max-width: none; max-height: none; height: 118%; }   /* el arte de Papoi trae aire transparente alrededor: se agranda para igualar la imagen aprobada */
+  /* 2 · nuestra-aro: tarjeta vertical 296 x 430, aro de avance alrededor de Papoi, sin barra */
+  .t-nuestra-aro .caja { width: 296px; height: 430px; }
+  .t-nuestra-aro .nm { grid-template-columns: minmax(0, 1fr); grid-template-rows: 236px minmax(0, 1fr); grid-template-areas: "fig" "cuerpo"; padding-top: 22px; }
+  .t-nuestra-aro .nm-barra { display: none; }
+  .t-nuestra-aro .nm-aro { display: block; }
+  .t-nuestra-aro .nm-img { height: 184px; max-height: none; max-width: none; }
+  .t-nuestra-aro .nm-cuerpo { padding-top: 6px; }
+  /* 3 · nuestra-pastilla: horizontal 456 x 221, figura a la izquierda, título y contador a la derecha, barra abajo */
+  .t-nuestra-pastilla .caja { width: 456px; height: 221px; border-radius: 44px; }
+  .t-nuestra-pastilla .nm { grid-template-columns: 172px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "fig cuerpo" "fig barra"; column-gap: 16px; padding: 20px 28px 26px 24px; }
+  .t-nuestra-pastilla .nm-fig { border-right: 1px solid rgba(190,120,255,.35); padding-right: 14px; }
+  .t-nuestra-pastilla .nm-t { font-size: 26px; }
+  .t-nuestra-pastilla .nm-n { font-size: 66px; }
+  .t-nuestra-pastilla .nm-barra { height: 26px; margin-top: 6px; }
+  /* Cumplida: el estado chico de la imagen (Papoi con estrellas a la izquierda, «¡Meta cumplida!» y 20 / 20, barra llena abajo) */
+  .t-nuestra .caja.cumplida, .t-nuestra-aro .caja.cumplida { width: 296px; height: 130px; border-radius: 30px; }
+  .t-nuestra .caja.cumplida .nm, .t-nuestra-aro .caja.cumplida .nm { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "fig cuerpo" "barra barra";
+    column-gap: 12px; padding: 12px 18px 14px 14px; }
+  .t-nuestra-aro .caja.cumplida .nm-barra { display: block; }
+  .t-nuestra-aro .caja.cumplida .nm-aro { display: none; }
+  .t-nuestra .caja.cumplida .nm-img, .t-nuestra-aro .caja.cumplida .nm-img { height: 122%; max-width: none; max-height: none; }
+  .t-nuestra .caja.cumplida .nm-fig, .t-nuestra-aro .caja.cumplida .nm-fig { padding: 0; }
+  .t-nuestra .caja.cumplida .nm-barra, .t-nuestra-aro .caja.cumplida .nm-barra { height: 14px; margin-top: 6px; }
+  .t-nuestra .caja.cumplida .nm-cuerpo, .t-nuestra-aro .caja.cumplida .nm-cuerpo { padding: 0; }
+  .t-nuestra .caja.cumplida .nm-n, .t-nuestra-aro .caja.cumplida .nm-n { font-size: 40px; }
+  .t-nuestra .caja.cumplida .nm-v, .t-nuestra-aro .caja.cumplida .nm-v { top: 8px; right: 12px; }
+  .t-nuestra .caja.cumplida .nm-t, .t-nuestra-aro .caja.cumplida .nm-t, .t-nuestra-pastilla .caja.cumplida .nm-t { text-transform: none; font-size: 20px; }
+  .t-nuestra .caja.cumplida .nm-t.dos, .t-nuestra-aro .caja.cumplida .nm-t.dos { -webkit-line-clamp: 1; }
+  /* 9 dic 2026 · tarjeta 510: imagen o GIF propio EN LUGAR de Papoi (meta.imagen). Va contenida en la misma caja que Papoi (object-fit: contain: ni se deforma ni se recorta);
+     Papoi se agranda porque su arte trae aire transparente, la imagen de la persona no. Sin contorno, sin marco y sin filtros: el lienzo de cada estilo queda igual. */
+  body[class*="t-nuestra"]:not(.t-nuestra-flota) .caja .nm-img.propia { width: auto; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
+  body.t-nuestra-aro .caja:not(.cumplida) .nm-img.propia { width: 132px; height: 132px; max-width: 132px; max-height: 132px; }   /* 9 dic: dentro del aro (hueco de ~190 px: un cuadrado de 132 entra entero, sin tocar el trazo) */
+  /* ===== 2 dic · «Regalo flotante» (nuestra-flota, lienzo 400 × 350; gratis) =====
+     Sin fondo, sin borde y sin barra: la imagen del regalo elegido flota igual que en «Mejor regalo» (mismo movimiento, sin la vuelta de la carta), el título y la cantidad.
+     El texto va quieto y por delante, montado en la parte de abajo del regalo (Chucho). El número va siempre en una línea: si no entra, letra más chica (fitN).
+     La foto va sin contorno, solo con su sombra suave. El texto se lee sobre el juego por un borde violeta oscuro hecho con sombras (paint-order no anda en el Chromium de OBS). */
+  .t-nuestra-flota .caja { width: 400px; height: 350px; border: 0; border-radius: 0; background: none; box-shadow: none; transform-origin: 50% 0; }   /* el festejo crece hacia abajo: no corta la estrella de Papoi */
+  .t-nuestra-flota .nm { grid-template-columns: minmax(0, 1fr); grid-template-rows: 256px auto; align-content: start; grid-template-areas: "fig" "cuerpo"; padding: 14px 14px 0; }
+  .t-nuestra-flota .nm-barra { display: none; }
+  .t-nuestra-flota .nm-cuerpo { position: relative; z-index: 1; margin-top: -62px; }
+  .t-nuestra-flota .nm-img { max-width: 256px; filter: drop-shadow(0 10px 12px rgba(0,0,0,.55)); animation: nmFlota 3.2s ease-in-out infinite; }
+  .t-nuestra-flota .nm-img[src^="img/"] { max-width: none; max-height: none; height: 102%; margin-bottom: 40px; }   /* Papoi trae aire transparente alrededor; un poco más arriba, para que no se le tape el micrófono */
+  @keyframes nmFlota { 50% { transform: translateY(-8px) rotate(-1.5deg); } }
+  .t-nuestra-flota .nm-t, .t-nuestra-flota .nm-n { text-shadow: 2px 0 0 #1c0636, -2px 0 0 #1c0636, 0 2px 0 #1c0636, 0 -2px 0 #1c0636, 1.5px 1.5px 0 #1c0636, -1.5px 1.5px 0 #1c0636, 1.5px -1.5px 0 #1c0636, -1.5px -1.5px 0 #1c0636, 0 4px 3px rgba(12,2,26,.75), 0 0 14px rgba(12,2,26,.6); }
+  .t-nuestra-flota .nm-t { font-size: 34px; padding: 4px 4px 0; margin: 0; }
+  .t-nuestra-flota .nm-n { font-size: 84px; line-height: 1.04; }
+  .t-nuestra-flota .nm-t.dos { font-size: 22px; }
+  .t-nuestra-flota .nm-n b { color: #ff5fdc; }
+  .t-nuestra-flota .nm-n .sl { font-size: .68em; vertical-align: .1em; }
+  .t-nuestra-flota .nm-n.sube { animation-name: nmLate; }   /* el número puede ocupar todo el ancho: el latido de siempre (1,12) lo cortaba a los lados */
+  .t-nuestra-flota .cumplida .nm-n.sube { animation-name: none; }   /* al cumplirse ya late la meta entera */
+  @keyframes nmLate { 40% { transform: scale(1.04); } }
+  .t-nuestra-flota .cumplida .nm-t { color: var(--lg, #2fd27a); text-transform: none; }
+  .t-nuestra-flota .caja.nm-oculta .nm-img { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .t-nuestra-flota .nm-img { animation: none; } }
+  /* ===== 27 nov · Ola 8 · «limpio»: solo los números, sin tarjeta, barra ni fondo (FREE) =====
+     Reutiliza la fila de siempre (.num con ícono + actual + «/ objetivo»): se esconden el título y la barra y se quita todo el fondo de la tarjeta.
+     Legibilidad sobre un juego claro: Poppins 800, contorno oscuro fino hecho con sombras (3 dic: paint-order no anda en el Chromium de OBS) y sombra corta y dura, sin brillo difuso.
+     « / objetivo» va en un gris claro OPACO (≈ blanco al 70 % sobre negro): con transparencia el contorno se vería a través del relleno.
+     Cumplida: números en dorado (#FFC53D) y el «festejo» de siempre sobre la caja (UNA animación de transform, ya definida arriba). «Color» tiñe el número y «Letra» lo cambia (3 dic). */
+  .t-limpio .fila { margin: 0; justify-content: center; }
+  .t-limpio .tit, .t-limpio .barra { display: none; }
+  .t-limpio .caja { box-sizing: border-box; width: 480px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .t-limpio .num { font-family: "Poppins", "Geist", sans-serif; font-weight: 800 !important; font-size: 64px; line-height: 1.1; color: #fff;
+    font-variant-numeric: tabular-nums; letter-spacing: -.01em; text-shadow: .035em 0 0 #1a0a2a, -.035em 0 0 #1a0a2a, 0 .035em 0 #1a0a2a, 0 -.035em 0 #1a0a2a, .025em .025em 0 #1a0a2a, -.025em .025em 0 #1a0a2a, .025em -.025em 0 #1a0a2a, -.025em -.025em 0 #1a0a2a, 0 .08em 0 rgba(10,4,20,.6); }
+  .t-limpio .num span, .t-limpio.con-color .num span { color: #c2c2c2 !important; font-weight: 800 !important; font-size: .62em; }
+  .t-limpio .ic { width: .56em; height: .56em; margin-right: .22em; vertical-align: .02em; }
+  .t-limpio .ic .m { stroke: #1a0a2a; stroke-width: 1.5; paint-order: stroke fill; stroke-linejoin: round; }
+  .t-limpio .cumplida .num, .t-limpio .cumplida .num span, .t-limpio.con-color .cumplida .num, .t-limpio.con-color .cumplida .num span { color: var(--lg, #2fd27a) !important; }
+  .t-limpio .num.sube { animation-name: nmLate; }   /* 3 dic · el número usa casi todo el ancho: el latido de siempre (1,12) lo cortaba a los lados */
+  .caja.nm-oculta { opacity: 0; transition: opacity .4s ease; }   /* alCumplir:'ocultar': 5 s después del festejo */
+  .nm-entra { animation: nmEntra .32s cubic-bezier(.16,1,.3,1); }
+  @keyframes nmEntra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .nm-prog, .nm-barra i { transition: none; } .nm-entra { animation: none; } }
+  /* ===== 10 dic 2026 · tarjeta 601: «Más opciones» de Metas en los 4 estilos «Con imagen» (nuestra, nuestra-aro, nuestra-pastilla, nuestra-flota) =====
+     Todo cuelga de clases (o-…) y variables (--o-…) que pone opcionesN() en la tarjeta: sin ajustes en la meta no hay ninguna y el estilo queda EXACTAMENTE igual.
+     Color del título/número: --o-ct / --o-cn · letra: --o-fn · contorno: --o-sht/--o-shn (sombras, no paint-order, que no anda en el Chromium de OBS) · brillo: --o-flt/--o-fln
+     (filter: drop-shadow, porque el título tiene overflow:hidden y un text-shadow difuso se cortaría en el borde de su caja) · sin tarjeta (o-sf) y color de fondo (o-cf: no aplican en nuestra-flota, que no tiene tarjeta).
+     «Antes» y «después» (con-ad): el texto de al lado del número puede pasar a otra línea; la cifra no (nowrap). En nuestra-flota el número va siempre en UNA línea (fitN achica). */
+  [class*="t-nuestra"] .caja.o-ct .nm-t { color: var(--o-ct); }
+  [class*="t-nuestra"] .caja.o-cn .nm-n, [class*="t-nuestra"] .caja.o-cn .nm-n b { color: var(--o-cn); }
+  [class*="t-nuestra"] .caja.o-fn { font-family: var(--o-fn); }
+  [class*="t-nuestra"] .caja.o-sht .nm-t { text-shadow: var(--o-sht); }
+  [class*="t-nuestra"] .caja.o-shn .nm-n { text-shadow: var(--o-shn); }
+  [class*="t-nuestra"] .caja.o-flt .nm-t { filter: var(--o-flt); }
+  [class*="t-nuestra"] .caja.o-fln .nm-n { filter: var(--o-fln); }
+  .t-nuestra .caja.o-sf, .t-nuestra-aro .caja.o-sf, .t-nuestra-pastilla .caja.o-sf { background: none; border-color: transparent; box-shadow: none; }   /* el borde sigue ahí (transparente): el interior no se corre */
+  .t-nuestra-pastilla .caja.o-sf .nm-fig { border-right-color: transparent; }
+  .t-nuestra .caja.o-cf, .t-nuestra-aro .caja.o-cf, .t-nuestra-pastilla .caja.o-cf { background: var(--o-cf); }
+  .nm-n.con-ad { white-space: normal; line-height: 1.04; }
+  .nm-n .cf { white-space: nowrap; }
+  .nm-n .ad { font-size: .42em; font-weight: 800; letter-spacing: .01em; }
+  .t-nuestra-flota .nm-n.con-ad { white-space: nowrap; }
+  /* ===== 6 dic · 7 estilos nuevos de Meta (subs / bits): texto, texto-cifra, texto-contorno, texto-linea · tarjeta-broadcast, tarjeta-vidrio, tarjeta-escenario =====
+     Calcados de las hojas A (texto flotando, sin fondo) y B (tarjetas de una o dos metas) de ChatGPT que eligió Chucho. Gratis. Aceptan color (colorMeta) y letra (fuenteMeta):
+     el violeta #9500FF es solo el de fábrica; con colorMeta todo usa --m1/--m2/--mg. Letra de fábrica: Poppins 800 (declarada arriba).
+     Lienzos: textos 1300 x 170 · tarjetas 700 x 290 (una meta) o 1340 x 290 (dos metas). Las medidas están en px del lienzo (1 px de la imagen = 1 px del lienzo).
+     El número nunca se abrevia (es-AR): si no entra, se achica la letra (fit7). Sin objetivo (contador): solo el número y sin barra ni línea.
+     Ajustes por meta (los pone el apartado Metas): ct/cn = color del título/número · bt/bn = brillo · tz = trazo fino|grueso y tzc = su color · fn = letra. Sin ellos, todo de fábrica. */
+  body.t7 .fila, body.t7 .barra { display: none; }
+  body.t7 .caja { box-sizing: border-box; width: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  body.t7 { --sc: #9500ff; --sd: #7a00d6; --sg: rgba(149,0,255,.6); --sk: #b20dfd; --s7f: "Poppins", "Geist", "Segoe UI", system-ui, sans-serif;
+    --tc: #fff; --nc: #fff; --tsh: none; --nsh: none; --tzw: 0px; }
+  body.t7.con-color { --sc: var(--m1); --sd: var(--m2); --sg: var(--mg); --sk: var(--m1); }
+  body.t7.con-fuente { --s7f: var(--ft); }
+  .s7 { display: none; font-family: var(--s7f); font-weight: 800; }
+  body.t7x .s7x, body.t7c .s7c { display: block; }
+  .i7 { display: block; width: 100%; height: 100%; overflow: visible; }
+  .i7 .st { fill: #fff; stroke: none; stroke-linejoin: round; }
+  .x-t, .c-t { color: var(--tc); text-shadow: var(--tsh); }
+  .x-n, .c-n { color: var(--nc); text-shadow: var(--nsh); }
+  .x-t, .x-n, .c-t, .c-n { -webkit-text-stroke: var(--tzw) var(--tzc, var(--sc)); paint-order: stroke fill; }
+  /* ---- Hoja A: renglón centrado (icono · título: · número) ---- */
+  .x-b { display: flex; flex-direction: column; align-items: center; position: relative; top: var(--dy, 0px); }   /* --dy: centra la tinta (y no la caja de la línea) en el lienzo */
+  .x-r { display: flex; align-items: baseline; white-space: nowrap; font-size: var(--fs); line-height: 1; letter-spacing: var(--ls, 0); }
+  .x-ic { flex: none; align-self: center; display: block; width: var(--icw); height: var(--ich); margin-right: var(--ig); }
+  .x-ic:empty { display: none; }
+  .x-t { font-size: var(--ts, 1em); }
+  .x-t::after { content: ':'; }
+  .x-n { font-size: var(--ns, 1em); margin-left: var(--ng); }
+  .b7 { font-size: .66em; vertical-align: .095em; }
+  .x-n:empty { display: none; }
+  .x-l { display: none; position: relative; width: 96%; height: 6px; margin-top: var(--lm, 18px); border-radius: 3px; background: #f8f8f8; }
+  .x-l i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--sc); transition: width .8s cubic-bezier(.16,1,.3,1); }
+  /* 1 · Texto simple */
+  body.t-texto { --dy: -11px; --fs: 105px; --ls: .003em; --icw: .83em; --ich: .78em; --ig: .24em; --ng: .22em; --tsh: 0 0 10px rgba(255,255,255,.22), 0 2px 8px rgba(0,0,0,.55); --nsh: 0 0 10px rgba(255,255,255,.22), 0 2px 8px rgba(0,0,0,.55); }
+  /* 2 · Número grande: título chico en mayúsculas + cifra grande en el color */
+  body.t-texto-cifra { --fs: 157px; --ts: .474em; --icw: .53em; --ich: .495em; --ig: .165em; --ng: .2em; --nc: var(--sc); --tsh: 0 0 8px rgba(255,255,255,.2), 0 2px 8px rgba(0,0,0,.55); --nsh: 0 2px 10px rgba(0,0,0,.45); }
+  body.t-texto-cifra .x-t { text-transform: uppercase; position: relative; top: -.24em; }
+  body.t-texto-cifra .x-r { align-items: center; }   /* en la imagen la etiqueta queda centrada contra la cifra (no sobre la misma base) */
+  /* 3 · Texto con brillo: blanco con contorno fino y brillo del color */
+  body.t-texto-contorno { --fs: 93px; --ls: .004em; --ts: .965em; --icw: 1.264em; --ich: 1.01em; --ig: .23em; --ng: .3em; --tzw: 2px; --tzc: var(--sc);
+    --tsh: 0 0 9px var(--sg), 0 0 20px var(--sg); --nsh: 0 0 9px var(--sg), 0 0 20px var(--sg); }
+  /* 4 · Texto con línea de avance debajo */
+  body.t-texto-linea { --dy: -4px; --fs: 98px; --ls: -.012em; --icw: .82em; --ich: .77em; --ig: .245em; --ng: .22em; --tsh: 0 0 10px rgba(255,255,255,.2), 0 2px 8px rgba(0,0,0,.55); --nsh: 0 0 10px rgba(255,255,255,.2), 0 2px 8px rgba(0,0,0,.55); }
+  body.t-texto-linea .x-l { display: block; }
+  /* íconos de la hoja A: estrella blanca; gema blanca con líneas y brillo del color */
+  .x-ic .gA .f { fill: #fff; stroke: var(--sc); stroke-width: 5; stroke-linejoin: round; }
+  .x-ic .gA .ln { fill: none; stroke: var(--sc); stroke-width: 5; stroke-linecap: round; }
+  .x-ic .ic, .c-ic .ic { display: block; width: 100%; height: 100%; margin: 0; }
+  body.t-texto-contorno .x-ic .i7 { filter: drop-shadow(0 0 5px var(--sg)) drop-shadow(0 0 10px var(--sg)); }
+  /* ---- Hoja B: tarjeta de una o dos mitades. Todo en px absolutos desde el borde exterior de la tarjeta (1292 x 247; una sola mitad: 646 x 247) ---- */
+  .s7c { position: relative; width: 646px; height: 247px; --r: 30px; }
+  .s7c.dos { width: 1292px; }
+  .c-bd { position: absolute; inset: 0; border-radius: var(--r); pointer-events: none; box-sizing: border-box; }
+  .c-fondo { position: absolute; inset: 0; border-radius: var(--r); }
+  .c-h { position: absolute; top: 0; height: 247px; left: 0; width: 640px; --ix: 62px; --tx: 172px; --nx: 171px; --bx: 66px; --bw: 508px; }
+  .c-h.b { left: 645px; width: 647px; --ix: 53px; --tx: 161px; --nx: 160px; --bx: 57px; --bw: 523px; }
+  .s7c:not(.dos) .c-h.b, .s7c:not(.dos) .c-div { display: none; }
+  .c-ic { position: absolute; left: var(--ix); top: 40px; width: 82px; height: 80px; }
+  .c-ic:empty { display: none; }
+  .c-t, .c-n { position: absolute; margin: 0; white-space: nowrap; line-height: 1; width: max-content; }
+  .c-t { left: var(--tx); top: 33px; font-size: 34px; }
+  .c-n { left: var(--nx); top: 68px; font-size: 94px; letter-spacing: -.025em; }
+  .c-t.corta { overflow: hidden; text-overflow: ellipsis; }
+  .c-bar { position: absolute; left: var(--bx); width: var(--bw); top: 170px; height: 42px; border-radius: 21px; background: rgba(255,255,255,.42); }
+  .c-h.sinobj .c-bar { display: none; }
+  .c-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 21px; transition: width .8s cubic-bezier(.16,1,.3,1);
+    background: linear-gradient(180deg, rgba(255,255,255,.22) 0, rgba(255,255,255,0) 55%), var(--sk); }
+  .c-div { position: absolute; left: 640px; top: 42px; width: 5px; height: 166px; background: var(--sk); }
+  .c-ic .st { fill: var(--sk); stroke: var(--sk); stroke-width: 4; }
+  /* gema de las tarjetas: base del color y caras con blanco / negro encima */
+  .gC .b { fill: var(--sk); }
+  .gC .l1 { fill: #fff; opacity: .55; } .gC .l2 { fill: #fff; opacity: .3; } .gC .l3 { fill: #fff; opacity: .14; } .gC .d1 { fill: #000; opacity: .12; }
+  /* 5 · Tarjeta Broadcast: borde 7 px, fondo carbón con rayas diagonales */
+  body.t-tarjeta-broadcast .c-fondo { background: repeating-linear-gradient(135deg, #0d0d0d 0 44px, #16171a 44px 88px); }
+  body.t-tarjeta-broadcast .c-bd { border: 7px solid var(--sk); }
+  /* 6 · Tarjeta Vidrio: borde fino claro, fondo oscuro translúcido con reflejo arriba */
+  body.t-tarjeta-vidrio { --r: 28px; }
+  body.t-tarjeta-vidrio .c-fondo { background: linear-gradient(165deg, rgba(255,255,255,.1) 0, rgba(255,255,255,0) 42%), linear-gradient(180deg, rgba(46,46,50,.88) 0, rgba(18,18,21,.88) 55%, rgba(9,9,11,.9) 100%); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  body.t-tarjeta-vidrio .c-bd { border: 2px solid rgba(255,255,255,.88); box-shadow: 0 0 3px rgba(255,255,255,.35), inset 0 0 6px rgba(255,255,255,.18); }
+  body.t-tarjeta-vidrio .c-bar { background: rgba(255,255,255,.42); box-shadow: 0 0 0 1.5px rgba(255,255,255,.7); }
+  body.t-tarjeta-vidrio .c-bar i { box-shadow: 0 0 12px var(--sg); background: linear-gradient(180deg, rgba(255,255,255,.2) 0, rgba(255,255,255,0) 40%), var(--sk); }
+  body.t-tarjeta-vidrio .c-div { width: 4px; left: 641px; background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,.22)), var(--sk); }
+  body.t-tarjeta-vidrio .c-h.b { --tx: 165px; --nx: 164px; }
+  body.t-tarjeta-vidrio .c-ic .st { stroke: rgba(255,255,255,.85); stroke-width: 3; }
+  body.t-tarjeta-vidrio .c-ic .i7 { filter: drop-shadow(0 0 5px var(--sg)) drop-shadow(0 0 10px var(--sg)); }
+  body.t-tarjeta-vidrio .gC path { stroke: rgba(255,255,255,.7); stroke-width: 1; stroke-linejoin: round; }
+  /* 7 · Tarjeta Escenario: borde claro con brillo fuerte del color afuera y adentro, fondo violeta oscuro con rayos de luz */
+  body.t-tarjeta-escenario { --r: 30px; }
+  /* el fondo sale del color elegido: base casi negra + resplandor y rayos hechos con --sd / --sc a baja opacidad (nada fijo en violeta) */
+  body.t-tarjeta-escenario .c-fondo { background: #10061a; overflow: hidden; }
+  body.t-tarjeta-escenario .c-fondo::before, body.t-tarjeta-escenario .c-fondo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+  body.t-tarjeta-escenario .c-fondo::before { background: radial-gradient(120% 140% at 50% 40%, rgba(0,0,0,0) 0, var(--sd) 100%); opacity: .3; }
+  body.t-tarjeta-escenario .c-fondo::after { background: repeating-conic-gradient(from 0deg at 50% 150%, var(--sc) 0 6deg, rgba(0,0,0,0) 6deg 12deg); opacity: .07; }
+  body.t-tarjeta-escenario .c-bd { border: 3px solid rgba(255,255,255,.92); box-shadow: 0 0 4px var(--sg), 0 0 11px var(--sg), 0 0 20px var(--sg), inset 0 0 10px var(--sg), inset 0 0 28px var(--sg); }
+  body.t-tarjeta-escenario .c-bar { background: rgba(255,255,255,.22); box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 9px var(--sg); }
+  body.t-tarjeta-escenario .c-bar i { box-shadow: 0 0 10px var(--sg); background: linear-gradient(180deg, rgba(255,255,255,.38) 0, rgba(255,255,255,.08) 38%, rgba(255,255,255,0) 60%), var(--sc); }
+  body.t-tarjeta-escenario .c-div { width: 4px; left: 641px; background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.5)), var(--sk); box-shadow: 0 0 8px var(--sg); }
+  body.t-tarjeta-escenario .c-h.b { --tx: 165px; --nx: 164px; }
+  body.t-tarjeta-escenario .c-ic .st { stroke: rgba(255,255,255,.9); stroke-width: 3; }
+  body.t-tarjeta-escenario .c-ic .i7 { filter: drop-shadow(0 0 5px var(--sg)) drop-shadow(0 0 12px var(--sg)); }
+  body.t-tarjeta-escenario .gC path { stroke: rgba(255,255,255,.7); stroke-width: 1; stroke-linejoin: round; }
+  @media (prefers-reduced-motion: reduce) { .x-l i, .c-bar i { transition: none; } }
+  /* ===== 10 dic 2026 · 279: tema «Líquido» (FREE) =====
+     La imagen de la meta (la propia, la del regalo o, sin ninguna, un corazón blanco de fábrica) empieza vacía y se llena de líquido a medida que avanza la meta, hasta quedar llena. Lienzo 360 × 500:
+     figura de 320 × 320, título y número debajo y la pastilla «¡Meta cumplida!». El líquido se dibuja en un canvas 2D (olas y burbujas); con un GIF/WebP animado se usan elementos <img> + mask-image
+     (el canvas solo mostraría el primer cuadro). Sin backdrop-filter ni WebGL. Color = colorMeta / ?color= (sin color elegido, #9500FF; el JS lo deja en --lc); letra = fuenteMeta. «Menos movimiento»: ?quieta. */
+  .lq { display: none; }
+  .t-liquido .fila, .t-liquido .barra { display: none; }
+  .t-liquido .caja { position: relative; box-sizing: border-box; width: 360px; height: 500px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .t-liquido .caja.festejo { animation: none; }   /* el festejo propio del tema ya anima la figura: sin el latido de toda la caja (se saldría del lienzo) */
+  .t-liquido .lq { display: block; position: absolute; inset: 0; --lc: #9500FF; }
+  .lq-fig { position: absolute; left: 20px; top: 8px; width: 320px; height: 320px; }
+  #lqEsc { position: absolute; inset: 0; transform-origin: 50% 55%; }
+  #lqLienzo { position: absolute; left: 0; top: 0; width: 320px; height: 320px; display: block; }
+  /* GIF / WebP animados: abajo la imagen apagada, encima el líquido (un canvas con las olas) recortado con mask-image de la misma imagen, y encima la imagen a color solo por debajo de la ola (clip-path) */
+  .lq-dom { display: none; position: absolute; inset: 0; }
+  #lqEsc.dom .lq-dom { display: block; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lc) 85%, transparent)); }
+  .lq-dom img { position: absolute; left: 14px; top: 14px; width: 292px; height: 292px; object-fit: contain; display: block; }
+  #lqVacia { opacity: .18; }
+  #lqLiq { position: absolute; left: 14px; top: 14px; width: 292px; height: 292px; -webkit-mask: var(--mi) center / contain no-repeat; mask: var(--mi) center / contain no-repeat; }
+  #lqLiq canvas { position: absolute; left: -14px; top: -14px; width: 320px; height: 320px; }
+  #lqDetBox { position: absolute; left: 14px; top: 14px; width: 292px; height: 292px; }
+  #lqDet { left: 0; top: 0; opacity: .55; }
+  /* efectos de «¡Meta cumplida!» (~2,5 s) */
+  #lqFx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  #lqFlash { position: absolute; left: 14px; top: 14px; width: 292px; height: 292px; overflow: hidden; opacity: 0; -webkit-mask: var(--mi) center / contain no-repeat; mask: var(--mi) center / contain no-repeat; }
+  .lq-banda { position: absolute; top: -10%; bottom: -10%; left: 0; width: 55%; background: linear-gradient(100deg, transparent 0, rgba(255,255,255,.4) 30%, #fff 50%, rgba(255,255,255,.4) 70%, transparent 100%); transform: translateX(-130%) skewX(-16deg); }
+  .lq-aro { position: absolute; left: 60px; top: 60px; width: 200px; height: 200px; border-radius: 50%; border: 3px solid var(--lc); box-shadow: 0 0 22px var(--lc), inset 0 0 22px color-mix(in srgb, var(--lc) 60%, transparent); opacity: 0; }
+  .lq-chispa { position: absolute; border-radius: 50%; background: radial-gradient(circle, #fff 0, color-mix(in srgb, var(--lc) 40%, #fff) 42%, transparent 74%); box-shadow: 0 0 8px var(--lc); opacity: 0; }
+  #lqEsc.lq-respira { animation: lqRespira 3.2s ease-in-out infinite; }
+  @keyframes lqRespira { 0%, 100% { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lc) 40%, transparent)); } 50% { filter: drop-shadow(0 0 20px color-mix(in srgb, var(--lc) 85%, transparent)); } }
+  .lq.quieto #lqEsc.lq-respira { animation: none; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--lc) 60%, transparent)); }
+  .lq-pie { position: absolute; left: 10px; right: 10px; top: 344px; text-align: center; }
+  .lq-t { display: block; font: 700 22px/1.2 "Unbounded", "Geist", system-ui, sans-serif; color: #fff; white-space: nowrap; min-width: 0; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .lq-n { display: block; font: 800 44px/1.15 "Poppins", "Geist", system-ui, sans-serif; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; margin-top: 6px; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .lq-n span { font-size: .5909em; color: #b4b0c8; font-weight: 700; }   /* 26/44 */
+  .lq-n b { font-weight: inherit; }
+  .lq-cum { overflow: hidden; position: absolute; left: 0; right: 0; top: 436px; margin: 0 auto; width: max-content; max-width: 340px; padding: 8px 22px; border-radius: 99px; border: 1.5px solid var(--lc); background: color-mix(in srgb, var(--lc) 18%, #0b0a10);
+    font: 800 18px/1.2 "Poppins", "Geist", system-ui, sans-serif; color: #fff; opacity: 0; transform: translateY(20px); transition: opacity .35s, transform .6s cubic-bezier(.2,1.25,.3,1); pointer-events: none; }
+  .lq-cum.si { opacity: 1; transform: none; box-shadow: 0 0 24px color-mix(in srgb, var(--lc) 55%, transparent); }
+  .lq-cum::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.6) 50%, transparent 70%); transform: translateX(-130%); }
+  .lq-cum.si::after { animation: lqBrillo 1.1s .35s ease-out 1; }
+  @keyframes lqBrillo { to { transform: translateX(130%); } }
+  .lq.quieto .lq-cum { transform: none; transition: opacity .15s; box-shadow: none; }
+  .lq.quieto .lq-cum::after { display: none; }
+</style>
+<link rel="stylesheet" href="animaciones.css">   <!-- 10 dic 2026 · 593 tanda 2: animaciones por parte (después del CSS propio) -->
+</head>
+<body>
+  <div id="lienzo">
+  <div class="caja" id="caja"><div class="fila"><div class="tit" id="tit">Meta</div><div class="num" id="num" style="display: inline-block">0 <span>/ 0</span></div></div>
+    <div class="barra"><i id="barra"></i></div>
+    <div class="vs"><div class="vs-med"><svg width="200" height="108" viewBox="0 0 200 108" aria-hidden="true"><defs><linearGradient id="gSemi" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="192" y2="0"><stop offset="0" class="sg1"/><stop offset="1" class="sg2"/></linearGradient></defs>
+        <path class="vs-pista" pathLength="100" d="M 8 100 A 92 92 0 0 1 192 100"/><path class="vs-prog" id="sArco" pathLength="100" d="M 8 100 A 92 92 0 0 1 192 100"/></svg>
+        <div class="vp" id="sPct">0&nbsp;%</div></div>
+      <div class="vs-der"><div class="vt" id="sTit"></div><div class="vn" id="sNum">0</div></div></div>
+    <div class="vr"><div class="vr-cab"><div class="vt" id="rTit"></div><div class="vm" id="rMeta">META 0</div></div>
+      <div class="vr-pista" id="rPista"><div class="vr-fill" id="rFill"><div class="vr-rayas" id="rRayas"></div></div><div class="vr-num vn" id="rNum">0</div></div></div>
+    <div class="vg"><div class="vt" id="gTit"></div><div class="vg-fila" id="gFila"><div class="vg-barra"><i id="gBarra"></i></div><div class="vn" id="gNum">0</div></div></div>
+    <div class="vc"><div class="vc-med"><svg width="200" height="98" viewBox="0 0 200 98" aria-hidden="true"><defs><linearGradient id="gCuad" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="180" y2="0"><stop offset="0" class="cg1"/><stop offset="1" class="cg2"/></linearGradient></defs>
+        <path class="vc-pista" pathLength="100" d="M 20 88 A 80 80 0 0 1 180 88"/><path class="vc-prog" id="cArco" pathLength="100" d="M 20 88 A 80 80 0 0 1 180 88"/></svg>
+        <div class="vc-p" id="cPct">0&nbsp;%</div></div>
+      <div class="vc-n vn" id="cNum">0</div><div class="vc-t" id="cTit"></div></div>
+    <div class="vk"><div class="vk-t" id="kTit"></div>
+      <svg class="vk-aro" viewBox="0 0 260 260" aria-hidden="true"><circle class="vk-pista" cx="130" cy="130" r="120" pathLength="100"/><circle class="vk-prog" id="kArco" cx="130" cy="130" r="120" pathLength="100" transform="rotate(-90 130 130)"/></svg>
+      <div class="vk-c"><div class="vk-n" id="kNum">0</div></div></div>
+    <div class="nm"><div class="nm-fig"><svg class="nm-aro" viewBox="0 0 260 260" aria-hidden="true"><circle class="nm-pista" cx="130" cy="130" r="116" pathLength="100"/><circle class="nm-prog" id="nArco" cx="130" cy="130" r="116" pathLength="100" transform="rotate(-90 130 130)"/></svg>
+        <img class="nm-img" id="nFig" alt="" referrerpolicy="no-referrer" decoding="async"></div>
+      <div class="nm-cuerpo"><div class="nm-t" id="nTit">NUESTRA META</div><div class="nm-n" id="nNum"><b>0</b> <span class="sl">/</span> <span class="ob">0</span></div></div>
+      <div class="nm-barra"><i id="nBarra"></i></div><b class="nm-v" id="nVuelta"></b></div>
+    <div class="lq"><div class="lq-fig" id="lqFig"><div id="lqEsc"><canvas id="lqLienzo" width="320" height="320"></canvas>
+        <div class="lq-dom" id="lqDom"><img id="lqVacia" alt="" crossorigin="anonymous" referrerpolicy="no-referrer"><div id="lqLiq"><canvas id="lqLienzo2"></canvas></div><div id="lqDetBox"><img id="lqDet" alt="" crossorigin="anonymous" referrerpolicy="no-referrer"></div></div>
+        <div id="lqFx"><div id="lqFlash"><i class="lq-banda"></i></div></div></div></div>
+      <div class="lq-pie"><div class="lq-t" id="lqTit">Meta</div><div class="lq-n" id="lqNum"></div></div>
+      <div class="lq-cum" id="lqCum">¡Meta cumplida!</div></div>
+    <div class="s7 s7x" id="s7x"><div class="x-b" id="xB"><div class="x-r" id="xR"><span class="x-ic" id="xIc"></span><span class="x-t" id="xT"></span><span class="x-n" id="xN"></span></div><div class="x-l" id="xL"><i id="xLi"></i></div></div></div>
+    <div class="s7 s7c" id="s7c"><div class="c-fondo"></div><div class="c-bd"></div>
+      <div class="c-h a" id="hA"><span class="c-ic" id="iA"></span><span class="c-t" id="tA"></span><span class="c-n" id="nA"></span><div class="c-bar"><i id="bA"></i></div></div>
+      <i class="c-div"></i>
+      <div class="c-h b" id="hB"><span class="c-ic" id="iB"></span><span class="c-t" id="tB"></span><span class="c-n" id="nB"></span><div class="c-bar"><i id="bB"></i></div></div></div>
+  </div></div>
+<script src="animaciones-texto.js"></script>
+<script>
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const P = new URLSearchParams(location.search);
+  if (SKX_MU && !P.has('tema') && P.has('estilo')) P.set('tema', P.get('estilo'));   // 9 dic 2026 · tarjeta 402: en muestra ?estilo= vale como ?tema= (Meta lo llama «tema»)
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const $ = (id) => document.getElementById(id);
+  // 10 dic 2026 · 593 tanda 2: animaciones por parte (como los pilotos). Partes y qué elemento se anima (varios estilos: lo que no se ve en el estilo elegido no se toca):
+  //  fondo → .caja (la tarjeta) · imagen → #nFig (la figura de «Nuestra meta») · titulo → el título de cada estilo · numero → el número/contador de cada estilo
+  //  barra → la pista de la barra (.barra, .vg-barra, .vr-pista, .nm-barra, .x-l, .c-bar; no el relleno, que ya usa transform para avanzar).
+  // Sin nada elegido no hace nada: el meta se ve y se mueve igual que siempre.
+  const enVista = P.has('vista') || P.has('demo') || !!SKX_MU;
+  const ANIM_NADA = { config() { }, entra() { }, sale() { return Promise.resolve(true); }, limpiar() { }, texto() { }, rehecho() { } };   // si animaciones-texto.js no cargó, el overlay sigue como siempre
+  const ANIM_LETRAS = ['letra-por-letra', 'maquina', 'palabra-por-palabra', 'foco', 'onda', 'onda-color'];
+  // qué animaciones NO se ven en cada parte ahora mismo (el editor las saca de su lista): Brillo donde el elemento ya usa su ::after (pista, «:» del título) o es una imagen;
+  // las de letras donde el texto lleva degradé recortado a las letras (una letra con transform ahí queda invisible)
+  const animNo = (id, els) => {
+    const r = [], css = (e, p) => getComputedStyle(e, p || null);
+    const transp = (e) => { const c = css(e); return c.backgroundImage === 'none' && (c.backgroundColor === 'transparent' || /,\s*0\)$/.test(c.backgroundColor)); };   // sin fondo propio (limpio, texto…): el Brillo cruzaría el vacío
+    if (els.length && (els.every((e) => e.tagName === 'IMG') || els.some((e) => e.id === 'lqFig') /* 10 dic 2026 · 279: la figura del Líquido es un div con canvas: el Brillo cruzaría todo el cuadrado */ || (id === 'fondo' && els.every(transp)) || els.some((e) => { const c = css(e, '::after').content; return c && c !== 'none' && c !== 'normal'; }))) r.push('brillo');
+    if (id !== 'fondo' && id !== 'barra' && els.some((e) => [e].concat(Array.from(e.querySelectorAll('*'))).some((x) => { const c = css(x); return (c.webkitBackgroundClip || c.backgroundClip) === 'text'; }))) ANIM_LETRAS.forEach((x) => r.push(x));
+    return r;
+  };
+  const anim = window.SkxAnim && SkxAnim.montar ? SkxAnim.montar({ partes: [
+    ['fondo', '.caja', 'caja'], ['imagen', '#nFig, #lqFig', 'i'],   // 10 dic 2026 · 279: #lqFig = la figura que se llena (tema Líquido)
+    ['titulo', '#tit, #sTit, #rTit, #gTit, #cTit, #kTit, #nTit, #xT, #tA, #tB, #lqTit', 't'],
+    ['numero', '#num, #sNum, #rNum, #gNum, #cNum, #kNum, #nNum, #xN, #nA, #nB, #lqNum', 't'],
+    ['barra', '.barra, .vg-barra, .vr-pista, .nm-barra, .x-l, .c-bar', 'caja']], vista: enVista, no: animNo }) : ANIM_NADA;
+  let animIniciada = false, temaAnim = '';   // la entrada corre UNA vez, cuando ya llegó la config (si no, en OBS correría antes de saber qué eligió la persona)
+  const animIniciar = () => { if (animIniciada) return; animIniciada = true; anim.entra(); };
+  const animTema = (t) => { if (t === temaAnim) return; temaAnim = t; if (animIniciada) { anim.limpiar(); anim.entra(); } };   // otro estilo = otros elementos: se vuelven a preparar
+  // el texto de la meta se reescribe cada vez que llega un dato (cada 2 s en OBS): si es igual no se toca, así no se cortan las letras ni el brillo; si cambia, se vuelven a preparar
+  const ponerH = (e, html) => { if (e._skxH === html && e.firstChild) return; e._skxH = html; e.innerHTML = html; anim.rehecho('numero'); };
+  const fmt = (n) => Number(n || 0).toLocaleString('es-AR');
+  let antes = null, valorAntes = null, vueltasSon = null;
+  let ULTIMA = null, figFalla = null, actN = null, objN = null, vueltasN = null, tOcultar = 0;   // 25 nov (Ola 7): estado de «Nuestra meta» (declarado arriba: ponerTema corre antes que el resto)
+  // 1.9.57 · tema: de los ajustes de la app (todas las metas iguales), o ?tema= en el link
+  const PACK_LIENZO = { 'pack-tecno': [640, 119], 'pack-energia': [640, 151], 'pack-fantasia': [640, 166], 'pack-neon': [640, 165],
+    linea: [320, 384], franja: [320, 336],
+    nuestra: [320, 412], 'nuestra-aro': [320, 454], 'nuestra-pastilla': [480, 245], 'nuestra-flota': [400, 350],
+    'texto': [1300, 170], 'texto-cifra': [1300, 170], 'texto-contorno': [1300, 170], 'texto-linea': [1300, 170],
+    'tarjeta-broadcast': [700, 290], 'tarjeta-vidrio': [700, 290], 'tarjeta-escenario': [700, 290], limpio: [480, 120],
+    liquido: [360, 500] };   // 10 dic 2026 · 279: tema «Líquido» (figura de 320 + título + número + pastilla).   // 6 dic: los 7 estilos de subs/bits (la tarjeta con 2 metas pasa a 1340 x 290 en ajustarLienzo)
+    // 25 nov (Ola 7): «Nuestra meta»   // 24 nov (Ola 6): los dos estilos cálidos usan el mismo mecanismo (su lienzo propio)
+  const TEMAS = ['clasico', 'neon', 'tiktok', 'oro', 'minimo', 'semicirculo', 'rayada', 'titulo', 'cuadradito', 'pack-tecno', 'pack-energia', 'pack-fantasia', 'pack-neon', 'linea', 'franja', 'nuestra', 'nuestra-aro', 'nuestra-pastilla', 'nuestra-flota', 'texto', 'texto-cifra', 'texto-contorno', 'texto-linea', 'tarjeta-broadcast', 'tarjeta-vidrio', 'tarjeta-escenario', 'limpio', 'liquido', 'barra-fina'];   // 10 dic 2026 · 279: + 'liquido' («Líquido», FREE: no entra en SOLO_PRO) · 6 dic: + los 7 estilos · 9 dic (Ola 8): + 'limpio' («Solo números») de subs/bits (FREE) · 24 nov (Ola 6): + 4 packs y los 2 estilos cálidos · 25 nov (Ola 7): + «Nuestra meta» (FREE: no entran en SOLO_PRO)
+  // 24 nov · fuenteMeta: auto = la de cada tema; el resto cambia la letra del título y del número en todos los temas
+  const FUENTES = { geist: '"Geist", "Segoe UI", sans-serif', unbounded: '"Unbounded", "Geist", sans-serif', lilita: '"Lilita One", "Geist", sans-serif',
+    mono: '"Geist Mono", ui-monospace, Consolas, monospace', impacto: 'Impact, "Arial Black", sans-serif' };
+  // 25 nov · Pro (Chucho: linea y franja son Pro). El servidor ya no deja GUARDARLOS sin Pro; este es el respaldo al DIBUJAR: una config vieja o un link
+  // con ?tema= no muestran un estilo Pro a quien no lo tiene. TEMA_ELEGIDO = lo pedido (link o config); el tema que se dibuja se calcula en ponerTema.
+  // El plan (GET RUTA_PLAN → { pro }) se pide al abrir y cada 60 s, solo en OBS local (ni ?vista ni ?demo ni online). Sin dato (404, error, null) se respeta lo elegido.
+  const RUTA_PLAN = '/pro/estado';
+  const SOLO_PRO = ['linea', 'franja'];
+  let SIN_PRO = false, TEMA_ELEGIDO = null;
+  let ESTILO_META = null, APAGADA = false, PRIMERA_OK = null; const PRIMERA = new Promise((r) => { PRIMERA_OK = r; });   // 9 dic 2026 · tarjeta 220 (fase 1): estilo propio de la meta (meta.estilo) y «meta apagada» (meta.activa === false, solo en OBS)
+  function ponerTema(t) { TEMA_ELEGIDO = t; if (!P.get('tema') && ESTILO_META) t = ESTILO_META; t = TEMAS.includes(t) ? t : 'clasico'; if (SIN_PRO && SOLO_PRO.includes(t)) t = 'clasico'; TEMAS.forEach(x => document.body.classList.toggle('t-' + x, x === t)); ponerClases7(t); LIQ.tema(); if (ULTIMA) { pintarN(ULTIMA); pintar7(ULTIMA); LIQ.pintar(ULTIMA); } ajustarLienzo(); ajustarTextos(); animTema(t); }   // 10 dic 2026 · 593 tanda 2: animTema
+  function ponerFuente(f) {
+    const v = FUENTES[f], b = document.body;
+    b.classList.toggle('con-fuente', !!v);
+    Object.keys(FUENTES).forEach(x => b.classList.toggle('f-' + x, x === f));
+    if (v) { b.style.setProperty('--ft', v); try { document.fonts.load('700 20px ' + v.split(',')[0]).then(ajustarTextos); } catch (e) { } } else b.style.removeProperty('--ft');
+    ajustarTextos();
+  }
+  // textos: el número nunca se abrevia (si no entra, se achica la letra); el título se achica hasta un mínimo y después «…»
+  function fit(el, lim, minPx, med) {
+    if (!el || !el.getClientRects().length) return;
+    const m = med || el;
+    el.style.fontSize = ''; el.classList.remove('corta');
+    let s = parseFloat(getComputedStyle(el).fontSize); const min = minPx || Math.max(12, Math.round(s * .6));
+    const L = () => (typeof lim === 'function' ? lim() : lim);
+    while (m.scrollWidth > L() + .5 && s > min) { s -= 1; el.style.fontSize = s + 'px'; }
+    if (!med && m.scrollWidth > L() + .5) el.classList.add('corta');
+  }
+  // título de hasta 2 líneas: baja de 15 a 13 px y después «…» (line-clamp)
+  function fitTit2(el, minPx) {
+    if (!el || !el.getClientRects().length) return;
+    el.style.fontSize = ''; el.style.webkitLineClamp = 'none';
+    let s = parseFloat(getComputedStyle(el).fontSize);
+    const lh = () => parseFloat(getComputedStyle(el).lineHeight) || s * 1.2;
+    while (el.scrollHeight > lh() * 2 + 1 && s > minPx) { s -= 1; el.style.fontSize = s + 'px'; }
+    el.style.webkitLineClamp = '';
+  }
+  function ajustarTextos() {
+    const fitT = (id, min) => { const e = $(id); fit(e, () => e.clientWidth - (e.querySelector('.lg') ? e.querySelector('.lg').offsetWidth : 0), min, e.querySelector('.tt') || e); };
+    // 27 nov (Ola 8): en «limpio» el número es lo único que hay: usa el ancho (480) menos 20 a cada lado (3 dic: el contorno y el latido no se salen) y puede achicarse hasta 20 px
+    const lim0 = document.body.classList.contains('t-limpio');
+    fit($('num'), () => lim0 ? $('num').parentElement.clientWidth - 40 : $('num').parentElement.clientWidth * .62, lim0 ? 20 : undefined);
+    fit($('tit'), () => $('tit').clientWidth, 14);   // título: nunca bajo 14 px; después «…»
+    fit($('sNum'), () => $('sNum').parentElement.clientWidth); fitT('sTit', 14);
+    fit($('rNum'), () => $('rPista').clientWidth * .6); fitT('rTit', 14);
+    fit($('gNum'), () => $('gFila').clientWidth * .5); fitT('gTit', 16);
+    fit($('cNum'), () => $('cNum').parentElement.clientWidth, 12);   // el número nunca se abrevia: se achica
+    fitTit2($('cTit'), 13);
+    fitK(); fitN(); fit7();
+    fit($('lqNum'), () => $('lqNum').clientWidth, 20); fit($('lqTit'), () => $('lqTit').clientWidth, 14);   // 10 dic 2026 · 279: Líquido: el número nunca se abrevia (se achica); el título baja a 14 px y después «…»
+  }
+  // 24 nov (Ola 6) · linea y franja. Número: nunca se abrevia, se achica. Linea: 1 línea si cabe, si no 2 («742 /» y «1.000») y recién ahí se achica.
+  // Franja: siempre 1 línea y se achica. Etiqueta: baja hasta ~70 % (10 px), después 2 líneas y «…». Todo con offsetWidth/clientWidth (sin la escala del lienzo).
+  function fitK() {
+    const n = $('kNum'), t = $('kTit');
+    if (!n || !n.getClientRects().length) return;
+    const fr = document.body.classList.contains('t-franja'), lim = fr ? 172 : 168;
+    const KFRANJA = .415;   // = el scaleX de .vk-i en franja; el ancho que se ve es offsetWidth × KFRANJA (la transformación no cambia el ancho de layout)
+    const ancho = () => n.offsetWidth * (fr ? KFRANJA : 1);
+    n.style.fontSize = ''; n.classList.remove('dos');
+    let s = parseFloat(getComputedStyle(n).fontSize);
+    // linea: 2 líneas apenas no cabe en 1. franja: achica hasta ~70 % (25 nov, Chucho) y recién si no entra pasa a 2 líneas, ya a su tamaño normal
+    if (!fr && ancho() > lim) n.classList.add('dos');
+    if (fr) {
+      const piso = Math.round(s * .7);
+      while (ancho() > lim && s > piso) { s -= 1; n.style.fontSize = s + 'px'; }
+      if (ancho() > lim) { n.classList.add('dos'); n.style.fontSize = ''; s = parseFloat(getComputedStyle(n).fontSize); }
+    }
+    // en 2 líneas (franja) además tiene que entrar en alto dentro del aro (~104 px de layout)
+    const alto = () => (fr && n.classList.contains('dos') && n.offsetHeight > 104);
+    while ((ancho() > lim || alto()) && s > 12) { s -= 1; n.style.fontSize = s + 'px'; }
+    t.style.fontSize = ''; t.classList.remove('dos');
+    let e = parseFloat(getComputedStyle(t).fontSize);
+    while (t.scrollWidth > t.clientWidth + .5 && e > 10) { e -= 1; t.style.fontSize = e + 'px'; }
+    // 25 nov · nunca partir una palabra: 2 líneas cortando solo en espacios; si una palabra sola no entra, vuelve a 1 línea con «…»
+    if (t.scrollWidth > t.clientWidth + .5) { t.classList.add('dos'); if (t.scrollWidth > t.clientWidth + .5) t.classList.remove('dos'); }
+  }
+  // 25 nov (Ola 7) · «Nuestra meta». Número: nunca se abrevia; baja hasta ~70 %, después 2 líneas («5.000.000 /» y «20.000.000») y recién ahí se achica más.
+  // Título (hasta 40 caracteres): baja hasta ~70 %, después 2 líneas cortando solo en espacios; si una palabra sola no entra, vuelve a 1 línea con «…».
+  // 3 dic · las tres tarjetas (Chucho: «Error», 119.351 / 213.123 en el aro). Primero el título; después el número, con el alto que queda. El número baja hasta ~70 % en una línea; si no entra,
+  // se compara una línea con dos («119.351 /» y «213.123») y va en dos solo si la letra queda al menos un 25 % más grande. En «nuestra» la figura no baja de ~130 px.
+  function fitN() {
+    const n = $('nNum'), t = $('nTit');
+    if (!n || !n.getClientRects().length) return;
+    if (!document.body.classList.contains('t-nuestra-flota')) {
+      const cu = n.parentElement, ec = getComputedStyle(cu), entra = () => n.scrollWidth <= cu.clientWidth + .5;
+      t.style.fontSize = ''; t.classList.remove('dos');
+      let e = parseFloat(getComputedStyle(t).fontSize); const pisoT = Math.max(11, Math.round(e * .7));
+      const k = cu.offsetWidth / cu.getBoundingClientRect().width, ancho = () => { t.style.width = 'max-content'; const w = t.getBoundingClientRect().width * k; t.style.width = ''; return w; };   // con decimales: scrollWidth redondea y salía «META DE REGAL…»
+      while (ancho() > t.clientWidth && e > pisoT) { e -= 1; t.style.fontSize = e + 'px'; }
+      if (ancho() > t.clientWidth) {   // dos líneas: baja hasta que entre entero; una palabra más ancha que la tarjeta vuelve a una línea con «…»
+        t.classList.add('dos'); t.style.fontSize = ''; e = parseFloat(getComputedStyle(t).fontSize);
+        const sobraT = () => t.scrollWidth > t.clientWidth || t.scrollHeight > parseFloat(getComputedStyle(t).lineHeight) * 2.6;
+        while (sobraT() && e > pisoT) { e -= 1; t.style.fontSize = e + 'px'; }
+        if (t.scrollWidth > t.clientWidth) { t.classList.remove('dos'); t.style.fontSize = ''; }
+      }
+      const alto = document.body.classList.contains('t-nuestra') && !$('caja').classList.contains('cumplida') ? 178 : cu.clientHeight - parseFloat(ec.paddingTop) - parseFloat(ec.paddingBottom);
+      const aire = document.body.classList.contains('t-nuestra-pastilla') ? .35 : 0;   // a lo ancho, dos líneas no se pegan a la barra
+      const cabe = () => entra() && t.offsetHeight + parseFloat(getComputedStyle(t).marginBottom) + n.offsetHeight + (n.classList.contains('dos') ? parseFloat(getComputedStyle(n).fontSize) * aire : 0) <= alto + 1;
+      const medir = (dos) => { n.style.fontSize = ''; n.classList.toggle('dos', dos); let s = parseFloat(getComputedStyle(n).fontSize); while (!cabe() && s > 12) { s -= 1; n.style.fontSize = s + 'px'; } return s; };
+      const b = n.querySelector('b'), real = b && b.textContent;   // una o dos líneas se decide con la cifra más ancha (el 4): si no, saltaba de 1.999 a 2.000 y de vuelta en 2.001
+      if (b) b.textContent = real.replace(/\d/g, '4');
+      n.style.fontSize = ''; n.classList.remove('dos');
+      const s0 = parseFloat(getComputedStyle(n).fontSize), s1 = medir(false), dos = s1 < Math.round(s0 * .7) && medir(true) >= s1 * 1.25;
+      if (b) b.textContent = real;
+      medir(dos);
+      return;
+    }
+    const cu = n.parentElement, lim = () => cu.clientWidth, alto = () => document.body.classList.contains('t-nuestra-pastilla') && cu.scrollHeight > cu.clientHeight + 1;
+    n.style.fontSize = ''; n.classList.remove('dos');
+    let s = parseFloat(getComputedStyle(n).fontSize); const piso = document.body.classList.contains('t-nuestra-flota') ? 12 : Math.round(s * .7);   // 2 dic · «Regalo flotante»: siempre en una línea
+    while (n.scrollWidth > lim() + .5 && s > piso) { s -= 1; n.style.fontSize = s + 'px'; }
+    if (n.scrollWidth > lim() + .5) { n.classList.add('dos'); n.style.fontSize = ''; s = parseFloat(getComputedStyle(n).fontSize); }
+    while ((n.scrollWidth > lim() + .5 || alto()) && s > 12) { s -= 1; n.style.fontSize = s + 'px'; }
+    t.style.fontSize = ''; t.classList.remove('dos');
+    let e = parseFloat(getComputedStyle(t).fontSize); const pisoT = Math.max(11, Math.round(e * .7));
+    while (t.scrollWidth > t.clientWidth + .5 && e > pisoT) { e -= 1; t.style.fontSize = e + 'px'; }
+    if (t.scrollWidth > t.clientWidth + .5) { t.classList.add('dos'); t.style.fontSize = ''; if (t.scrollWidth > t.clientWidth + .5) t.classList.remove('dos'); }
+  }
+  const esNuestra = () => /\bt-nuestra/.test(document.body.className);
+  // La imagen de un regalo viene de TikTok: solo https, siempre en <img> (nunca HTML), sin mandar el referer, y si falla vuelve a Papoi.
+  const imagenRegalo = (m) => (m.tipo === 'regalo' && typeof m.regaloImagen === 'string' && /^https:\/\//i.test(m.regaloImagen) && m.regaloImagen !== figFalla) ? m.regaloImagen : null;
+  // 9 dic 2026 · tarjeta 510: la imagen propia (meta.imagen, de «Tus imágenes») va EN LUGAR de Papoi y gana sobre la del regalo. Misma validación: https y 500 caracteres como máximo; mismo <img> sin referer y mismo figFalla.
+  const imagenPropia = (m) => (typeof m.imagen === 'string' && m.imagen.length <= 500 && /^https:\/\//i.test(m.imagen) && m.imagen !== figFalla) ? m.imagen : null;
+  $('nFig').addEventListener('error', () => { const f = $('nFig'), s = f.getAttribute('src'); if (s && !/^img\//.test(s)) { figFalla = s; f.classList.remove('propia'); f.src = 'img/papoi-caras/' + ($('caja').classList.contains('cumplida') ? 'estrellas' : 'feliz') + '.webp'; } });   // 9 dic 2026 · tarjeta 510: si ya está cumplida, vuelve a Papoi con estrellas
+  function pintarN(m) {
+    if (!esNuestra()) return;
+    const t = $('nTit'), n = $('nNum'), caja = $('caja');
+    if (!m) { ponerTit2(t, 'Esta meta ya no existe'); n.textContent = ''; $('nFig').style.visibility = 'hidden'; fitN(); return; }
+    $('nFig').style.visibility = '';
+    const ob = Number(m.objetivo) || 0, ac = Math.min(Number(m.actual) || 0, ob * 10), pr = ob > 0 ? Math.min(1, (Number(m.actual) || 0) / ob) : 0, ok = ob > 0 && m.actual >= ob;
+    ponerTit2(t, ok ? (String(m.txok || '').replace(/[<>]/g, '').trim().slice(0, 40) || '¡Meta cumplida!') : (String(m.titulo || '').trim().slice(0, 40) || 'NUESTRA META'));   // 16 dic 2026 · #652: texto propio al cumplir
+    const html = htmlNumN(m, ac, ob, ok);   // 10 dic 2026 · tarjeta 601: sin ajustes da el mismo texto de siempre («640 / 1.000»)
+    opcionesN(m, ok);
+    ponerH(n, html);   // 10 dic 2026 · 593 tanda 2: solo si cambió (antes: innerHTML !== html)
+    $('nBarra').style.transform = 'scaleX(' + pr + ')';
+    $('nArco').style.strokeDashoffset = 100 - pr * 100; $('nArco').style.opacity = pr > 0 ? 1 : 0;
+    // figura: la imagen del regalo, o Papoi (con estrellas mientras dura el festejo)
+    const f = $('nFig'), propia = imagenPropia(m), src = propia || imagenRegalo(m) || ('img/papoi-caras/' + (ok ? 'estrellas' : 'feliz') + '.webp');
+    f.classList.toggle('propia', !!propia);   // 9 dic 2026 · tarjeta 510
+    if (f.getAttribute('src') !== src) f.src = src;
+    const v = Math.max(0, parseInt(m.vueltas, 10) || 0), chip = $('nVuelta');
+    chip.classList.toggle('on', v > 0); if (v > 0) chip.textContent = '×' + v;
+    // el nuevo objetivo (aumentar, duplicar o reiniciar) entra con una transición corta
+    if ((objN !== null && ob !== objN) || (vueltasN !== null && v > vueltasN)) { n.classList.remove('sube', 'nm-entra'); void n.offsetWidth; n.classList.add('nm-entra'); }
+    else if (actN !== null && m.actual > actN) { n.classList.remove('sube', 'nm-entra'); void n.offsetWidth; n.classList.add('sube'); }
+    actN = m.actual; objN = ob; vueltasN = v;
+    // alCumplir:'ocultar': se esconde 5 s después del festejo (si ya pasaron, de una); al dejar de estar cumplida vuelve
+    clearTimeout(tOcultar);
+    if (m.alCumplir === 'ocultar' && ok) {
+      const pasado = m.cumplida ? Date.now() - Number(m.cumplida) : 0, resto = Math.max(0, 5000 - Math.max(0, pasado));
+      if (resto <= 0) caja.classList.add('nm-oculta'); else tOcultar = setTimeout(() => caja.classList.add('nm-oculta'), resto);
+    } else caja.classList.remove('nm-oculta');
+  }
+  const esLiq = () => document.body.classList.contains('t-liquido');   // 10 dic 2026 · 279
+  // ===== 10 dic 2026 · 279: tema «Líquido» (portado de la maqueta aprobada meta-liquido.html) =====
+  // La imagen de la meta empieza vacía y se llena de líquido a medida que avanza: nivel = el mismo progreso que ya calcula el overlay (actual / objetivo, tope 1).
+  // Imagen: la propia (meta.imagen) o la del regalo, como «Nuestra meta»; sin ninguna, un corazón blanco de fábrica. Color: colorMeta / ?color= (--m2 de ponerColor; sin color, #9500FF).
+  // Letra: fuenteMeta (.con-fuente). PNG (y cualquier imagen sin CORS) se dibujan en canvas; GIF/WebP con CORS van en <img> + mask-image para que se animen.
+  // «Menos movimiento»: ?quieta, prefers-reduced-motion y la galería (?muestra, que no admite bucles). El bucle se pausa con la pestaña oculta y con body.oculto (OBS).
+  const LIQ = (function () {
+    /*INICIO-PURO*/
+    // Lógica sin DOM, para probarla en node.
+    function limitar(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function salidaCubica(p) { p = limitar(p); return 1 - Math.pow(1 - p, 3); }
+    function hexARgb(h) { h = h.replace('#', ''); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+    // f>0 mezcla con blanco, f<0 con negro.
+    function mezclar(hex, f) {
+      var c = hexARgb(hex), o = f >= 0 ? 255 : 0, k = Math.abs(f);
+      return 'rgb(' + c.map(function (v) { return Math.round(v + (o - v) * k); }).join(',') + ')';
+    }
+    // Cuadro donde cabe la imagen (sin deformarla) dentro de un lienzo cuadrado.
+    function ajustarImagen(w, h, lado, margen) {
+      var area = lado - margen * 2, s = Math.min(area / w, area / h);
+      return { x: (lado - w * s) / 2, y: (lado - h * s) / 2, w: w * s, h: h * s };
+    }
+    // Valor del tramo animado en el instante ahora.
+    function valorTramo(tr, ahora) {
+      if (!tr) return null;
+      var p = limitar((ahora - tr.t0) / tr.dur);
+      return tr.desde + (tr.hasta - tr.desde) * salidaCubica(p);
+    }
+    // Altura de la superficie: debajo del borde inferior en 0 y por encima del borde superior en 1, para que las olas nunca dejen un hueco ni una raya al vaciar o llenar.
+    function alturaSuperficie(nivel, y, alto, pad) { return y + alto + pad - limitar(nivel) * (alto + pad * 2); }
+    // Progreso de la meta (0 a 1): el mismo cálculo que el resto de los temas (actual / objetivo, sin pasar de 1; sin objetivo, 0).
+    function nivelDe(actual, objetivo) { var o = Number(objetivo) || 0, a = Number(actual) || 0; return o > 0 ? limitar(a / o) : 0; }
+    // Dirección para url("…") de CSS: sin comillas, barras ni saltos de línea que la rompan.
+    function cssUrl(s) { return 'url("' + String(s).replace(/["\\\n\r]/g, function (c) { return encodeURIComponent(c); }) + '")'; }
+    // PNG, JPG y SVG no se animan: van al canvas. El resto (gif, webp o sin extensión) se prueba como <img> + máscara.
+    function esEstatica(src) { return /^data:image\/(png|jpe?g|svg)/i.test(src) || /\.(png|jpe?g|svg|avif)(\?|#|$)/i.test(src); }
+    /*FIN-PURO*/
+
+    const LADO = 320, MARGEN = 14, META_ANIM = 700;
+    const CORAZON = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="400" height="400"><path fill="#ffffff" d="M50 90C20 68 7 50 7 32 7 18 18 8 31 8c8 0 15 4 19 11 4-7 11-11 19-11 13 0 24 10 24 24 0 18-13 36-43 58z"/></svg>');
+    const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    const quieto = () => mq.matches || P.has('quieta') || !!SKX_MU;
+    const lq = document.querySelector('.lq'), escena = $('lqEsc'), lienzo = $('lqLienzo'), ctx = lienzo.getContext('2d'), fx = $('lqFx'), flash = $('lqFlash');
+    const vacia = $('lqVacia'), det = $('lqDet'), detbox = $('lqDetBox'), lienzo2 = $('lqLienzo2'), ctx2 = lienzo2.getContext('2d'), elCum = $('lqCum');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    lienzo.width = LADO * dpr; lienzo.height = LADO * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lienzo2.width = LADO * dpr; lienzo2.height = LADO * dpr; ctx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const crearCapa = () => { const c = document.createElement('canvas'); c.width = LADO * dpr; c.height = LADO * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, x }; };
+    const capaLiq = crearCapa(), capaBorde = crearCapa();
+    let tema = '#9500FF', img = null, caja = null, bordeListo = false, modoDom = false, srcActual = null, corazonListo = false;
+    let nivel = 0, tramo = null, fundido = null, cumplida = false, primera = true, actAntes = null, estaba = false, chap = null, avisoTimer = 0, secuencia = [], raf = 0;
+    const corazon = new Image();
+    corazon.onload = () => { corazonListo = true; if (srcActual === '') usarImagen(corazon, CORAZON, false); };
+    corazon.src = CORAZON;
+
+    function usarImagen(i, src, dom) {
+      img = i; caja = ajustarImagen(i.naturalWidth || i.width || 300, i.naturalHeight || i.height || 300, LADO, MARGEN);
+      bordeListo = false; modoDom = !!dom;
+      escena.style.setProperty('--mi', cssUrl(src));   // la forma de la imagen sirve de máscara para el destello (y para el líquido en modo GIF)
+      escena.classList.toggle('dom', modoDom); lienzo.style.display = modoDom ? 'none' : 'block';
+      if (modoDom) { vacia.src = src; det.src = src; }
+      pedir();
+    }
+    // Primero con CORS (así sirve la máscara de un GIF/WebP animado); si el servidor no lo da, sin CORS y solo en el canvas (primer cuadro). Si tampoco carga, vuelve al corazón.
+    function cargar(src) {
+      const j = new Image(); j.referrerPolicy = 'no-referrer'; j.crossOrigin = 'anonymous';
+      j.onload = () => { if (srcActual === src) usarImagen(j, src, !esEstatica(src)); };
+      j.onerror = () => {
+        const k = new Image(); k.referrerPolicy = 'no-referrer';
+        k.onload = () => { if (srcActual === src) usarImagen(k, src, false); };
+        k.onerror = () => { figFalla = src; if (srcActual === src) { srcActual = ''; if (corazonListo) usarImagen(corazon, CORAZON, false); } };
+        k.src = src;
+      };
+      j.src = src;
+    }
+    function elegirImagen(m) {
+      const src = imagenPropia(m) || imagenRegalo(m) || '';
+      if (src === srcActual) return;
+      srcActual = src;
+      if (!src) { if (corazonListo) usarImagen(corazon, CORAZON, false); return; }
+      cargar(src);
+    }
+
+    // Borde suave del color del tema: solo el resplandor de la silueta, sin rellenar el interior.
+    function armarBorde() {
+      const x = capaBorde.x; x.clearRect(0, 0, LADO, LADO);
+      x.save(); x.shadowColor = tema; x.shadowBlur = 9; x.shadowOffsetX = LADO * 3 * dpr;
+      for (let k = 0; k < 2; k++) x.drawImage(img, caja.x - LADO * 3, caja.y, caja.w, caja.h);
+      x.restore();
+      x.globalCompositeOperation = 'destination-out'; x.drawImage(img, caja.x, caja.y, caja.w, caja.h);
+      x.globalCompositeOperation = 'source-over';
+      bordeListo = true;
+    }
+    // Burbujas que suben dentro del líquido (sin estado: la posición sale del reloj) y chapoteo de la ola al llegar a la meta.
+    const BURB = []; (function () { const R = [.12, .31, .52, .7, .86, .22, .6, .42]; for (let i = 0; i < 8; i++) BURB.push({ x: .14 + R[i] * .72, r: 1.7 + ((i * 37) % 17) / 10, v: .02 + ((i * 13) % 9) / 400, o: ((i * 29) % 10) / 10 }); })();
+    function chapoteo(t) { if (!chap) return 0; const p = limitar((t - chap.t0) / 1200); if (p >= 1) { chap = null; return 0; } return Math.pow(1 - p, 2); }
+    // Dibuja el líquido de un nivel en la capa. Con sinRecorte (modo GIF) no lo recorta con la imagen: lo recorta el CSS (mask-image).
+    function dibujarLiquido(x, niv, t, quietoYa, sinRecorte) {
+      x.clearRect(0, 0, LADO, LADO);
+      const sa = quietoYa ? 1 : 1 + chapoteo(t) * 1.8;   // al llegar a la meta las olas salpican y se calman
+      const y0 = alturaSuperficie(niv, caja.y, caja.h, 9), paso = 4;
+      function curva(amp, lon, fase, arco) {
+        x.beginPath(); x.moveTo(0, LADO);
+        for (let xx = 0; xx <= LADO; xx += paso) {
+          const ya = quietoYa ? y0 + arco * Math.pow((xx - LADO / 2) / (LADO / 2), 2) : y0 + amp * sa * Math.sin(xx * 2 * Math.PI / lon + fase);
+          x.lineTo(xx, ya);
+        }
+        x.lineTo(LADO, LADO); x.closePath();
+      }
+      // Ola de atrás: más clara y transparente, va hacia un lado.
+      curva(7, 190, t * 0.0013, 3);
+      x.fillStyle = mezclar(tema, 0.35); x.globalAlpha = 0.42; x.fill(); x.globalAlpha = 1;
+      // Ola de adelante: va en sentido contrario, con brillo suave arriba.
+      curva(5, 125, -t * 0.0019 + 1.7, 5);
+      const g = x.createLinearGradient(0, y0 - 8, 0, y0 + 90);
+      g.addColorStop(0, mezclar(tema, 0.4)); g.addColorStop(0.18, tema); g.addColorStop(1, mezclar(tema, -0.45));
+      x.fillStyle = g; x.fill();
+      // Burbujas (no con «menos movimiento»): suben por el líquido y se pierden al llegar a la superficie.
+      if (!quietoYa && niv > 0.06) {
+        const fondo = caja.y + caja.h, prof = fondo - y0;
+        if (prof > 26) for (let i = 0; i < BURB.length; i++) {
+          const b = BURB[i], yy = fondo - ((t * b.v + b.o * prof) % prof);
+          if (yy < y0 + 8) continue;
+          const bx = caja.x + b.x * caja.w + Math.sin(t * 0.0021 + b.o * 9) * 4;
+          x.beginPath(); x.arc(bx, yy, b.r, 0, 6.2832); x.fillStyle = 'rgba(255,255,255,' + (0.16 + 0.12 * b.o).toFixed(2) + ')'; x.fill();
+          x.lineWidth = 1; x.strokeStyle = 'rgba(255,255,255,.42)'; x.stroke();
+          x.beginPath(); x.arc(bx - b.r * 0.3, yy - b.r * 0.3, b.r * 0.28, 0, 6.2832); x.fillStyle = 'rgba(255,255,255,.7)'; x.fill();
+        }
+      }
+      if (sinRecorte) return;
+      // Recorte con la forma de la imagen (sirve con cualquier PNG con transparencia).
+      x.globalCompositeOperation = 'destination-in';
+      x.drawImage(img, caja.x, caja.y, caja.w, caja.h);
+      // Una imagen propia (mascota, regalo…) quedaría como silueta lisa al 100 %: se le devuelve el detalle dibujándola encima con media opacidad (el corazón blanco de fábrica queda como está).
+      if (img !== corazon) { x.globalCompositeOperation = 'source-atop'; x.globalAlpha = 0.55; x.drawImage(img, caja.x, caja.y, caja.w, caja.h); x.globalAlpha = 1; }
+      x.globalCompositeOperation = 'source-over';
+    }
+    // Modo GIF: la imagen a color solo se ve por debajo de la ola (mismo cálculo que la ola de adelante).
+    function recorteDetalle(niv, t, quietoYa) {
+      const y0 = alturaSuperficie(niv, caja.y, caja.h, 9), sa = quietoYa ? 1 : 1 + chapoteo(t) * 1.8, fase = -t * 0.0019 + 1.7, pts = [];
+      const yy = (x) => quietoYa ? y0 + 5 * Math.pow((x - LADO / 2) / (LADO / 2), 2) : y0 + 5 * sa * Math.sin(x * 2 * Math.PI / 125 + fase);
+      for (let xx = 14; xx < 306; xx += 8) pts.push((xx - 14) + 'px ' + (yy(xx) - 14).toFixed(1) + 'px');
+      pts.push('292px ' + (yy(306) - 14).toFixed(1) + 'px', '292px 600px', '0px 600px');
+      detbox.style.clipPath = 'polygon(' + pts.join(',') + ')';
+    }
+    function dibujar(t) {
+      if (!img || !caja) return;
+      const quietoYa = quieto(), niv = limitar(nivel);
+      if (modoDom) { dibujarLiquido(ctx2, niv, t, quietoYa, true); recorteDetalle(niv, t, quietoYa); return; }
+      ctx.clearRect(0, 0, LADO, LADO);
+      if (!bordeListo) armarBorde();
+      ctx.globalAlpha = 0.9; ctx.drawImage(capaBorde.c, 0, 0, LADO, LADO);
+      ctx.globalAlpha = 0.18; ctx.drawImage(img, caja.x, caja.y, caja.w, caja.h);   // imagen «vacía», apagada
+      ctx.globalAlpha = 1;
+      if (quietoYa && fundido) {
+        // Menos movimiento: el nivel cambia con un fundido corto entre el valor viejo y el nuevo.
+        const k = limitar((t - fundido.t0) / 200);
+        dibujarLiquido(capaLiq.x, fundido.desde, t, true); ctx.globalAlpha = 1 - k; ctx.drawImage(capaLiq.c, 0, 0, LADO, LADO);
+        dibujarLiquido(capaLiq.x, fundido.hasta, t, true); ctx.globalAlpha = k; ctx.drawImage(capaLiq.c, 0, 0, LADO, LADO);
+        ctx.globalAlpha = 1;
+      } else {
+        dibujarLiquido(capaLiq.x, niv, t, quietoYa);
+        ctx.drawImage(capaLiq.c, 0, 0, LADO, LADO);
+      }
+    }
+
+    // ---- bucle: se pausa si la pestaña no se ve (o OBS la apagó); en «menos movimiento» solo corre mientras algo cambia
+    const oculto = () => document.hidden || !!(window.__skxOculto && window.__skxOculto());
+    const necesitaFrames = (t) => !quieto() || !!tramo || !!(fundido && t - fundido.t0 < 260);
+    function cuadro(t) {
+      raf = 0;
+      if (!esLiq()) return;
+      const v = valorTramo(tramo, t);
+      if (v !== null) {
+        nivel = v;
+        if (t - tramo.t0 >= tramo.dur) { nivel = tramo.hasta; const ok = tramo.ok; tramo = null; alTerminar(ok); }
+      }
+      dibujar(t);
+      if (!oculto() && necesitaFrames(t)) raf = requestAnimationFrame(cuadro);
+    }
+    function pedir() { if (!raf && !oculto() && esLiq()) raf = requestAnimationFrame(cuadro); }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } } else pedir(); });
+    addEventListener('skx-oculto', (e) => { if (e.detail) { if (raf) { cancelAnimationFrame(raf); raf = 0; } } else pedir(); });
+
+    // «¡Meta cumplida!» (~2,5 s): ola que salpica, pop de la imagen, destello fuerte, 2 aros de luz, chispas que suben, el número late y la pastilla sube con brillo; después queda un glow que respira.
+    // Con «menos movimiento» solo aparece la pastilla (fundido corto).
+    function en(ms, fn) { secuencia.push(setTimeout(fn, ms)); }
+    function chispas() {
+      for (let k = 0; k < 16; k++) en(150 + Math.random() * 850, () => {
+        const d = document.createElement('i'), s = 4 + Math.random() * 6, x0 = 40 + Math.random() * 240, y0 = 150 + Math.random() * 150;
+        d.className = 'lq-chispa'; d.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px;width:' + s + 'px;height:' + s + 'px'; fx.appendChild(d);
+        const dur = 1300 + Math.random() * 900, dx = (Math.random() - .5) * 50;
+        const an = d.animate([{ opacity: 0, transform: 'translate(0,0) scale(.4)' }, { opacity: 1, transform: 'translate(' + dx / 3 + 'px,-30px) scale(1)', offset: .2 }, { opacity: 0, transform: 'translate(' + dx + 'px,-' + (70 + Math.random() * 80) + 'px) scale(.7)' }], { duration: dur, easing: 'ease-out' });
+        an.onfinish = () => d.remove();
+      });
+    }
+    function celebrar() {
+      elCum.classList.add('si');
+      clearTimeout(avisoTimer); avisoTimer = setTimeout(() => elCum.classList.remove('si'), 4500);
+      if (quieto()) { escena.classList.add('lq-respira'); return; }
+      chap = { t0: performance.now() };
+      escena.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: .32 }, { transform: 'scale(1)', offset: .66 }, { transform: 'scale(1)' }], { duration: 760, easing: 'ease-out' });
+      en(120, () => {
+        flash.style.opacity = 1;
+        const an = flash.firstElementChild.animate([{ transform: 'translateX(-130%) skewX(-16deg)' }, { transform: 'translateX(260%) skewX(-16deg)' }], { duration: 950, easing: 'cubic-bezier(.45,0,.25,1)' });
+        an.onfinish = () => { flash.style.opacity = 0; };
+      });
+      [160, 430].forEach((ms) => en(ms, () => {
+        const a = document.createElement('i'); a.className = 'lq-aro'; fx.appendChild(a);
+        const an = a.animate([{ opacity: .95, transform: 'scale(.35)' }, { opacity: 0, transform: 'scale(1.9)' }], { duration: 1150, easing: 'cubic-bezier(.2,.7,.3,1)' });
+        an.onfinish = () => a.remove();
+      }));
+      chispas();
+      en(420, () => { $('lqNum').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: .35 }, { transform: 'scale(1)' }], { duration: 560, easing: 'ease-out' }); });
+      en(2300, () => escena.classList.add('lq-respira'));
+    }
+    function alTerminar(ok) { if (ok && !cumplida) { cumplida = true; celebrar(); } }
+    function detenerFestejo() {
+      cumplida = false; elCum.classList.remove('si'); clearTimeout(avisoTimer);
+      secuencia.forEach(clearTimeout); secuencia = []; escena.classList.remove('lq-respira'); chap = null;
+    }
+    // hasta = nivel (0 a 1) al que va el líquido; ok = la meta está cumplida
+    function irA(hasta, ok) {
+      const ahora = performance.now();
+      let dur = META_ANIM;
+      if (primera) {   // al abrirse (o al elegir el tema) parte vacía y se llena sola; si ya estaba cumplida no festeja: queda llena y respirando
+        primera = false; nivel = 0; cumplida = ok; dur = 1100;
+        if (ok) escena.classList.add('lq-respira');
+      }
+      if (!ok) detenerFestejo();
+      const desde = tramo ? valorTramo(tramo, ahora) : nivel;
+      if (tramo && tramo.hasta === hasta) { tramo.ok = ok; pedir(); return; }   // la misma lectura de siempre (cada 2 s): no se reinicia el tramo
+      if (hasta === desde && !tramo) { pedir(); return; }
+      if (quieto()) {
+        // Sin movimiento: el nivel salta con un fundido corto.
+        fundido = { t0: ahora, desde, hasta }; tramo = null; nivel = hasta; alTerminar(ok);
+      } else {
+        fundido = null; tramo = { t0: ahora, dur, desde, hasta, ok };
+      }
+      pedir();
+    }
+
+    function pintar(m) {
+      if (!esLiq()) return;
+      const T = $('lqTit'), N = $('lqNum');
+      if (!m) { ponerTit2(T, 'Esta meta ya no existe'); N.textContent = ''; $('lqFig').style.visibility = 'hidden'; return; }
+      $('lqFig').style.visibility = '';
+      const obj = Number(m.objetivo) || 0, act = Math.max(0, Number(m.actual) || 0), ok = obj > 0 && act >= obj;
+      ponerTit2(T, String(m.titulo || '').trim().slice(0, 40) || 'Meta');
+      ponerH(N, '<b>' + fmt(obj ? Math.min(act, obj * 10) : act) + '</b>' + (obj ? ' <span>/ ' + fmt(obj) + '</span>' : ''));
+      if (actAntes !== null && act > actAntes) { N.classList.remove('sube'); void N.offsetWidth; N.classList.add('sube'); }
+      actAntes = act;
+      elegirImagen(m);
+      irA(nivelDe(act, obj), ok);
+    }
+    function aplicarQuieto() { lq.classList.toggle('quieto', quieto()); pedir(); }
+    if (mq.addEventListener) mq.addEventListener('change', aplicarQuieto);
+    // el color del líquido: el de colorMeta (--m2, el más saturado de cada color de ponerColor); sin color elegido, #9500FF
+    function color() {
+      const v = document.body.classList.contains('con-color') ? document.body.style.getPropertyValue('--m2').trim() : '';
+      tema = /^#[0-9a-f]{6}$/i.test(v) ? v : '#9500FF';
+      lq.style.setProperty('--lc', tema); bordeListo = false; pedir();
+    }
+    // al entrar al tema parte vacío y se llena; al salir se frenan el bucle y el festejo (ponerTema corre cada 5 s: solo se hace algo si el tema cambió)
+    function temaCambio() {
+      const ahora = esLiq(); if (ahora === estaba) return; estaba = ahora;
+      if (ahora) { primera = true; actAntes = null; tramo = null; fundido = null; aplicarQuieto(); color(); }
+      else { if (raf) { cancelAnimationFrame(raf); raf = 0; } detenerFestejo(); tramo = null; fundido = null; }
+    }
+    aplicarQuieto(); color();
+    return { pintar, color, tema: temaCambio };
+  })();
+  // ===== 6 dic · 7 estilos nuevos de Meta (subs / bits): ver el CSS «7 estilos nuevos». Una sola estructura por familia: renglón de texto (x) y tarjeta de 1-2 metas (c). =====
+  const T7 = { 'texto': 'x', 'texto-cifra': 'x', 'texto-contorno': 'x', 'texto-linea': 'x', 'tarjeta-broadcast': 'c', 'tarjeta-vidrio': 'c', 'tarjeta-escenario': 'c' };
+  let META_B = null;   // la segunda meta de la tarjeta (metaB de la meta o ?mb=); null = una sola mitad
+  function ponerClases7(t) { const k = T7[t], b = document.body; b.classList.toggle('t7', !!k); b.classList.toggle('t7x', k === 'x'); b.classList.toggle('t7c', k === 'c'); }
+  const esT7 = () => document.body.classList.contains('t7');
+  const esTarjeta7 = () => document.body.classList.contains('t7c');
+  const tieneB7 = () => esTarjeta7() && !!META_B;
+  function ponerB(m) { const antes = tieneB7(); META_B = m || null; if (antes !== tieneB7()) ajustarLienzo(); }
+  // íconos monocromos (el color sale del CSS): estrella para subs, gema para bits; otros tipos, el ícono de siempre
+  const SVG_ESTRELLA = '<svg class="i7" viewBox="-4 -4 103.1 98.5" aria-hidden="true"><polygon class="st" points="47.5,0 61.1,31.4 95.1,34.5 69.4,57.1 76.9,90.5 47.5,73 18.2,90.5 25.7,57.1 0,34.5 34,31.4"/></svg>';
+  const SVG_GEMA_A = '<svg class="i7 gA" viewBox="-4 -4 108 86" aria-hidden="true"><path class="f" d="M17.5 1H82.5L100 26L50 77L0 26Z"/><path class="ln" d="M0 26H100M36 1L27 26M64 1L72 26M27 26L50 77M72 26L50 77"/></svg>';
+  const SVG_GEMA_C = '<svg class="i7 gC" viewBox="0 0 72 82" aria-hidden="true"><path class="b" d="M20 0H52L72 29L36 82L0 29Z"/><path class="l1" d="M20 0H52L46 29H26Z"/><path class="l2" d="M20 0L26 29H0ZM52 0L72 29H46Z"/><path class="l3" d="M0 29H26L36 82Z"/><path class="d1" d="M46 29H72L36 82Z"/></svg>';
+  function ico7(tipo, ctx) {
+    if (tipo === 'subs') return SVG_ESTRELLA;
+    if (tipo === 'bits') return ctx === 'c' ? SVG_GEMA_C : SVG_GEMA_A;
+    return ico(tipo);
+  }
+  const FUENTES7 = { Pop: '"Poppins", "Geist", sans-serif', Gst: '"Geist", "Segoe UI", sans-serif', Unb: '"Unbounded", "Geist", sans-serif' };
+  const colorOk7 = (v) => typeof v === 'string' && v.trim() !== '' && typeof CSS !== 'undefined' && CSS.supports('color', v.trim());
+  // ajustes POR META (apartado Metas): ct/cn colores, bt/bn brillo, tz/tzc trazo, fn letra. Sin ellos no se toca nada (queda lo de fábrica del tema).
+  function ajustes7(el, m) {
+    m = m || {}; const st = el.style, p = (k, v) => { if (v === null) st.removeProperty(k); else st.setProperty(k, v); };
+    p('--tc', colorOk7(m.ct) ? m.ct.trim() : null); p('--nc', colorOk7(m.cn) ? m.cn.trim() : null);
+    p('--tsh', m.bt === true ? '0 0 10px var(--tc), 0 0 22px var(--tc)' : m.bt === false ? 'none' : null);
+    p('--nsh', m.bn === true ? '0 0 10px var(--nc), 0 0 22px var(--nc)' : m.bn === false ? 'none' : null);
+    p('--tzw', m.tz === 'fino' ? '2px' : m.tz === 'grueso' ? '4.5px' : null); p('--tzc', colorOk7(m.tzc) ? m.tzc.trim() : null);
+    st.fontFamily = FUENTES7[m.fn] || '';
+  }
+  // 10 dic 2026 · tarjeta 601 · opciones de «Más opciones» en los 4 estilos «Con imagen». Llegan por la meta (motor, postMessage {metas} o ?vista con parámetros) y se aplican en cada pintarN():
+  // ct/cn colores · fn letra · bt/bn brillo · tz/tzc contorno · sinfondo/cf fondo (no en nuestra-flota) · modo 'falta' · antes/despues. Sin ellas se quitan todas las clases y variables: queda lo de fábrica.
+  // El tamaño (tam) NO se aplica acá: lo simula la pantalla de Metas en su vista previa y en OBS el lienzo ya llena la fuente (ver el informe de la tarjeta 601).
+  const contornoN = (r, k, u, c) => { const o = []; for (let i = 0; i < k; i++) { const a = 2 * Math.PI * i / k; o.push((Math.cos(a) * r).toFixed(2) + u + ' ' + (Math.sin(a) * r).toFixed(2) + u + ' 0 ' + c); } return o; };
+  function planN(m, ok) {   // qué muestra el número: cumplida = lo de siempre (sin «falta» ni textos); 'falta' necesita objetivo
+    const ob = Number(m.objetivo) || 0, tx = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24) : '');
+    const falta = m.modo === 'falta' && ob > 0 && !ok, a = ok ? '' : tx(m.antes), d = ok ? '' : tx(m.despues);
+    return { falta, a, d, plano: !falta && !a && !d };
+  }
+  function htmlNumN(m, ac, ob, ok) {
+    const p = planN(m, ok), e = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const base = '<b>' + fmt(ac) + '</b> <span class="sl">/</span> <span class="ob">' + fmt(ob) + '</span>';
+    if (p.plano) return base;
+    const nucleo = p.falta ? '<b>' + fmt(Math.max(0, ob - (Number(m.actual) || 0))) + '</b>' : base;
+    return (p.a ? '<span class="ad">' + e(p.a) + '</span> ' : '') + '<span class="cf">' + nucleo + '</span>' + (p.d ? ' <span class="ad">' + e(p.d) + '</span>' : '');
+  }
+  function opcionesN(m, ok) {
+    const c = $('caja'), st = c.style, flota = document.body.classList.contains('t-nuestra-flota'), col = (v) => (colorOk7(v) ? v.trim() : null);
+    const pv = (cl, k, v) => { c.classList.toggle(cl, v !== null); if (v === null) st.removeProperty(k); else st.setProperty(k, v); };
+    const ct = col(m.ct), cn = col(m.cn), cf = flota ? null : col(m.cf), sf = !flota && !cf && m.sinfondo === true;   // si vienen «sin fondo» y un color, gana el color (así lo muestra la pantalla)
+    pv('o-ct', '--o-ct', ct); pv('o-cn', '--o-cn', cn); pv('o-cf', '--o-cf', cf); pv('o-fn', '--o-fn', FUENTES7[m.fn] || null);
+    c.classList.toggle('o-sf', sf);
+    // contorno: solo si lo elige la persona (fino/grueso, color tzc o negro). Sin tarjeta y sin contorno propio: el mismo borde oscuro fino de «limpio» para leerse sobre un juego claro.
+    const tz = m.tz === 'fino' ? [1.5, 12] : m.tz === 'grueso' ? [3, 16] : null;
+    const contorno = tz ? contornoN(tz[0], tz[1], 'px', col(m.tzc) || '#000') : sf ? contornoN(2, 12, 'px', '#1a0a2a') : null;
+    const suave = flota ? '0 4px 3px rgba(12,2,26,.75), 0 0 14px rgba(12,2,26,.6)' : sf ? '0 3px 0 rgba(10,4,20,.6)' : null;   // lo que ya tenía el estilo (flota) o la sombra corta de «limpio»
+    const sombra = contorno ? contorno.concat(suave ? [suave] : []).join(', ') : null;
+    pv('o-sht', '--o-sht', sombra); pv('o-shn', '--o-shn', sombra);
+    // brillo: resplandor del color elegido; sin color, el de fábrica de ese texto
+    const brillo = (k) => 'drop-shadow(0 0 6px ' + k + ') drop-shadow(0 0 16px ' + k + ')';
+    pv('o-flt', '--o-flt', m.bt === true ? brillo(ct || (flota && ok ? (getComputedStyle(document.body).getPropertyValue('--lg').trim() || '#2fd27a') : '#fff')) : null);
+    pv('o-fln', '--o-fln', m.bn === true ? brillo(cn || (flota ? '#ff5fdc' : '#ff2fd1')) : null);
+    $('nNum').classList.toggle('con-ad', !planN(m, ok).plano);
+  }
+  // ?vista / ?muestra: los mismos ajustes por parámetros (ct=, cn=, cf=, tzc= en hex con o sin #; fn=Pop|Gst|Unb; tz=fino|grueso; bt=1 bn=1 sinfondo=1; modo=falta; antes= despues=). Solo en los 4 estilos «Con imagen».
+  function opcionesUrlN(m) {
+    if (!esNuestra()) return;
+    ['ct', 'cn', 'cf', 'tzc'].forEach((k) => { const v = (P.get(k) || '').replace(/^#/, ''); if (/^(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) m[k] = '#' + v; });
+    if (['Pop', 'Gst', 'Unb'].includes(P.get('fn'))) m.fn = P.get('fn');
+    if (['fino', 'grueso'].includes(P.get('tz'))) m.tz = P.get('tz');
+    ['bt', 'bn', 'sinfondo'].forEach((k) => { if (P.get(k) === '1' || P.get(k) === 'true') m[k] = true; });
+    if (P.get('modo') === 'falta') m.modo = 'falta';
+    ['antes', 'despues'].forEach((k) => { if (P.has(k)) m[k] = P.get(k).replace(/[\u0000-\u001f<>]/g, '').slice(0, 24); });
+  }
+  // 16 dic 2026 · #652 · ?vista / ?demo / ?muestra: cp= cs= (color principal y secundario, #rrggbb con o sin #) · txok= (texto al cumplir) · sn=1 (sin número) · may=1 (mayúsculas);
+  // en las barras y círculos también ct= cn= cf= tzc= fn=Pop|Gst|Unb tz=fino|grueso bt=1 bn=1 sinfondo=1 (en «Con imagen» ya los lee opcionesUrlN).
+  function opcionesUrlG(m) {
+    const hx = (k, r) => { const v = (P.get(k) || '').replace(/^#/, ''); if (r.test(v)) m[k] = '#' + v; };
+    ['cp', 'cs'].forEach((k) => hx(k, /^[0-9a-f]{6}$/i));
+    if (P.has('txok')) m.txok = P.get('txok').replace(/[\u0000-\u001f<>]/g, '').slice(0, 40);
+    ['sn', 'may'].forEach((k) => { if (P.get(k) === '1' || P.get(k) === 'true') m[k] = true; });
+    if (esNuestra()) return;
+    ['ct', 'cn', 'cf', 'tzc'].forEach((k) => hx(k, /^(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i));
+    if (['Pop', 'Gst', 'Unb'].includes(P.get('fn'))) m.fn = P.get('fn');
+    if (['fino', 'grueso'].includes(P.get('tz'))) m.tz = P.get('tz');
+    ['bt', 'bn', 'sinfondo'].forEach((k) => { if (P.get(k) === '1' || P.get(k) === 'true') m[k] = true; });
+  }
+  // sin objetivo (contador, p. ej. «Subs de hoy»): solo el número, sin «/» ni barra
+  function datos7(m) {
+    const ob = Number(m.objetivo) > 0 ? Number(m.objetivo) : 0, ac = Math.max(0, Number(m.actual) || 0);
+    return { ob, pr: ob ? Math.min(1, ac / ob) : 0, solo: fmt(ac), cifra: ob ? fmt(Math.min(ac, ob * 10)) + '<span class="b7">/</span>' + fmt(ob) : fmt(ac) };   // la barra «/» más baja que las cifras, como en la imagen
+  }
+  const poner7 = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
+  function mitad7(k, m) {
+    const h = $('h' + k); ajustes7(h, m);
+    if (!m) { $('t' + k).textContent = 'Esta meta ya no existe'; $('n' + k).textContent = ''; poner7($('i' + k), ''); h.classList.add('sinobj'); return; }
+    const d = datos7(m);
+    ponerTit2($('t' + k), m.titulo || ''); ponerH($('n' + k), d.cifra); poner7($('i' + k), m.tipo ? ico7(m.tipo, 'c') : '');
+    $('b' + k).style.width = (d.pr * 100) + '%'; h.classList.toggle('sinobj', !d.ob);
+  }
+  function pintar7(m) {
+    if (!esT7()) return;
+    if (esTarjeta7()) {
+      const tarj = $('s7c'); tarj.classList.toggle('dos', tieneB7());
+      mitad7('A', m); if (META_B) mitad7('B', META_B);
+      return;
+    }
+    const bx = $('xB'); ajustes7(bx, m);
+    if (!m) { $('xT').textContent = 'Esta meta ya no existe'; $('xN').textContent = ''; poner7($('xIc'), ''); $('xL').style.visibility = 'hidden'; return; }
+    const d = datos7(m), linea = document.body.classList.contains('t-texto-linea');
+    ponerTit2($('xT'), m.titulo || ''); ponerH($('xN'), linea ? d.solo : d.cifra); poner7($('xIc'), m.tipo ? ico7(m.tipo, 'x') : '');
+    $('xL').style.visibility = d.ob ? '' : 'hidden'; $('xLi').style.width = (d.pr * 100) + '%';
+  }
+  // el número nunca se abrevia: si no entra, se achica la letra (el renglón entero en los textos; título y número por separado en las tarjetas)
+  function fit7() {
+    const b = document.body; if (!b.classList.contains('t7')) return;
+    const LW = parseFloat($('lienzo').style.width) || 1300;
+    if (b.classList.contains('t7x')) {
+      const r = $('xR'); if (!r.getClientRects().length) return;
+      r.style.fontSize = ''; let s = parseFloat(getComputedStyle(r).fontSize);
+      while (r.offsetWidth > LW - 70 && s > 24) { s -= 1; r.style.fontSize = s + 'px'; }
+      return;
+    }
+    ['A', 'B'].forEach(k => {
+      const h = $('h' + k); if (!h.getClientRects().length) return;
+      [$('n' + k), $('t' + k)].forEach(e => {
+        e.style.fontSize = ''; e.style.maxWidth = ''; e.classList.remove('corta');
+        let s = parseFloat(getComputedStyle(e).fontSize); const lim = h.clientWidth - e.offsetLeft - 26;
+        while (e.offsetWidth > lim && s > 14) { s -= 1; e.style.fontSize = s + 'px'; }
+        if (e.offsetWidth > lim + .5) { e.style.maxWidth = lim + 'px'; e.classList.add('corta'); }
+      });
+    });
+  }
+  if (document.fonts) document.fonts.addEventListener('loadingdone', ajustarTextos);
+  // 24 nov · lienzo de 620 x 140 escalado a la fuente (si es una fuente vieja de pantalla completa no pasa de 1)
+  function ajustarLienzo() {
+    const w = innerWidth, h = innerHeight, cu = document.body.classList.contains('t-cuadradito');   // el cuadradito tiene su lienzo de 240 x 240
+    // 24 nov (Ola 6): cada pack tiene el lienzo de la proporción de su arte (ancho 640)
+    const pk = PACK_LIENZO[TEMAS.find(x => PACK_LIENZO[x] && document.body.classList.contains('t-' + x))];
+    let LW = pk ? pk[0] : (cu ? 240 : 620), LH = pk ? pk[1] : (cu ? 240 : 140);
+    if (tieneB7()) { LW = 1340; LH = 290; }   // 6 dic: tarjeta con dos metas
+    $('lienzo').style.width = LW + 'px'; $('lienzo').style.height = LH + 'px';
+    let k = Math.min(w / LW, h / LH);
+    if ((w >= 1600 && h >= 900) || (h >= 1600 && w >= 900)) k = Math.min(k, 1);
+    $('lienzo').style.setProperty('--k', k > 0 ? k : 1);
+  }
+  addEventListener('resize', ajustarLienzo); ajustarLienzo();
+  ponerTema(P.get('tema'));
+  // 18 nov · color: [claro, oscuro, brillo]. «auto» = el del tema (no se toca nada)
+  const COLORES = {
+    rosa: ['#ff5fa2', '#e0115f', 'rgba(255,79,162,.6)'], violeta: ['#c08cff', '#7a1fff', 'rgba(149,0,255,.6)'],
+    celeste: ['#6fe8ff', '#1a8cff', 'rgba(63,200,255,.6)'], verde: ['#6dff9a', '#14b85a', 'rgba(60,230,120,.55)'],
+    oro: ['#ffe27a', '#e09a12', 'rgba(255,197,61,.6)'], rojo: ['#ff6b6b', '#d4112c', 'rgba(255,60,80,.6)'],
+    naranja: ['#ffb45a', '#ff6a00', 'rgba(255,140,40,.6)'], blanco: ['#ffffff', '#b9b4c6', 'rgba(255,255,255,.45)'],
+  };
+  // 16 dic 2026 · #652 · color principal (cp) y secundario (cs) POR META: mandan sobre colorMeta de la app. Principal = barra / líquido (--m2); secundario = punta de la barra y número (--m1).
+  let COLOR_G = null, COLOR_META = null, COLOR_CLAVE = '';
+  function colorDeMeta(m) {
+    const ok6 = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : ''), cp = ok6(m && m.cp), cs = ok6(m && m.cs), k = cp + '|' + cs;
+    if (k === COLOR_CLAVE) return; COLOR_CLAVE = k; COLOR_META = cp || cs ? { p: cp || cs, s: cs || 'color-mix(in srgb, ' + cp + ' 62%, #ffffff)' } : null; ponerColor(COLOR_G);
+  }
+  function ponerColor(c) {
+    COLOR_G = c;
+    const v = COLORES[c], st = document.body.style;
+    if (COLOR_META) {
+      document.body.classList.add('con-color');
+      st.setProperty('--m2', COLOR_META.p); st.setProperty('--m1', COLOR_META.s); st.setProperty('--mg', 'color-mix(in srgb, ' + COLOR_META.p + ' 60%, transparent)');
+      LIQ.color(); return;
+    }
+    document.body.classList.toggle('con-color', !!v);
+    if (!v) { LIQ.color(); return; }   // 10 dic 2026 · 279: el Líquido toma su color de acá (sin color elegido, #9500FF)
+    st.setProperty('--m1', v[0]); st.setProperty('--m2', v[1]); st.setProperty('--mg', v[2]);
+    LIQ.color();
+  }
+  // 16 dic 2026 · #308: color de «lograda» (colorLograda, #rrggbb; vacío = verde de fábrica). Va en --lg del body; ?lograda=rrggbb lo fuerza (vista previa)
+  function ponerLograda(v) { const s = String(v || '').trim().toLowerCase(), ok = /^#[0-9a-f]{6}$/.test(s) ? s : (/^[0-9a-f]{6}$/.test(s) ? '#' + s : ''); if (ok) document.body.style.setProperty('--lg', ok); else document.body.style.removeProperty('--lg'); }
+  // 16 dic 2026 · #376: sonido al cumplir (sonidoCumple = nombre de un archivo de Acciones; vacío = apagado). Mismo mecanismo que sonidoSuma del Extensible: /acciones/archivo/<nombre>.
+  // Solo suena en OBS local (no en vista previa ni ?demo) y solo al ver el paso de «no cumplida» a «cumplida» (o una vuelta nueva de una meta encadenada): nunca al abrir ni recargar si ya estaba cumplida.
+  let SON_CUMPLE = { n: '', v: 70 }, ultSonCumple = 0;
+  function ponerSonidoCumple(m) { SON_CUMPLE = { n: String((m && m.sonidoCumple) || ''), v: Math.max(0, Math.min(100, Number(m && m.volCumple) || 0)) }; }
+  function sonarCumple() {
+    if (!LOCAL || !SON_CUMPLE.n || Date.now() - ultSonCumple < 1500) return; ultSonCumple = Date.now();
+    try { const a = new Audio('/acciones/archivo/' + encodeURIComponent(SON_CUMPLE.n)); a.volume = SON_CUMPLE.v / 100; a.play().catch(() => { }); } catch { }
+  }
+  ponerLograda(P.get('lograda'));
+  ponerColor(P.get('color'));
+  ponerFuente(P.get('fuente'));
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) { const m = e.data.config.meta || {}; if (!P.get('tema')) ponerTema(m.temaMeta); if (!P.get('color')) ponerColor(m.colorMeta); if (!P.get('fuente')) ponerFuente(m.fuenteMeta); if (!P.get('lograda')) ponerLograda(m.colorLograda); ponerSonidoCumple(m); anim.config(m); animIniciar(); } });   // 10 dic 2026 · 593 tanda 2: las animaciones elegidas llegan con la config (también en vivo)
+  const LOCAL = !P.has('remoto') && !P.has('demo') && !P.has('vista') && !SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra no es OBS local
+  // 25 nov · en OBS local la meta no se muestra hasta tener config y plan (tope 1,5 s): así no entra con un tema y salta a otro
+  if (LOCAL) $('lienzo').style.visibility = 'hidden';
+  let c1 = Promise.resolve();
+  // 10 dic 2026 · 593 tanda 2: antes solo leía la config si faltaba tema, color o fuente en el link; ahora siempre (en OBS), para recibir las animaciones elegidas. Tema, color y fuente del link siguen mandando (cada uno se ignora si viene en el link)
+  if (!P.has('vista') && !SKX_MU) { const t = () => fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then(c => { const m = (c && c.meta) || {}; if (!P.get('tema')) ponerTema(m.temaMeta); if (!P.get('color')) ponerColor(m.colorMeta); if (!P.get('fuente')) ponerFuente(m.fuenteMeta); if (!P.get('lograda')) ponerLograda(m.colorLograda); ponerSonidoCumple(m); anim.config(m); }).catch(() => { }); c1 = t(); setInterval(t, 5000); }
+  if (LOCAL) {
+    const leerPlan = () => fetch(RUTA_PLAN, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+      if (!d || typeof d.pro !== 'boolean') return;
+      const antes = SIN_PRO; SIN_PRO = d.pro === false; if (antes !== SIN_PRO) ponerTema(TEMA_ELEGIDO);
+    }).catch(() => { });
+    const p1 = leerPlan(); setInterval(leerPlan, 60000);
+    Promise.race([Promise.all([c1, p1, PRIMERA]), new Promise(ok => setTimeout(ok, 3000))]) /* 9 dic 2026 · tarjeta 220: en OBS el lienzo espera tambien la primera lectura de la meta (tope 3 s): sin destello de otro estilo o de una meta apagada */.then(() => { $('lienzo').style.visibility = ''; animIniciar(); });   // 10 dic 2026 · 593 tanda 2: la entrada corre cuando ya hay config
+  }
+  function ponerTit(el, txt, ok) {
+    let tt = el.firstChild;
+    if (!tt || !tt.classList || !tt.classList.contains('tt')) { el.textContent = ''; tt = document.createElement('span'); tt.className = 'tt'; el.appendChild(tt); }
+    if (tt.textContent !== txt) { tt.textContent = txt; anim.rehecho('titulo'); }   // 10 dic 2026 · 593 tanda 2: no reescribir un texto igual
+    const lg = el.querySelector('.lg');
+    if (ok && !lg) { const s = document.createElement('span'); s.className = 'lg'; s.textContent = ' · ¡lograda!'; el.appendChild(s); } else if (!ok && lg) lg.remove();
+  }
+  // 24 nov · ícono del tipo de meta (likes, seguidores, monedas, regalos, compartidos, subs, bits). Las partes .m son el color; .d son detalles.
+  const ICONOS = {
+    likes: '<path class="m" fill="#ff3b5c" d="M12 21s-7.6-4.6-9.7-9.4C.8 8.2 2.9 4.4 6.5 4.4c2 0 3.6 1.1 5.5 3 1.9-1.9 3.5-3 5.5-3 3.6 0 5.7 3.8 4.2 7.2C19.6 16.4 12 21 12 21z"/>',
+    seguidores: '<circle class="m" cx="12" cy="7.5" r="4.2" fill="currentColor"/><path class="m" fill="currentColor" d="M3.5 21c0-4.8 3.8-7.6 8.5-7.6s8.5 2.8 8.5 7.6z"/>',
+    monedas: '<circle class="m" cx="12" cy="12" r="10" fill="#FFC53D"/><circle class="d" cx="12" cy="12" r="6.6" fill="none" stroke="rgba(120,70,0,.45)" stroke-width="1.6"/><path class="d" d="M12 8.6v6.8" stroke="rgba(120,70,0,.45)" stroke-width="1.6" stroke-linecap="round"/>',
+    regalos: '<rect class="m" x="3" y="10.5" width="18" height="10.5" rx="2" fill="#ff8a3d"/><rect class="m" x="2" y="7" width="20" height="4.5" rx="1.5" fill="#ff8a3d"/><rect class="d" x="10.5" y="7" width="3" height="14" fill="rgba(255,255,255,.55)"/><path class="m" fill="#ff8a3d" d="M12 7C9 7 6.5 5.5 7.2 3.8 8.2 1.9 11.3 3.3 12 7zM12 7c3 0 5.5-1.5 4.8-3.2C15.8 1.9 12.7 3.3 12 7z"/>',
+    compartidos: '<path class="m" fill="#2fa8ff" d="M14 4l7.5 7.5L14 19v-4.2C7.6 14.8 4.2 17 2 21c.6-7 4.6-11.6 12-12.6z"/>',
+    subs: '<path class="m" fill="#FFC53D" d="M12 2.4l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6-6-3.3-6 3.3 1.3-6.6L2.4 9.3l6.7-.8z"/>',
+    bits: '<path class="m" fill="#a259ff" d="M12 2l9.5 10L12 22 2.5 12z"/><path class="d" fill="rgba(255,255,255,.3)" d="M12 2l9.5 10h-19z"/>',
+  };
+  const ico = (tipo) => ICONOS[tipo] ? '<b class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICONOS[tipo] + '</svg></b>' : '';
+  const ponerTit2 = (el, txt) => { if (el.textContent !== txt) { el.textContent = txt; anim.rehecho('titulo'); } };   // 10 dic 2026 · 593 tanda 2: rehecho: si corre letra por letra o brillo, se prepara de nuevo
+  // 9 dic 2026 · tarjeta 220 (fase 1) · orden del tema: ?tema= del link → meta.estilo → temaMeta de la config (lo de siempre). meta.estilo solo vale si es texto y está en TEMAS.
+  // Sin Pro, un tema Pro cae a «clásico» dentro de ponerTema. En ?vista y ?demo no cambia nada. Vale en OBS y en ?remoto.
+  function aplicarEstiloMeta(m) {
+    if (P.has('vista') || P.has('demo')) return;
+    const e = m && typeof m.estilo === 'string' && TEMAS.includes(m.estilo) ? m.estilo : null;
+    if (e !== ESTILO_META) { ESTILO_META = e; ponerTema(TEMA_ELEGIDO); }
+  }
+  // 9 dic 2026 · tarjeta 220 (fase 1) · meta apagada (activa === false): solo en OBS el lienzo queda vacío; se sigue leyendo cada 2 s y al volver a activa se ve solo. En ?remoto, ?vista y ?demo se ignora.
+  function aplicarApagada(m) {
+    if (!LOCAL) return;
+    const off = !!m && m.activa === false;
+    if (off === APAGADA) return;
+    APAGADA = off; $('lienzo').style.opacity = off ? '0' : '';
+    if (!off) ajustarTextos();
+  }
+  // 16 dic 2026 · #652 · opciones POR META de las barras y círculos (ct/cn colores, fn letra, cf/sinfondo fondo, bt/bn brillo, tz/tzc trazo, sn sin número, may mayúsculas). Las leen los estilos de GEN_TEMAS;
+  // «Con imagen» y los de texto/tarjeta ya tienen las suyas (opcionesN / ajustes7). Solo se toca el DOM si algo cambió.
+  const GEN_TEMAS = ['clasico', 'neon', 'tiktok', 'oro', 'minimo', 'rayada', 'titulo', 'semicirculo', 'cuadradito', 'barra-fina', 'liquido'];
+  let G_CLAVE = null;
+  function opcionesG(m) {
+    const b = document.body, st = b.style, col = (v) => (colorOk7(v) ? v.trim() : null), gen = GEN_TEMAS.some((t) => b.classList.contains('t-' + t));
+    const ct = gen ? col(m.ct) : null, cn = gen ? col(m.cn) : null, cf = gen ? col(m.cf) : null, sf = gen && !cf && m.sinfondo === true, fn = gen ? (FUENTES7[m.fn] || null) : null;
+    const tz = gen && m.tz === 'fino' ? [1.5, 12] : gen && m.tz === 'grueso' ? [3, 16] : null, cont = tz ? contornoN(tz[0], tz[1], 'px', col(m.tzc) || '#000') : [], brillo = '0 0 10px currentColor, 0 0 22px currentColor';
+    const sht = gen && (tz || m.bt === true) ? cont.concat(m.bt === true ? [brillo] : []).join(', ') : null, shn = gen && (tz || m.bn === true) ? cont.concat(m.bn === true ? [brillo] : []).join(', ') : null;
+    const sn = gen && m.sn === true, may = !esNuestra() && m.may === true, clave = JSON.stringify([ct, cn, cf, sf, fn, sht, shn, sn, may]);
+    if (clave === G_CLAVE) return; G_CLAVE = clave;
+    const pv = (cl, k, v) => { b.classList.toggle(cl, v !== null); if (v === null) st.removeProperty(k); else st.setProperty(k, v); };
+    pv('g-ct', '--g-ct', ct); pv('g-cn', '--g-cn', cn); pv('g-fn', '--g-fn', fn); pv('g-cf', '--g-cf', cf); pv('g-sht', '--g-sht', sht); pv('g-shn', '--g-shn', shn);
+    b.classList.toggle('g-sf', sf); b.classList.toggle('g-sn', sn); b.classList.toggle('g-may', may);
+    ajustarTextos();
+  }
+  // texto propio al llegar a la meta (txok): cumplida, el título pasa a ser ese texto en todos los estilos; sin txok, todo queda como siempre
+  function textoCumplida(m) {
+    const t = m && typeof m.txok === 'string' ? m.txok.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40) : '', ok = !!m && m.actual >= m.objetivo, con = ok && !!t;
+    document.body.classList.toggle('g-txok', con);
+    const cum = $('lqCum'), txt = con ? t : '¡Meta cumplida!'; if (cum.textContent !== txt) cum.textContent = txt;
+    return con ? Object.assign({}, m, { titulo: t }) : m;
+  }
+  function pintar(m0) {
+    const m = textoCumplida(m0); if (m) { colorDeMeta(m); opcionesG(m); }
+    if (!m) { $('tit').textContent = 'Esta meta ya no existe'; ['sTit', 'rTit', 'gTit'].forEach(i => ponerTit($(i), 'Esta meta ya no existe', false)); ponerTit2($('cTit'), 'Esta meta ya no existe'); ponerTit2($('kTit'), 'Esta meta ya no existe'); $('kTit').classList.remove('ok'); ULTIMA = null; pintarN(null); pintar7(null); LIQ.pintar(null); ajustarTextos(); return; }
+    ponerTit2($('tit'), m.titulo);   // 10 dic 2026 · 593 tanda 2: antes textContent = ...: se reescribía en cada lectura
+    const ic = ico(m.tipo);
+    ponerH($('num'), ic + fmt(Math.min(m.actual, m.objetivo * 10)) + ' <span>/ ' + fmt(m.objetivo) + '</span>');
+    $('barra').style.transform = 'scaleX(' + Math.min(1, m.actual / m.objetivo) + ')';
+    if (valorAntes !== null && m.actual > valorAntes) { const n = $('num'); n.classList.remove('sube'); void n.offsetWidth; n.classList.add('sube'); }
+    // 24 nov · temas nuevos (semicírculo, rayada, título grande)
+    const ac = fmt(Math.min(m.actual, m.objetivo * 10)), ob = fmt(m.objetivo), pr = m.objetivo > 0 ? Math.min(1, m.actual / m.objetivo) : 0;
+    const subio = valorAntes !== null && m.actual > valorAntes;
+    const ok0 = m.actual >= m.objetivo;
+    ponerTit($('sTit'), m.titulo, ok0); ponerTit($('rTit'), m.titulo, ok0); ponerTit($('gTit'), m.titulo, ok0);
+    ponerH($('sNum'), ic + ac + ' <span class="vo">/ ' + ob + '</span>'); ponerH($('gNum'), ic + ac + ' <span class="vo">/ ' + ob + '</span>'); ponerH($('rNum'), ic + ac);
+    // 24 nov · cuadradito: % real (212 %), arco lleno al pasar la meta, «3.677/1.730»
+    ponerTit2($('cTit'), m.titulo); ponerH($('cNum'), ic + ac + '<span class="vo">/' + ob + '</span>');
+    $('cPct').textContent = (m.objetivo > 0 ? Math.floor(Math.min(m.actual, m.objetivo * 10) / m.objetivo * 100) : 0) + ' %';
+    $('gCuad').setAttribute('x2', 20 + Math.max(1, 160 * pr));   // el degradé llega a su color claro justo en la punta del progreso
+    $('cArco').style.strokeDashoffset = 100 - pr * 100; $('cArco').style.opacity = pr > 0 ? 1 : 0;
+    // 24 nov (Ola 6) · linea / franja: etiqueta = título (o «¡META CUMPLIDA!»), número en 2 partes, aro de 0 a 100 %
+    const kok = m.actual >= m.objetivo;
+    ponerTit2($('kTit'), kok ? (m.txok || '¡META CUMPLIDA!') : m.titulo); $('kTit').classList.toggle('ok', kok);
+    ponerH($('kNum'), '<span class="vk-i"><b>' + ac + ' <i>/</i></b> <b>' + ob + '</b></span>');
+    $('kArco').style.strokeDashoffset = 100 - pr * 100; $('kArco').style.opacity = pr > 0 ? 1 : 0;
+    $('sPct').textContent = Math.min(100, Math.floor(pr * 100)) + ' %'; $('rMeta').textContent = 'META ' + ob;
+    $('sArco').style.strokeDashoffset = 100 - pr * 100; $('sArco').style.opacity = pr > 0 ? 1 : 0;
+    $('rFill').style.transform = 'translateX(' + ((pr - 1) * 100) + '%)'; $('gBarra').style.transform = 'scaleX(' + pr + ')';
+    if (subio) {
+      ['sNum', 'rNum', 'gNum', 'cNum', 'kNum'].forEach(i => { const n = $(i); n.classList.remove('sube'); void n.offsetWidth; n.classList.add('sube'); });
+      if ($('rRayas').getClientRects().length) $('rRayas').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(39.598px)' }], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' });   // 28 px · √2 = un período en horizontal
+    }
+    valorAntes = m.actual;
+    const ok = m.actual >= m.objetivo;
+    const vueltaNueva = vueltasSon !== null && (Number(m.vueltas) || 0) > vueltasSon; vueltasSon = Number(m.vueltas) || 0;   // 16 dic 2026 · #376
+    if (ok && (antes === false || vueltaNueva)) sonarCumple();   // antes === null (primera lectura) nunca suena
+    if (ok && antes === false) { $('caja').classList.remove('festejo'); void $('caja').offsetWidth; $('caja').classList.add('festejo'); }
+    $('caja').classList.toggle('cumplida', ok);
+    antes = ok;
+    ULTIMA = m; pintarN(m); pintar7(m); LIQ.pintar(m);   // 10 dic 2026 · 279
+    ajustarTextos();
+    if (!LOCAL) animIniciar();   // 10 dic 2026 · 593 tanda 2: en OBS local la entrada espera a la config (ver más abajo)
+  }
+  if (P.has('remoto')) {
+    addEventListener('message', (e) => {
+      if (e.origin === location.origin && e.data && e.data.metas) {
+        const a = e.data.metas.find(m => m.id === (P.get('m') || 'm1')) || null, idB = P.get('mb') || (a && a.metaB) || '';
+        aplicarEstiloMeta(a);   // 9 dic 2026 · tarjeta 220 (fase 1)
+        ponerB(esTarjeta7() && idB ? (e.data.metas.find(m => m.id === idB) || null) : null);   // 6 dic: segunda mitad de la tarjeta
+        pintar(a);
+      }
+    });
+  } else if (P.has('demo') || P.has('vista') || SKX_MU) {
+    // 18 nov · Chucho vio que «al sumar, la barra se achica y vuelve»: era esta demo, que al llegar a la meta saltaba de golpe a 2100
+    // (la barra se veía encoger). Ahora llega, festeja dorada, se apaga y recién ahí arranca de nuevo (sin que se vea retroceder).
+    // 24 nov · ?tipo= (likes, seguidores, monedas, regalos, compartidos, subs, bits): la meta de ejemplo cambia de título, de número y de ícono. Sin ?tipo, como siempre.
+    const DEMOS = { likes: ['Meta de likes', 6200, 10000], seguidores: ['Objetivo de seguidores', 14351, 15000], monedas: ['Meta de monedas', 820, 1000],
+      regalos: ['Meta de regalos', 340, 500], compartidos: ['Meta de compartidos', 45, 100], subs: ['Subs del directo', 12, 20], bits: ['Meta de bits', 650, 1000] };
+    const dt = DEMOS[P.get('tipo')];
+    const nuestra = esNuestra();   // 25 nov (Ola 7): en «Nuestra meta» el ejemplo es 5 / 20, manual, sin título propio; ?vista queda quieto y solo ?vista&demo repite el bucle
+    // 2 dic · ?vista&obj=&tipo=&tit=&img= (los pone el editor): la meta de ejemplo es la de la persona
+    const sinObj7 = esT7() && P.get('obj') === '0';   // 6 dic: contador sin objetivo (solo en los 7 estilos nuevos)
+    const oj = sinObj7 ? 0 : Math.max(1, Math.min(1e9, Math.round(Number(P.get('obj')) || 100)));
+    const m = P.has('obj') ? { tipo: P.get('tipo') || '', titulo: (P.get('tit') || 'Meta').slice(0, 40), actual: P.has('act') ? Math.max(0, Math.round(Number(P.get('act')) || 0)) : Math.floor(oj * .62), objetivo: oj, vueltas: 0, alCumplir: 'mantener', cumplida: null, regaloImagen: P.get('img') || null, imagen: P.get('imagen') || null } : nuestra ? { tipo: 'manual', titulo: '', actual: 5, objetivo: 20, vueltas: 0, alCumplir: 'mantener', cumplida: null, imagen: P.get('imagen') || null } : dt ? { tipo: P.get('tipo'), titulo: dt[0], actual: dt[1], objetivo: dt[2] } : { titulo: 'Meta de likes', actual: 6200, objetivo: 10000 }, caja = $('caja'), barra = $('barra');
+    const salto = Math.max(1, Math.round(m.objetivo * .07)), inicio = Math.round(m.objetivo * .21);   // con 10.000: +700 y vuelve a 2.100 (igual que antes)
+    if (esTarjeta7() && (P.has('tipoB') || P.has('objB'))) {   // 6 dic: segunda mitad de ejemplo (?tipoB= ?objB= ?actB= ?titB=)
+      const ojB = Math.max(1, Math.min(1e9, Math.round(Number(P.get('objB')) || 100)));
+      ponerB({ tipo: P.get('tipoB') || '', titulo: (P.get('titB') || 'Meta').slice(0, 40), actual: P.has('actB') ? Math.max(0, Math.round(Number(P.get('actB')) || 0)) : Math.floor(ojB * .62), objetivo: ojB });
+    }
+    opcionesUrlN(m);   // 10 dic 2026 · tarjeta 601
+    opcionesUrlG(m);   // 16 dic 2026 · #652
+    pintar(m);
+    const paso = () => {
+      if (m.actual < m.objetivo) { m.actual = Math.min(m.objetivo, m.actual + salto); pintar(m); return setTimeout(paso, 1500); }
+      setTimeout(() => {
+        caja.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).onfinish = () => {
+          barra.style.transition = 'none'; caja.classList.add('sinT'); m.actual = inicio; antes = null; valorAntes = null; pintar(m); void barra.offsetWidth; barra.style.transition = ''; caja.classList.remove('sinT');
+          caja.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, fill: 'forwards' });
+          setTimeout(paso, 1500);
+        };
+      }, 2600);
+    };
+    const fija7 = esT7() && (P.has('act') || sinObj7);   // 6 dic: con ?act= o sin objetivo el ejemplo queda quieto (para las pruebas y el editor)
+    if (((!nuestra && !fija7) || P.has('demo')) && !SKX_MU) setTimeout(paso, 1500);   // 9 dic 2026 · tarjeta 402: en muestra, sin el bucle que suma
+    // 9 dic 2026 · tarjeta 402: guardado = la config se pasa por el MISMO oyente de postMessage «config» de arriba (así también vale lo que sume otro paquete ahí); el evento de ejemplo suma a la meta una vez
+    skxMuestra({ guardado: ['meta', (c) => dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin }))], ejemplo: () => { if (m.actual >= m.objetivo) { m.actual = inicio; antes = null; valorAntes = null; } else m.actual = Math.min(m.objetivo, m.actual + salto); pintar(m); }, ms: 1300 });
+  } else {
+    const pedir = (id) => fetch('/api/metas/una?m=' + encodeURIComponent(id), { cache: 'no-store' }).then(r => r.json());
+    const leer = () => pedir(P.get('m') || 'm1').then(j => {
+      aplicarEstiloMeta(j.meta); aplicarApagada(j.meta);   // 9 dic 2026 · tarjeta 220 (fase 1): primero el estilo (decide si es tarjeta de 2 metas) y si está apagada
+      const idB = esTarjeta7() ? (P.get('mb') || (j.meta && j.meta.metaB) || '') : '';   // 6 dic: la tarjeta con 2 metas
+      if (!idB) { ponerB(null); return pintar(j.meta); }
+      pintar(j.meta);   // 9 dic 2026 · tarjeta 220: con 2 metas el texto de la primera sale ya (antes esperaba la segunda lectura y, con el motor lento, la tarjeta se veía vacía al destapar)
+      return pedir(idB).then(jb => { ponerB(jb.meta && jb.meta.activa === false ? null : jb.meta); pintar(j.meta); })   /* 9 dic 2026 · tarjeta 220: segunda meta apagada = sin segunda mitad */.catch(() => { ponerB(null); pintar(j.meta); });
+    }).catch(() => { });
+    leer().then(PRIMERA_OK); setInterval(leer, 2000);   // 9 dic 2026 · tarjeta 220: la primera lectura (con o sin error) destapa el lienzo
+  }
+</script>
+<script>
+/* 23 nov · Rendimiento: OBS sigue renderizando las fuentes de navegador de escenas que NO están al aire (si no tienen «Apagar la fuente cuando no
+   esté visible»). Con los eventos de OBS (obsSourceVisibleChanged / obsSourceActiveChanged) y visibilitychange, cuando la fuente no se ve se
+   pone body.oculto: todas las animaciones CSS y WAAPI se pausan (las que ya estaban pausadas por otra razón no se tocan) y se avisa con el
+   evento window 'skx-oculto' (detail = true/false) para que rAF/timers propios puedan frenarse. Al volver a verse se reanuda todo. */
+(() => {
+  if (typeof window.__skxOculto === 'function') return;
+  let vis = null, act = null, oculto = false, mias = new Set(), vigia = 0;
+  const st = document.createElement('style');
+  st.textContent = 'body.oculto *, body.oculto *::before, body.oculto *::after { animation-play-state: paused !important; }';
+  (document.head || document.documentElement).appendChild(st);
+  const pausarNuevas = () => { try { document.getAnimations().forEach((a) => { if (a.playState === 'running') { a.pause(); mias.add(a); } }); } catch (e) { } };
+  function aplicar() {
+    const o = document.hidden || (vis === false && act !== true) || (act === false && vis !== true);
+    if (o === oculto) return;
+    oculto = o;
+    const poner = () => {
+      document.body.classList.toggle('oculto', o);
+      if (o) { pausarNuevas(); vigia = setInterval(pausarNuevas, 1000); }   // el vigía pausa lo que arranque mientras está oculta
+      else { clearInterval(vigia); mias.forEach((a) => { try { if (a.playState === 'paused') a.play(); } catch (e) { } }); mias.clear(); }
+      try { window.dispatchEvent(new CustomEvent('skx-oculto', { detail: o })); } catch (e) { }
+    };
+    if (document.body) poner(); else document.addEventListener('DOMContentLoaded', poner, { once: true });
+  }
+  window.__skxOculto = () => oculto;
+  addEventListener('obsSourceVisibleChanged', (e) => { vis = !!(e.detail && e.detail.visible); aplicar(); });
+  addEventListener('obsSourceActiveChanged', (e) => { act = !!(e.detail && e.detail.active); aplicar(); });
+  document.addEventListener('visibilitychange', aplicar);
+})();
+</script>
+<script>
+// 10 dic 2026 · 593 tanda 2: las PARTES de este overlay para el editor de la app (como los pilotos). Solo en ?vista / ?demo / ?muestra (en OBS no hace nada).
+// El editor manda postMessage({skx:'partes'}) a la vista previa y aquí se contesta con las cajas de cada parte, en píxeles de ESTA ventana:
+// { skx:'partes', partes:[{ id, n, x, y, w, h }] }. Cada fila de PARTES_ED es [id, nombre que ve la persona, selector CSS de lo que la forma]; lo que no se ve en el estilo elegido se omite solo.
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (!(Q.has('vista') || Q.has('demo') || Q.get('muestra'))) return;
+  const PARTES_ED = [["fondo","Fondo",".caja"],["imagen","Imagen","#nFig, #lqFig"],["titulo","Título","#tit, #sTit, #rTit, #gTit, #cTit, #kTit, #nTit, #xT, #tA, #tB, #lqTit"],["numero","Número","#num, #sNum, #rNum, #gNum, #cNum, #kNum, #nNum, #xN, #nA, #nB, #lqNum"],["barra","Barra",".barra, .vg-barra, .vr-pista, .nm-barra, .x-l, .c-bar"]];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.skx !== 'partes') return;
+    const out = [];
+    for (const [id, n, sel] of PARTES_ED) {
+      let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      document.querySelectorAll(sel).forEach((el) => {
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+        if (r.width < 2 || r.height < 2 || c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) === 0) return;
+        x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom);
+      });
+      if (x2 > x1 && y2 > y1) out.push({ id, n, x: Math.round(x1), y: Math.round(y1), w: Math.round(x2 - x1), h: Math.round(y2 - y1) });
+    }
+    try { e.source.postMessage({ skx: 'partes', partes: out }, location.origin); } catch (er) { }
+  });
+})();
+</script>
+</body>
+</html>

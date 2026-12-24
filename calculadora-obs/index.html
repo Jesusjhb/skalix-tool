@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Calculadora de OBS (BORRADOR, 10 dic 2026). Estructura copiada de /aitum-vertical-obs/.
+     Los números salen de fuentes.md (cada uno con su URL y fecha). ⛔ No recomendar la «Transmisión mejorada» de Twitch.
+     ⛔ El párrafo de Skalix Tool: «se activa a pedido», sin «gratis», «Pro» ni precio. ⛔ Nombrar Kick = «Skalix no está afiliado a Kick».
+     ⛔ Sin nombres de la competencia. JS en línea y sin librerías (la CSP de vercel.json permite 'unsafe-inline'). -->
+<title>Calculadora de OBS: bitrate y resolución · Skalix Tool</title>
+<meta name="description" content="Pon tu velocidad de subida y tu placa de video. Te damos la resolución, los FPS y el bitrate de OBS para Twitch, TikTok, YouTube y Kick, o para el doble directo.">
+<link rel="canonical" href="https://skalix.com.ar/calculadora-obs/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/calculadora-obs/">
+<meta property="og:title" content="Calculadora de OBS: bitrate y resolución para tu subida">
+<meta property="og:description" content="Resolución, FPS y bitrate de OBS según tu subida, tu placa de video y la plataforma. También para el doble directo Twitch y TikTok.">
+<meta property="og:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Skalix Tool: tus alertas, chat y overlays en una sola app. Al lado, el tablero de la app.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta name="theme-color" content="#08060f">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://skalix.com.ar/calculadora-obs/#calculadora",
+      "url": "https://skalix.com.ar/calculadora-obs/",
+      "name": "Calculadora de OBS",
+      "description": "Calcula la resolución, los FPS y el bitrate de OBS según tu velocidad de subida, tu placa de video y la plataforma: Twitch, TikTok LIVE, YouTube o Kick. También para el doble directo Twitch y TikTok.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requiere JavaScript",
+      "inLanguage": "es",
+      "datePublished": "2026-12-10",
+      "dateModified": "2026-12-21",
+      "isPartOf": {
+        "@id": "https://skalix.com.ar/#web"
+      },
+      "about": {
+        "@id": "https://skalix.com.ar/#app"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Skalix Tool",
+          "item": "https://skalix.com.ar/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Calculadora de OBS",
+          "item": "https://skalix.com.ar/calculadora-obs/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "¿Cuánta subida necesito para transmitir?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Usa como máximo el 75 % de tu subida. Por ejemplo, 1080p a 60 FPS en Twitch pide 6.000 kbps de video y 128 kbps de audio: necesitas al menos 8,2 Mbps de subida. Mide la tuya en un test de velocidad antes de elegir."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Qué es el intervalo de fotogramas clave?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Es cada cuántos segundos el video manda un cuadro completo. Twitch, YouTube y Kick piden 2 segundos. En OBS está en Ajustes, Salida, Intervalo de fotogramas clave."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Puedo transmitir a Twitch y a TikTok a la vez?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sí. Es el doble directo: una salida horizontal para Twitch y otra vertical para TikTok. Se suman los dos bitrates, así que tu subida tiene que alcanzar para los dos. La calculadora lo hace por ti."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): fuentes servidas desde /fuentes. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/charla.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script src="/charla.js" defer></script>
+<script src="/recorrido.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* Calculadora de OBS. Lo común está en /estilo.css y las preguntas en /charla.css. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- arriba ---------- */
+.hero { position: relative; padding: 88px 24px 0; overflow-x: clip; }
+.hero::after { content: ""; position: absolute; left: 50%; bottom: -120px; width: 1100px; height: 320px; transform: translateX(-50%);
+               background: radial-gradient(closest-side, rgba(149, 0, 255, .22), transparent); pointer-events: none; z-index: -1; }
+.tarjeta { position: relative; max-width: 1344px; margin-inline: auto; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16);
+           display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 40px; align-items: center; padding: 64px 48px; }
+.texto { min-width: 0; }
+.hero h1 { margin: 28px 0 0; font: 600 clamp(36px, 4.2vw, 62px)/1.04 var(--display); letter-spacing: -.035em; color: var(--text-100); text-wrap: balance; }
+.bajada { margin: 24px 0 0; max-width: 46ch; font: 400 19px/1.5 var(--sans); color: var(--text-200); }
+.acciones { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+.hero .btn-1 { height: 56px; padding: 0 28px; font-size: 18px; }
+.regla { min-width: 0; padding: 32px 28px; border-radius: 18px; background: var(--bg-100); border: 1px solid var(--line-200); text-align: left; box-shadow: var(--shadow-raised); }
+.regla b { display: block; font: 600 clamp(56px, 7vw, 88px)/1 var(--display); letter-spacing: -.04em; color: var(--text-100); }
+.regla p { margin: 14px 0 0; font-size: 16px; line-height: 1.55; color: var(--text-200); max-width: 34ch; }
+.regla .barra { margin-top: 22px; height: 12px; border-radius: 6px; background: var(--bg-300); overflow: hidden; }
+.regla .barra i { display: block; width: 75%; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #7a00d4, #b46bff); }
+
+/* ---------- la calculadora ---------- */
+.calc { max-width: 1200px; margin: 40px auto 0; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 24px; align-items: start; text-align: left; }
+.form { padding: 26px 24px 28px; display: grid; gap: 22px; }
+.campo { display: grid; gap: 8px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.campo > label, .campo > legend { padding: 0; font: 600 15px/1.3 var(--sans); color: var(--text-100); }
+.ayuda { font-size: 14px; line-height: 1.5; color: var(--text-300); }
+.ayuda a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.ayuda a:hover { color: var(--text-100); }
+.entrada, .lista { width: 100%; height: 48px; padding: 0 14px; border-radius: 10px; background: var(--bg-000); border: 1px solid var(--line-200);
+                   font: 500 17px/1 var(--sans); color: var(--text-100); }
+.lista { appearance: none; -webkit-appearance: none; padding-right: 40px; cursor: pointer;
+         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2bccd' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+         background-repeat: no-repeat; background-position: right 12px center; background-size: 20px; }
+.lista option { background: #15121f; color: #f6f4fa; }
+.lista:disabled { opacity: .5; cursor: not-allowed; }
+.entrada:hover, .lista:hover { border-color: var(--accent-line); }
+.entrada[aria-invalid="true"] { border-color: #ff8a9a; }
+.con-unidad { position: relative; }
+.con-unidad .entrada { padding-right: 64px; }
+.con-unidad span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 500 14px/1 var(--mono); color: var(--text-300); pointer-events: none; }
+.opciones { display: grid; gap: 8px; }
+.opcion { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--bg-000); border: 1px solid var(--line-200);
+          cursor: pointer; font: 500 15.5px/1.35 var(--sans); color: var(--text-100); }
+.opcion small { display: block; margin-top: 3px; font: 400 13.5px/1.4 var(--sans); color: var(--text-300); }
+.opcion input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.opcion:has(input:checked) { border-color: var(--accent-line); background: var(--accent-soft); }
+.opcion:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nota-kick { font-size: 13.5px; line-height: 1.5; color: var(--text-300); }
+
+.res { display: grid; gap: 20px; min-width: 0; }
+.res-grupo { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.res-grupo.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.salida { padding: 24px 24px 22px; min-width: 0; }
+.salida h3 { margin: 0; font: 600 20px/1.25 var(--sans); color: var(--text-100); }
+.salida .sub { margin: 4px 0 0; font-size: 14px; color: var(--text-300); }
+.salida dl { margin: 18px 0 0; display: grid; gap: 0; }
+.salida .fila { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 12px; padding: 11px 0; border-top: 1px solid var(--line-100); align-items: baseline; }
+.salida dt { font-size: 14px; color: var(--text-300); }
+.salida dd { margin: 0; font: 600 16px/1.35 var(--sans); color: var(--text-100); overflow-wrap: anywhere; }
+.salida dd.grande { font: 600 19px/1.2 var(--display); letter-spacing: -.02em; color: var(--text-100); }
+.salida dd .n { font-family: var(--mono); font-weight: 500; }
+.uso { padding: 20px 24px; }
+.uso p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-100); }
+.uso .barra { margin-top: 12px; height: 12px; border-radius: 6px; background: var(--bg-300); overflow: hidden; position: relative; }
+.uso .barra i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #7a00d4, #b46bff); }
+.uso .barra b { position: absolute; top: 0; bottom: 0; left: 75%; width: 2px; background: var(--text-200); }
+.uso .marca-75 { margin-top: 8px; font-size: 13.5px; color: var(--text-300); }
+.avisos { display: grid; gap: 10px; }
+.aviso { margin: 0; padding: 14px 16px; border-radius: 12px; background: rgba(255, 197, 61, .08); border: 1px solid rgba(255, 197, 61, .45); font-size: 15.5px; line-height: 1.5; color: var(--text-100); }
+.aviso.mal { background: rgba(255, 77, 106, .09); border-color: rgba(255, 138, 154, .6); }
+.aviso.info { background: var(--accent-soft); border-color: rgba(177, 68, 255, .38); }
+.aviso a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.aviso strong { font-weight: 700; }
+
+/* ---------- tarjetas de 3 ---------- */
+.falta { margin: 44px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.pieza { padding: 26px 26px 28px; }
+.pieza h3 { margin: 0; font: 600 20px/1.25 var(--sans); color: var(--text-100); }
+.pieza p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.pieza b.cifra { display: block; margin-bottom: 14px; font: 600 34px/1 var(--display); letter-spacing: -.03em; color: var(--accent-text); }
+
+/* ---------- Skalix Tool ---------- */
+.con-skalix { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+              padding: 22px 26px; border-radius: 14px; background: var(--accent-soft); border: 1px solid rgba(177, 68, 255, .38); text-align: left; }
+.con-skalix p { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--text-100); max-width: 62ch; }
+.nota { max-width: 1080px; margin: 24px auto 0; text-align: left; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+
+@media (max-width: 980px) {
+  .tarjeta { grid-template-columns: minmax(0, 1fr); padding: 44px 24px 40px; gap: 36px; }
+  .calc { grid-template-columns: minmax(0, 1fr); }
+  .falta { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .res-grupo.dos { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .hero { padding: 84px 12px 0; }
+  .tarjeta { padding: 32px 18px 32px; border-radius: 18px; }
+  .hero h1 { font-size: clamp(30px, 8.6vw, 42px); }
+  .bajada { font-size: 17.5px; }
+  .hero .btn-1 { width: 100%; }
+  .seccion { padding-inline: 12px; }
+  .form { padding: 22px 16px 24px; }
+  .salida { padding: 20px 16px 18px; }
+  .salida .fila { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .salida dd.grande { font-size: 20px; }
+}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/. -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<header class="hero">
+  <div class="tarjeta">
+    <div class="texto">
+      <span class="insignia">OBS <i></i> Calculadora <i></i> Herramienta</span>
+      <h1>Calculadora de OBS: bitrate y resolución para tu subida</h1>
+      <p class="bajada">Pon tu velocidad de subida y tu placa de video. Te decimos qué resolución, FPS y bitrate poner en OBS para Twitch, TikTok, YouTube o Kick.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="#calculadora">Calcular ahora</a>
+        <a class="enlace" href="#como">Cómo se calcula <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <div class="regla" aria-hidden="true">
+      <b>75 %</b>
+      <p>de tu subida es lo máximo que conviene usar. El resto queda de margen.</p>
+      <div class="barra"><i></i></div>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <section class="seccion" id="calculadora">
+    <div class="ancho centro">
+      <span class="ceja">La calculadora</span>
+      <h2>Tus ajustes de OBS, al instante</h2>
+      <p class="intro">Cambia cualquier dato y el resultado se actualiza solo. Nada sale de tu navegador.</p>
+
+      <form class="calc" id="calc" autocomplete="off" novalidate>
+        <div class="tarj form">
+          <div class="campo">
+            <label for="subida">Tu velocidad de subida</label>
+            <div class="con-unidad"><input class="entrada" id="subida" name="subida" type="text" inputmode="decimal" value="10" aria-describedby="ayuda-subida"><span aria-hidden="true">Mbps</span></div>
+            <p class="ayuda" id="ayuda-subida">Escribe los megabits por segundo de subida. Mídela en <a href="https://www.speedtest.net/" rel="noopener">speedtest.net</a> y mira el número de «Subida» (Upload).</p>
+          </div>
+
+          <fieldset class="campo">
+            <legend>Cuántas salidas</legend>
+            <div class="opciones">
+              <label class="opcion"><input type="radio" name="salida" value="una" checked><span>Una sola plataforma</span></label>
+              <label class="opcion"><input type="radio" name="salida" value="doble"><span>Doble directo<small>Twitch y TikTok a la vez. Se suman los dos bitrates.</small></span></label>
+            </div>
+          </fieldset>
+
+          <div class="campo">
+            <label for="plataforma">Plataforma</label>
+            <select class="lista" id="plataforma" name="plataforma" aria-describedby="ayuda-plat">
+              <option value="twitch">Twitch</option>
+              <option value="tiktok">TikTok LIVE desde la PC</option>
+              <option value="youtube">YouTube</option>
+              <option value="kick">Kick</option>
+            </select>
+            <p class="ayuda" id="ayuda-plat">En el doble directo la plataforma queda en Twitch y TikTok.</p>
+            <p class="nota-kick">Skalix no está afiliado a Kick.</p>
+          </div>
+
+          <div class="campo">
+            <label for="codificador">Tu placa de video o codificador</label>
+            <select class="lista" id="codificador" name="codificador">
+              <option value="nvenc">NVIDIA (NVENC)</option>
+              <option value="amd">AMD</option>
+              <option value="qsv">Intel (Quick Sync)</option>
+              <option value="x264">Solo CPU (x264)</option>
+            </select>
+          </div>
+
+          <fieldset class="campo">
+            <legend>Qué quieres priorizar</legend>
+            <div class="opciones">
+              <label class="opcion"><input type="radio" name="prioridad" value="fluidez" checked><span>Fluidez<small>Más FPS, movimiento suave.</small></span></label>
+              <label class="opcion"><input type="radio" name="prioridad" value="nitidez"><span>Nitidez<small>Más resolución y más calidad por cuadro.</small></span></label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="res" id="resultado" aria-labelledby="titulo-res">
+          <h3 class="sr-only" id="titulo-res">Resultado</h3>
+          <div id="res-cuerpo"></div>
+        </div>
+      </form>
+      <!-- Lo que lee el lector de pantalla: un resumen corto, actualizado con una pausa. -->
+      <p class="sr-only" id="anuncio" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
+  </section>
+
+  <section class="seccion" id="como">
+    <div class="ancho centro">
+      <span class="ceja rev">Cómo se calcula</span>
+      <h2 class="rev">Tres reglas simples</h2>
+      <p class="intro rev">Los valores salen de las guías de cada plataforma. Cuando una no publica un número, usamos uno prudente.</p>
+      <div class="falta">
+        <div class="tarj pieza rev"><b class="cifra">75 %</b>
+          <h3>Máximo de tu subida</h3><p>Sumamos el video y el audio, y no pasamos el 75 % de tu subida. Así un pico de la red no corta el directo.</p></div>
+        <div class="tarj pieza rev"><b class="cifra">2 s</b>
+          <h3>Fotogramas clave</h3><p>Twitch, YouTube y Kick piden un fotograma clave cada 2 segundos, con tasa de bits constante (CBR).</p></div>
+        <div class="tarj pieza rev"><b class="cifra">128</b>
+          <h3>Audio en kbps</h3><p>Usamos AAC estéreo a 128 kbps, una cifra que entra en los límites de todas las plataformas.</p></div>
+      </div>
+      <p class="nota rev">TikTok no publica una guía de OBS con números por resolución. Para ese caso usamos los valores de TikTok LIVE Studio y los marcamos como prudentes. Además, TikTok decide quién puede transmitir desde la PC: eso no depende de Skalix. <a class="enlace" href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC <span aria-hidden="true">→</span></a></p>
+    </div>
+  </section>
+
+  <section class="seccion" id="skalix">
+    <div class="ancho centro">
+      <span class="ceja rev">Skalix Tool</span>
+      <h2 class="rev">Si prefieres que te ayuden</h2>
+      <div class="con-skalix rev">
+        <p>Con Skalix Tool, el doble directo configura OBS y Aitum por ti. Esa función se activa a pedido.</p>
+        <a class="enlace" href="/descargar/">Ver cómo descargarla <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="nota rev">¿Quieres Twitch y TikTok a la vez? <a class="enlace" href="/multistream-twitch-tiktok/">Mira la guía de multistream <span aria-hidden="true">→</span></a> · <a class="enlace" href="/aitum-vertical-obs/">Aitum Vertical en OBS <span aria-hidden="true">→</span></a></p>
+    </div>
+  </section>
+
+  <!-- Preguntas: el MISMO texto que el FAQPage del head. /charla.js las arma como charla con Papoi. -->
+  <section class="seccion" id="preguntas">
+    <div class="ancho dos-col">
+      <div>
+        <span class="ceja rev">Preguntas</span>
+        <h2 class="rev">Lo que más se pregunta</h2>
+        <p class="papoi-responde rev"><img src="/img/papoi-saludando.webp" width="224" height="224" alt="" loading="lazy">Toca una pregunta y te responde Papoi.</p>
+      </div>
+      <div class="preguntas rev" data-charla>
+        <details><summary>¿Cuánta subida necesito para transmitir?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Usa como máximo el 75 % de tu subida. Por ejemplo, 1080p a 60 FPS en Twitch pide 6.000 kbps de video y 128 kbps de audio: necesitas al menos 8,2 Mbps de subida. Mide la tuya en un test de velocidad antes de elegir.</p></details>
+        <details><summary>¿Qué es el intervalo de fotogramas clave?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Es cada cuántos segundos el video manda un cuadro completo. Twitch, YouTube y Kick piden 2 segundos. En OBS está en Ajustes, Salida, Intervalo de fotogramas clave.</p></details>
+        <details><summary>¿Puedo transmitir a Twitch y a TikTok a la vez?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sí. Es el doble directo: una salida horizontal para Twitch y otra vertical para TikTok. Se suman los dos bitrates, así que tu subida tiene que alcanzar para los dos. La calculadora lo hace por ti.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="panel cierre rev">
+      <img src="/img/papoi-saludando.webp" width="160" height="160" loading="lazy" alt="Papoi, la mascota de Skalix, saludando" style="position: relative; width: 120px; height: auto; margin: 0 auto 10px; display: block">
+      <h2>¿Lo pruebas?</h2>
+      <p>Para Windows 10 y 11. Sin cuenta ni correo.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="/descargar/">Qué pasa después de descargar <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="letra-chica"><span class="ver">v1.9.167</span> · <span class="peso">269 MB</span> · Windows 10 y 11</p>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/aitum-vertical-obs/">Aitum Vertical en OBS</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/kick-y-youtube/">Kick y YouTube (pronto)</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD del inicio. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Versión y peso del instalador: salen del último release de GitHub.
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var v = String(j.tag_name).replace(/^v/i, '');
+      document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+      var exe = (j.assets || []).filter(function (a) { return a && a.name === 'SkalixTool-Instalador.exe'; })[0];
+      if (exe && exe.size > 0) {
+        var mb = Math.round(exe.size / 1048576);
+        document.querySelectorAll('.peso').forEach(function (e) { e.textContent = mb + ' MB'; });
+      }
+    })
+    .catch(function () { });
+
+  // Revelado al bajar, con red de seguridad: nunca texto invisible.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function todo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+    if (QUIETO || !('IntersectionObserver' in window)) { todo(); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('visto'); ojo.unobserve(x.target); } });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: .06 });
+    cajas.forEach(function (e) { ojo.observe(e); });
+    setTimeout(function () {
+      if (document.hidden) return;
+      var aLaVista = cajas.filter(function (e) { var r = e.getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; });
+      if (aLaVista.some(function (e) { return !e.classList.contains('visto'); })) { todo(); document.documentElement.classList.remove('anim'); }
+    }, 2500);
+  })();
+
+  // ---------------- Calculadora de OBS ----------------
+  // Cada número sale de fuentes.md (URL y fecha). «of: false» = sin dato oficial, valor prudente.
+  (function () {
+    var AUDIO = 128;   // kbps, AAC estéreo
+    var USO = 0.75;    // máximo de la subida
+    var PLAT = {
+      twitch: { nombre: 'Twitch', vertical: false, perfiles: [
+        { w: 1920, h: 1080, fps: 60, min: 6000, max: 6000 },
+        { w: 1920, h: 1080, fps: 30, min: 4500, max: 4500 },
+        { w: 1280, h: 720,  fps: 60, min: 4500, max: 4500 },
+        { w: 1280, h: 720,  fps: 30, min: 3000, max: 3000 },
+        { w: 854,  h: 480,  fps: 30, min: 1000, max: 2500, sinDato: true }] },
+      youtube: { nombre: 'YouTube', vertical: false, perfiles: [
+        { w: 1920, h: 1080, fps: 60, min: 6000, max: 17000 },
+        { w: 1920, h: 1080, fps: 30, min: 5000, max: 14000 },
+        { w: 1280, h: 720,  fps: 60, min: 3000, max: 8000 },
+        { w: 1280, h: 720,  fps: 30, min: 3000, max: 8000 },
+        { w: 854,  h: 480,  fps: 30, min: 400,  max: 4000 }] },
+      kick: { nombre: 'Kick', vertical: false, perfiles: [
+        { w: 1920, h: 1080, fps: 60, min: 6000, max: 8000, sinDato: true },
+        { w: 1920, h: 1080, fps: 30, min: 4500, max: 6000, sinDato: true },
+        { w: 1280, h: 720,  fps: 60, min: 4500, max: 6000, sinDato: true },
+        { w: 1280, h: 720,  fps: 30, min: 3000, max: 4500, sinDato: true },
+        { w: 854,  h: 480,  fps: 30, min: 1000, max: 2500, sinDato: true }] },
+      tiktok: { nombre: 'TikTok LIVE', vertical: true, perfiles: [
+        { w: 1080, h: 1920, fps: 60, min: 6000, max: 8000, sinDato: true },
+        { w: 1080, h: 1920, fps: 30, min: 4000, max: 4000 },
+        { w: 720,  h: 1280, fps: 60, min: 3000, max: 4000, sinDato: true },
+        { w: 720,  h: 1280, fps: 30, min: 2000, max: 4000, sinDato: true },
+        { w: 480,  h: 854,  fps: 30, min: 1000, max: 2000, sinDato: true }] }
+    };
+
+    var $ = function (id) { return document.getElementById(id); };
+    var form = $('calc'), cuerpo = $('res-cuerpo'), anuncio = $('anuncio');
+
+    // 6000 -> «6.000»
+    function miles(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+    // 7.5 -> «7,5»
+    function mbps(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
+    function abajo100(n) { return Math.floor(n / 100) * 100; }
+    function arriba10(n) { return Math.ceil(n * 10 - 1e-9) / 10; }
+    function valor(nombre) { var e = form.querySelector('input[name="' + nombre + '"]:checked'); return e ? e.value : ''; }
+
+    function puntaje(p, prio) {
+      // fluidez: primero los FPS; nitidez: primero la resolución y, a igual resolución, 30 FPS (más bits por cuadro)
+      return prio === 'fluidez' ? p.fps * 10000 + p.h : p.h * 10000 + (p.fps === 30 ? 1 : 0);
+    }
+    function ordenados(plat, prio) {
+      return PLAT[plat].perfiles.slice().sort(function (a, b) { return puntaje(b, prio) - puntaje(a, prio); });
+    }
+    // Una sola salida: el mejor perfil que entra en el presupuesto (kbps de video + audio).
+    function elegir(plat, presupuesto, prio) {
+      var lista = ordenados(plat, prio), viable = null, i;
+      for (i = 0; i < lista.length; i++) { if (lista[i].min + AUDIO <= presupuesto) { viable = lista[i]; break; } }
+      var menor = PLAT[plat].perfiles[PLAT[plat].perfiles.length - 1];
+      if (!viable) return { p: menor, bitrate: menor.min, ok: false, mejor: lista[0] };
+      var bit = Math.max(viable.min, Math.min(viable.max, abajo100(presupuesto - AUDIO)));
+      // el siguiente nivel que todavía no entra
+      var mejor = null;
+      for (i = lista.length - 1; i >= 0; i--) { if (puntaje(lista[i], prio) > puntaje(viable, prio) && lista[i].min + AUDIO > presupuesto) { mejor = lista[i]; break; } }
+      return { p: viable, bitrate: bit, ok: true, mejor: mejor };
+    }
+    // Doble directo: el mejor par Twitch + TikTok que entra junto.
+    function elegirDoble(presupuesto, prio) {
+      var a = PLAT.twitch.perfiles, b = PLAT.tiktok.perfiles, i, j, mejor = null;
+      var maxA = puntaje(ordenados('twitch', prio)[0], prio), maxB = puntaje(ordenados('tiktok', prio)[0], prio);
+      for (i = 0; i < a.length; i++) for (j = 0; j < b.length; j++) {
+        var costo = a[i].min + b[j].min + 2 * AUDIO;
+        if (costo > presupuesto) continue;
+        var pt = puntaje(a[i], prio) / maxA + puntaje(b[j], prio) / maxB;
+        if (!mejor || pt > mejor.pt + 1e-9 || (Math.abs(pt - mejor.pt) < 1e-9 && costo < mejor.costo)) mejor = { a: a[i], b: b[j], pt: pt, costo: costo };
+      }
+      if (!mejor) {
+        var la = a[a.length - 1], lb = b[b.length - 1];
+        return { ok: false, a: la, b: lb, bitA: la.min, bitB: lb.min, costo: la.min + lb.min + 2 * AUDIO };
+      }
+      var sobra = presupuesto - mejor.costo;
+      var bitB = mejor.b.min, bitA = mejor.a.min, extra;
+      extra = Math.min(sobra, mejor.b.max - mejor.b.min); bitB += extra; sobra -= extra;
+      extra = Math.min(sobra, mejor.a.max - mejor.a.min); bitA += extra;
+      return { ok: true, a: mejor.a, b: mejor.b, bitA: Math.max(mejor.a.min, abajo100(bitA)), bitB: Math.max(mejor.b.min, abajo100(bitB)), costo: mejor.costo };
+    }
+
+    function codificador(cod, prio, plat) {
+      var n = prio === 'nitidez', kick = plat === 'kick';
+      var perfil = kick ? 'Perfil Main' : 'Perfil High';
+      if (cod === 'nvenc') return { nom: 'NVIDIA NVENC H.264', preset: n ? 'P6: Más lento (mejor calidad)' : 'P3: Rápido (más fluido)',
+        extra: perfil + ' · ' + (kick ? 'Ultra baja latencia' : 'Alta calidad') + ' · Una pasada · B-frames 2' };
+      if (cod === 'amd') return { nom: 'AMD HW H.264 (AVC)', preset: n ? 'Calidad (Quality)' : 'Equilibrado (Balanced)', extra: perfil + ' · B-frames 2' };
+      if (cod === 'qsv') return { nom: 'Intel QuickSync H.264', preset: n ? 'Calidad (Quality)' : 'Equilibrado (Balanced)', extra: perfil };
+      return { nom: 'x264 (CPU)', preset: n ? 'fast' : 'veryfast', extra: perfil + (kick ? ' · Ajuste zerolatency' : '') };
+    }
+
+    function tarjeta(titulo, sub, p, bitrate, plat, cod, prio) {
+      var c = codificador(cod, prio, plat);
+      var res = p.w + ' × ' + p.h;
+      return '<section class="tarj salida" aria-label="' + titulo + '">' +
+        '<h3>' + titulo + '</h3><p class="sub">' + sub + '</p><dl>' +
+        '<div class="fila"><dt>Resolución</dt><dd class="grande">' + res + '</dd></div>' +
+        '<div class="fila"><dt>FPS</dt><dd class="grande">' + p.fps + '</dd></div>' +
+        '<div class="fila"><dt>Bitrate de video</dt><dd class="grande">' + miles(bitrate) + ' kbps</dd></div>' +
+        '<div class="fila"><dt>Bitrate de audio</dt><dd>' + AUDIO + ' kbps (AAC estéreo)</dd></div>' +
+        '<div class="fila"><dt>Fotogramas clave</dt><dd>2 s · control de tasa CBR</dd></div>' +
+        '<div class="fila"><dt>Codificador</dt><dd>' + c.nom + '</dd></div>' +
+        '<div class="fila"><dt>Preset</dt><dd>' + c.preset + '</dd></div>' +
+        '<div class="fila"><dt>Otros ajustes</dt><dd>' + c.extra + '</dd></div>' +
+        '</dl></section>';
+    }
+
+    function render() {
+      var raw = String($('subida').value).replace(',', '.').replace(/[^\d.]/g, '');
+      var sub = parseFloat(raw);
+      var prio = valor('prioridad'), doble = valor('salida') === 'doble', cod = $('codificador').value;
+      var platSel = $('plataforma');
+      platSel.disabled = doble;
+      var plat = doble ? 'twitch' : platSel.value;
+      var avisos = [], html = '', resumen = '';
+
+      if (!(sub > 0) || sub > 10000) {
+        $('subida').setAttribute('aria-invalid', 'true');
+        cuerpo.innerHTML = '<div class="avisos"><p class="aviso mal"><strong>Falta tu velocidad de subida.</strong> Escribe un número en Mbps, por ejemplo 10 o 7,5.</p></div>';
+        anunciar('Falta tu velocidad de subida. Escribe un número en megabits por segundo.');
+        return;
+      }
+      $('subida').removeAttribute('aria-invalid');
+
+      var presupuesto = sub * 1000 * USO;   // kbps utilizables
+      var usado, tituloUso;
+
+      if (doble) {
+        var d = elegirDoble(presupuesto, prio);
+        html += '<div class="res-grupo dos">' +
+          tarjeta('Twitch · horizontal', 'Salida 1 de OBS', d.a, d.bitA, 'twitch', cod, prio) +
+          tarjeta('TikTok · vertical', 'Salida 2: Aitum Vertical', d.b, d.bitB, 'tiktok', cod, prio) + '</div>';
+        usado = d.bitA + d.bitB + 2 * AUDIO;
+        resumen = 'Doble directo. Twitch: ' + d.a.w + ' por ' + d.a.h + ' a ' + d.a.fps + ' FPS, ' + miles(d.bitA) + ' kbps de video. TikTok: ' +
+          d.b.w + ' por ' + d.b.h + ' a ' + d.b.fps + ' FPS, ' + miles(d.bitB) + ' kbps de video. Audio ' + AUDIO + ' kbps en cada salida.';
+        if (!d.ok) {
+          var nec = arriba10(d.costo / USO / 1000);
+          avisos.push('<p class="aviso mal"><strong>Tu subida no alcanza para el doble directo.</strong> Hasta lo más bajo de los dos pide unos ' + mbps(nec) + ' Mbps de subida. Transmite a una sola plataforma o sube tu conexión.</p>');
+          resumen = 'Tu subida no alcanza para el doble directo. Necesitas al menos ' + mbps(nec) + ' megabits por segundo. ' + resumen;
+        }
+        if (cod === 'x264') avisos.push('<p class="aviso">Dos salidas con la CPU pesan mucho. Si OBS pierde cuadros, baja las dos a 720p o usa una placa de video.</p>');
+        avisos.push('<p class="aviso info">El vertical de TikTok necesita un segundo lienzo en OBS. <a href="/aitum-vertical-obs/">Cómo hacerlo con Aitum Vertical</a>. TikTok decide quién puede transmitir desde la PC: <a href="/live-tiktok-desde-pc/">cómo sacar la clave</a>.</p>');
+      } else {
+        var r = elegir(plat, presupuesto, prio), nom = PLAT[plat].nombre;
+        var titulo = nom + (PLAT[plat].vertical ? ' · vertical' : ' · horizontal');
+        html += '<div class="res-grupo">' + tarjeta(titulo, 'Salida de OBS', r.p, r.bitrate, plat, cod, prio) + '</div>';
+        usado = r.bitrate + AUDIO;
+        resumen = nom + ': ' + r.p.w + ' por ' + r.p.h + ' a ' + r.p.fps + ' FPS, ' + miles(r.bitrate) + ' kbps de video y ' + AUDIO + ' kbps de audio.';
+        if (!r.ok) {
+          var nec2 = arriba10((r.p.min + AUDIO) / USO / 1000);
+          avisos.push('<p class="aviso mal"><strong>Tu subida no alcanza.</strong> Hasta el ajuste más bajo de ' + nom + ' pide unos ' + mbps(nec2) + ' Mbps de subida. Con la tuya, el directo se puede cortar.</p>');
+          resumen = 'Tu subida no alcanza. Necesitas al menos ' + mbps(nec2) + ' megabits por segundo. ' + resumen;
+        } else if (r.mejor) {
+          var nec3 = arriba10((r.mejor.min + AUDIO) / USO / 1000);
+          avisos.push('<p class="aviso info">Para ' + r.mejor.w + ' × ' + r.mejor.h + ' a ' + r.mejor.fps + ' FPS necesitas unos ' + mbps(nec3) + ' Mbps de subida.</p>');
+        }
+        if (r.p.sinDato) avisos.push('<p class="aviso info">' + nom + ' no publica un número oficial para este ajuste. Usamos un valor prudente: si ves cortes, bájalo 500 kbps.</p>');
+        if (cod === 'x264' && r.p.h >= 1080 && r.p.fps >= 60) avisos.push('<p class="aviso">1080p a 60 FPS con la CPU es pesado. Si OBS pierde cuadros, prueba con 720p.</p>');
+        if (plat === 'tiktok') avisos.push('<p class="aviso info">TikTok decide quién puede transmitir desde la PC. <a href="/live-tiktok-desde-pc/">Cómo sacar la clave, paso a paso</a>. En OBS necesitas un lienzo vertical: <a href="/aitum-vertical-obs/">Aitum Vertical</a>.</p>');
+        if (plat === 'kick') avisos.push('<p class="aviso info">Skalix no está afiliado a Kick. Kick acepta de 1.000 a 8.000 kbps y solo video H.264.</p>');
+      }
+
+      var pct = Math.round(usado / (sub * 1000) * 100);
+      var ancho = Math.min(100, pct);
+      var pasa = usado > presupuesto + 1;
+      var uso = '<div class="tarj uso"><p><strong>Usas ' + mbps(usado / 1000) + ' Mbps de tu subida de ' + mbps(sub) + ' Mbps (' + pct + ' %).</strong> ' +
+        (pasa ? 'Pasa del 75 % recomendado.' : 'Estás dentro del 75 % recomendado.') + '</p>' +
+        '<div class="barra" aria-hidden="true"><i style="width:' + ancho + '%"></i><b></b></div>' +
+        '<p class="marca-75">La línea marca el 75 %: ' + mbps(presupuesto / 1000) + ' Mbps.</p></div>';
+      if (pasa && !avisos.length) avisos.push('<p class="aviso mal">Pasa del 75 % de tu subida.</p>');
+
+      cuerpo.innerHTML = (avisos.length ? '<div class="avisos">' + avisos.join('') + '</div>' : '') + html + uso;
+      anunciar(resumen + ' Usas el ' + pct + ' por ciento de tu subida.');
+    }
+
+    // El anuncio se retrasa para no leer cada tecla.
+    var t = null;
+    function anunciar(txt) { clearTimeout(t); t = setTimeout(function () { anuncio.textContent = txt; }, 700); }
+
+    form.addEventListener('input', render);
+    form.addEventListener('change', render);
+    form.addEventListener('submit', function (e) { e.preventDefault(); render(); });
+    render();
+    // La primera lectura va sin retraso para que el lector de pantalla tenga algo al abrir.
+  })();
+</script>
+
+</body>
+</html>

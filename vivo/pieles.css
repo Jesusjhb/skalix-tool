@@ -1,0 +1,97 @@
+/* Skalix · PIELES de los overlays (24 nov 2026)
+   Una piel cambia FONDO y COLORES, nunca el diseño ni las medidas. La elige cada overlay con
+   ?piel=<id> o con la clave de config `piel`; el overlay pone <html data-piel="<id>">.
+   Sin atributo (o piel desconocida) = skalix, la neutra de fábrica.
+   Arte propio inspirado en géneros: nada de logos, nombres ni personajes de ningún juego.
+   Para transparencias usar los *-rgb: rgba(var(--p-acento-rgb), .5). Sin color-mix(): OBS trae un CEF viejo.
+   El arte se pide solo para la piel elegida (background-image dentro de su bloque).
+
+   Tokens
+   --p-acento / -rgb     color principal: números, barras, aro activo
+   --p-acento-claro      texto resaltado y % sobre relleno
+   --p-acento-osc        final de degradés, sombras de color
+   --p-acento-2 / -rgb   segundo color del degradé de barras y bordes
+   --p-panel-1 / -2      degradé del panel (arriba → abajo)
+   --p-panel-rgb         base del panel para vidrios con alfa
+   --p-fila              relleno de filas y cajitas (con alfa)
+   --p-borde / --p-borde-rgb   aro de neón de afuera
+   --p-texto / --p-texto-2     texto principal y secundario
+   --p-oro / -claro / -rgb     ganador, corona, prioridad regalo
+   --p-arte              url del paisaje (none = sin paisaje)
+   --p-arte-opacidad     cuánto se ve el paisaje
+   --p-resplandor        luz de fondo cuando no hay arte (radial)                                        */
+
+:root,
+html[data-piel="skalix"] {
+  --p-acento: #9500ff;      --p-acento-rgb: 149, 0, 255;
+  --p-acento-claro: #c08cff;
+  --p-acento-osc: #5a00a0;
+  --p-acento-2: #b144ff;    --p-acento-2-rgb: 177, 68, 255;
+  --p-panel-1: #1a1328;     --p-panel-2: #0b0814;   --p-panel-rgb: 21, 18, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #9500ff;       --p-borde-rgb: 149, 0, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 255, 255, .72);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: none;           --p-arte-opacidad: 0;
+  --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%);
+}
+
+/* Ciudad de neón (inspirada en ciudades de crimen de los 80: palmeras, atardecer y neón) = la «Miami» de hoy */
+html[data-piel="ciudad"] {
+  --p-acento: #ff3fc8;      --p-acento-rgb: 255, 63, 200;
+  --p-acento-claro: #ff9aea;
+  --p-acento-osc: #c0189a;
+  --p-acento-2: #b44dff;    --p-acento-2-rgb: 180, 77, 255;
+  --p-panel-1: #3a0b5a;     --p-panel-2: #150330;   --p-panel-rgb: 32, 6, 58;
+  --p-fila: rgba(255, 255, 255, .06);
+  --p-borde: #ff3fc8;       --p-borde-rgb: 255, 63, 200;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 240, 251, .78);
+  --p-oro: #ffcf3a;         --p-oro-claro: #ffe27a;  --p-oro-rgb: 255, 207, 58;
+  --p-arte: url("img/pieles/ciudad.webp");  --p-arte-opacidad: 1;
+  --p-resplandor: none;
+}
+
+/* Battle royale (inspirada en islas de battle royale: cielo, isla y tormenta violeta) — colores provisorios hasta el arte */
+html[data-piel="battle"] {
+  --p-acento: #2fb4ff;      --p-acento-rgb: 47, 180, 255;
+  --p-acento-claro: #9be0ff;
+  --p-acento-osc: #1565c0;
+  --p-acento-2: #8a5cff;    --p-acento-2-rgb: 138, 92, 255;
+  --p-panel-1: #142a5c;     --p-panel-2: #0a1430;   --p-panel-rgb: 14, 28, 64;
+  --p-fila: rgba(255, 255, 255, .07);
+  --p-borde: #3fc3ff;       --p-borde-rgb: 63, 195, 255;
+  --p-texto: #ffffff;       --p-texto-2: rgba(230, 244, 255, .8);
+  --p-oro: #ffd23a;         --p-oro-claro: #ffe680;  --p-oro-rgb: 255, 210, 58;
+  --p-arte: url("img/pieles/battle.webp");  --p-arte-opacidad: 1;
+  --p-resplandor: none;
+}
+
+/* Bloques (inspirada en mundos de cubos: pasto, tierra y cielo) — colores provisorios hasta el arte */
+html[data-piel="bloques"] {
+  --p-acento: #5fd35a;      --p-acento-rgb: 95, 211, 90;
+  --p-acento-claro: #b6f2a8;
+  --p-acento-osc: #2e8a2b;
+  --p-acento-2: #3fb7e8;    --p-acento-2-rgb: 63, 183, 232;
+  --p-panel-1: #262019;     --p-panel-2: #110e0a;   --p-panel-rgb: 30, 25, 19;
+  --p-fila: rgba(255, 255, 255, .06);
+  --p-borde: #6bdc5a;       --p-borde-rgb: 107, 220, 90;
+  --p-texto: #ffffff;       --p-texto-2: rgba(240, 255, 236, .78);
+  --p-oro: #ffd23a;         --p-oro-claro: #ffe680;  --p-oro-rgb: 255, 210, 58;
+  --p-arte: url("img/pieles/bloques.webp");  --p-arte-opacidad: 1;
+  --p-resplandor: none;
+}
+
+/* Shooter táctico (inspirada en shooters tácticos: grafito, rojo y líneas de mira) — colores provisorios hasta el arte */
+html[data-piel="shooter"] {
+  --p-acento: #ff4655;      --p-acento-rgb: 255, 70, 85;
+  --p-acento-claro: #ff9aa2;
+  --p-acento-osc: #b0202c;
+  --p-acento-2: #ff8a3d;    --p-acento-2-rgb: 255, 138, 61;
+  --p-panel-1: #1c1f26;     --p-panel-2: #0d0f13;   --p-panel-rgb: 22, 25, 31;
+  --p-fila: rgba(255, 255, 255, .05);
+  --p-borde: #ff4655;       --p-borde-rgb: 255, 70, 85;
+  --p-texto: #ffffff;       --p-texto-2: rgba(255, 236, 238, .74);
+  --p-oro: #ffc53d;         --p-oro-claro: #ffe08a;  --p-oro-rgb: 255, 197, 61;
+  --p-arte: url("img/pieles/shooter.webp");  --p-arte-opacidad: 1;
+  --p-resplandor: none;
+}

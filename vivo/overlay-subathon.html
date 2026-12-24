@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extensible · Skalix</title>
+<style>
+  /* Fuente de navegador de 620 x 220. El reloj del Extensible, que se agranda
+     un instante y avisa "+30 s · fulano" cada vez que alguien suma tiempo.
+     24 nov: todo vive en un lienzo de 620 × 220 que se escala a la fuente; el aviso tiene su lugar arriba de la caja.
+       ?fondo=verde  fondo verde, para usarlo sin OBS
+       ?demo         reloj de ejemplo
+     24 nov · Ola 6: dos estilos cálidos más, calcados de las imágenes aprobadas (paleta naranja propia, la piel no los cambia):
+       estiloReloj = 'linea'   tarjeta casi negra con contorno naranja fino; cifras GRANDES y livianas (Geist 300). Lienzo 340 × 360 (16 dic: antes 340 × 458, más compacta). La etiqueta dice EXTENSIBLE, como los demás.
+       estiloReloj = 'franja'  tarjeta gris carbón; cifras altas y angostas (Barlow Condensed 700) y una franja naranja con marcas (ticks) que se llena:
+                               mide tiempo que queda / tiempo de referencia (el tope de horas del motor si hay; si no, el mayor tiempo que se vio en este directo). Lienzo 352 × 440.
+     El aviso «+30 s · fulano», el estado y «Queda poco» van en la píldora de arriba de la tarjeta (como en anillo / arena / cinta, pero fuera de la caja). */
+  @font-face { font-family: "Geist"; src: url("fuentes/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url("fuentes/geist-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Unbounded"; src: url("fuentes/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Geist", "Segoe UI", system-ui, sans-serif; color: #F4F2F8; }
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 620px; height: 220px; transform: translate(-50%, -50%) scale(var(--k, 1)); }
+  body.verde { background: #00ff00; }
+  .caja { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); min-width: 460px; max-width: 544px; padding: 13px 30px 15px; border-radius: 22px; text-align: center;
+    background: linear-gradient(180deg, rgba(20,17,27,.94), rgba(9,8,13,.94)); border: 1px solid rgba(255,255,255,.09);
+    box-shadow: 0 14px 22px -12px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06); }
+  .rot { font: 700 12px "Geist Mono", Consolas, monospace; letter-spacing: .2em; text-transform: uppercase; color: #FFC53D; }
+  .reloj { font: 800 76px/1 "Geist", system-ui; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-top: 6px; white-space: nowrap;
+    transition: transform .35s cubic-bezier(.34,1.56,.64,1), color .3s; }
+  .reloj.sube { transform: scale(1.07); color: #FFE08A; }
+  .estado { margin-top: 6px; font-size: 13px; color: #A19BAD; min-height: 18px; }
+  .pausa .reloj { color: #8E889A; }
+  .fin .reloj { color: #FF4D5E; }
+  .parpadea .reloj { animation: parpadea 1s steps(2, jump-none) infinite; }
+  @keyframes parpadea { 0% { opacity: 1; } 100% { opacity: .15; } }
+  .caja.oculto { opacity: 0; transition: opacity .6s; }
+  /* 9 dic · 593 (animaciones por parte): #cajaW envuelve a #caja (que se centra con transform) y ocupa todo el lienzo, sin transform propio: ahí va la animación de «Fondo».
+     No cambia nada de lo que se ve: el lienzo ya era el bloque de #caja. Brillo en #cajaW cruzaría el lienzo entero (no la tarjeta): se apaga. En la franja el ::after de la barra ya dibuja las marcas. */
+  #cajaW { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #cajaW.anim-brillo::after, .e-franja .bar.anim-brillo::after { animation: none; }
+  #cajaW.anim-brillo::after { display: none; }
+  .suma { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; padding: 6px 14px; border-radius: 999px;
+    max-width: 600px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis;
+    background: #FFC53D; color: #241703; font: 700 15px "Geist", system-ui; box-shadow: 0 10px 24px -8px rgba(255,197,61,.6);
+    animation: suma 2.6s cubic-bezier(.16,1,.3,1) forwards; }
+  /* 24 nov: entra desde la caja y se va en el lugar (antes subía y se salía por arriba) */
+  @keyframes suma { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.85); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    80% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, 0) scale(.96); } }
+  .suma .quien { display: inline-block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }   /* 24 nov: el nombre largo se corta con «…» */
+  .suma.hito { background: linear-gradient(90deg,#ffd84a,#ff9d00); color: #2a1600; font-weight: 800; box-shadow: 0 0 18px rgba(255,190,40,.55); }   /* 19 nov · hito */
+  /* 19 nov (UX) · tamaño del aviso «+X» (se elige en el editor) */
+  .suma.chico { padding: 4px 10px; font-size: 12px; }
+  .suma.grande { padding: 8px 20px; font-size: 21px; }
+  /* 25 nov · el motor puede RESTAR tiempo: «−N s» en rojo frío y el reloj baja un instante */
+  .suma.resta { background: #1d1218; color: #ff7a86; box-shadow: 0 0 0 1px rgba(255,77,94,.55), 0 10px 24px -8px rgba(255,77,94,.35); }
+  .reloj.baja { transform: scale(.95); color: #ff8a95; }
+  /* 24 nov · Ola 2: tres estilos de reloj nuevos (flip, marcador, neón) + estado «queda poco tiempo».
+     El de fábrica sigue siendo 'clasico' (todo lo de arriba, sin tocar). Solo se animan transform y opacity; los brillos son estáticos. */
+  .e-flip .reloj, .e-marcador .reloj, .e-neon .reloj { position: relative; height: 76px; margin: 8px auto 0; font-size: 76px; }
+  .e-flip .reloj.sube, .e-marcador .reloj.sube { transform: scale(1.04); color: inherit; }
+  .e-neon .reloj.sube { transform: none; color: inherit; }
+  .e-flip .reloj.baja, .e-marcador .reloj.baja { transform: scale(.97); color: inherit; }
+  .e-neon .reloj.baja { transform: none; color: inherit; }
+  .reloj .in { position: absolute; left: 0; top: 50%; width: max-content; display: flex; align-items: center; white-space: nowrap; letter-spacing: 0;
+    transform-origin: 0 50%; transform: translateY(-50%) scale(var(--f, 1)); }
+  .poco .reloj { animation: poco 1s ease-in-out infinite; }
+  @keyframes poco { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+  .poco .reloj { color: #FF4D5E; }                 /* clásico: mismo rojo que «terminó» */
+
+  /* 1) FLIP · fichas de aeropuerto */
+  .caja.e-flip { --dig: #F4F2F8; min-width: 0; max-width: none; width: 600px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .e-flip.poco, .e-flip.fin { --dig: #FF4D5E; }
+  .e-flip.pausa { --dig: #8E889A; }
+  .e-flip .estado { margin-top: 8px; }
+  .caja.e-flip { top: 60px; }                       /* más aire: la píldora «+X» no toca el rótulo (sin tarjeta) */
+  .caja.e-flip .suma { bottom: calc(100% + 10px); }
+  .e-flip .g { display: flex; gap: 6px; }
+  .e-flip .fs { position: relative; width: 18px; height: 76px; flex: none; }
+  .e-flip .fs::before, .e-flip .fs::after { content: ""; position: absolute; left: 5.5px; width: 7px; height: 7px; border-radius: 50%; background: #FFC53D; }
+  .e-flip .fs::before { top: 22px; } .e-flip .fs::after { top: 47px; }
+  .e-flip .fd { margin: 0 12px; font: 700 22px "Geist Mono", Consolas, monospace; color: #FFC53D; }
+  .fi { position: relative; width: 54px; height: 76px; flex: none; border-radius: 8px; perspective: 300px; box-shadow: 0 10px 18px -10px rgba(0,0,0,.8); }
+  .fi .m { position: absolute; left: 0; width: 100%; height: 38px; overflow: hidden; backface-visibility: hidden; }
+  .fi .ma { top: 0; border-radius: 8px 8px 0 0; background: linear-gradient(#24212c, #1a1820); transform-origin: 50% 100%; }
+  .fi .mb { top: 38px; border-radius: 0 0 8px 8px; background: linear-gradient(#121016, #0d0c11); transform-origin: 50% 0; }
+  .fi .m i { position: absolute; left: 0; right: 0; font: normal 800 60px/76px "Geist", system-ui; text-align: center; font-variant-numeric: tabular-nums; color: var(--dig); }
+  .fi .ma i { top: 0; } .fi .mb i { top: -38px; }
+  .fi::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: 8px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), inset 0 1px 0 rgba(255,255,255,.08);
+    background: linear-gradient(transparent 37.5px, rgba(0,0,0,.75) 37.5px, rgba(0,0,0,.75) 38.5px, transparent 38.5px); }
+  .fi::before { content: ""; position: absolute; left: 0; top: 35px; width: 100%; height: 6px; z-index: 6; pointer-events: none;
+    background: linear-gradient(#08070b, #08070b) 0 0 / 2px 100% no-repeat, linear-gradient(#08070b, #08070b) 100% 0 / 2px 100% no-repeat; }
+  .fi .fl { z-index: 3; }
+  .fi .fa { animation: flA .16s ease-in forwards; }
+  .fi .fb { animation: flB .16s ease-out .16s both; }
+  @keyframes flA { from { transform: rotateX(0); } to { transform: rotateX(-90deg); } }
+  @keyframes flB { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+
+  /* 2) MARCADOR · tablero LED de estadio (7 segmentos en SVG) */
+  .caja.e-marcador { --seg: #FFB020; --segg: rgba(255,176,32,.55); --segoff: rgba(255,176,32,.05); min-width: 340px; max-width: 600px; width: max-content; padding: 12px 22px; border-radius: 14px;
+    background: radial-gradient(circle at 1.5px 1.5px, rgba(255,255,255,.035) .8px, transparent 1.1px) 0 0 / 3px 3px, #050506; border: 2px solid #1d1d22; box-shadow: 0 14px 22px -12px rgba(0,0,0,.75); }
+  .e-marcador::before { content: ""; position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); pointer-events: none; }
+  .e-marcador.poco, .e-marcador.fin { --seg: #FF3B4E; --segg: rgba(255,59,78,.55); --segoff: rgba(255,59,78,.05); }
+  .e-marcador.pausa { --seg: #8c6a22; --segg: rgba(140,106,34,0); }
+  .e-marcador .rot { color: rgba(255,176,32,.7); }
+  .e-marcador .estado { margin-top: 8px; font: 12px/16px "Geist Mono", Consolas, monospace; color: #8a8478; min-height: 16px; }
+  .e-marcador .g { display: flex; gap: 10px; }
+  .sv { width: 44px; height: 76px; flex: none; overflow: visible; transform: skewX(-6deg); filter: drop-shadow(0 0 6px var(--segg)); }
+  .sv .sg { fill: var(--segoff); } .sv .sg.on { fill: var(--seg); }
+  .e-marcador .ms { position: relative; width: 28px; height: 76px; flex: none; transform: skewX(-6deg); }
+  .e-marcador .ms::before, .e-marcador .ms::after { content: ""; position: absolute; left: 10px; width: 8px; height: 8px; background: var(--seg); box-shadow: 0 0 6px var(--segg); }
+  .e-marcador .ms::before { top: 22px; } .e-marcador .ms::after { top: 47px; }
+  .e-marcador .md { margin: 0 10px; font: 700 24px "Geist Mono", Consolas, monospace; color: var(--seg); }
+  .caja.e-marcador .suma { background: #050506; border: 1px solid #FFB020; color: #FFB020; box-shadow: none; font-family: "Geist Mono", Consolas, monospace; font-weight: 700; }
+  .caja.e-marcador .suma.hito { background: #FFB020; color: #050506; }
+  .caja.e-marcador .suma.resta { border-color: #FF3B4E; color: #FF3B4E; }
+
+  /* 3) NEÓN · tubos sobre vidrio oscuro */
+  .caja.e-neon { --tubo: #ff4fd8; --tubo-a: rgba(255,79,216,.55); --nuc: #ffd6f5; min-width: 380px; max-width: 600px; width: max-content; padding: 13px 30px 15px; border-radius: 20px;
+    background: rgba(8,6,15,.82); border: 1px solid rgba(255,79,216,.35); box-shadow: 0 0 24px rgba(255,79,216,.25); }
+  .e-neon.poco, .e-neon.fin { --tubo: #ff4d5e; --tubo-a: rgba(255,77,94,.55); --nuc: #ffd0d5; }
+  .caja.e-neon.poco { border-color: rgba(255,79,216,.2); }
+  .e-neon.pausa { --tubo: #6d6677; --tubo-a: rgba(109,102,119,.3); --nuc: #cfcad6; }
+  .e-neon .rot { font: 700 12px "Unbounded", "Geist", system-ui; letter-spacing: .2em; color: #6fe8ff; text-shadow: 0 0 8px rgba(111,232,255,.7); }
+  .tubo { position: relative; display: inline-block; font: 700 76px/1 "Geist", system-ui; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+    color: transparent; -webkit-text-stroke: 2px var(--tubo); text-shadow: 0 0 8px var(--tubo), 0 0 22px var(--tubo-a); }
+  .tubo::before, .tubo::after { content: attr(data-t); position: absolute; left: 0; top: 0; white-space: nowrap; color: transparent; }
+  .tubo::before { -webkit-text-stroke: 2px var(--tubo); text-shadow: 0 0 16px var(--tubo), 0 0 36px var(--tubo-a); opacity: .6; }   /* capa de brillo: al sumar sube .6 → 1 → .6 */
+  .tubo::after { -webkit-text-stroke: 1px var(--nuc); text-shadow: none; }                                                          /* núcleo claro del tubo */
+  .e-neon .reloj.sube .tubo::before { animation: neonSube .4s ease-in-out; }
+  @keyframes neonSube { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+  .caja.e-neon .suma { background: transparent; border: 1.5px solid #6fe8ff; color: #6fe8ff; text-shadow: 0 0 8px rgba(111,232,255,.7); box-shadow: 0 0 14px rgba(111,232,255,.25); }
+  .caja.e-neon .suma.hito { background: rgba(111,232,255,.16); color: #e9fbff; }
+  .caja.e-neon .suma.resta { border-color: #ff4d5e; color: #ff8a95; text-shadow: 0 0 8px rgba(255,77,94,.7); box-shadow: 0 0 14px rgba(255,77,94,.25); }
+
+  /* 25 nov · Ola 5: tres estilos más, calcados de extensible-estilos-v1.png (aprobada): ANILLO, RELOJ DE ARENA y CINTA. Los cuatro de arriba no cambian.
+     Cada uno tiene su propio lienzo (se escala igual): anillo 400 × 400 · arena 580 × 300 · cinta 1100 × 140. El aviso «+30 s · fulano» va DENTRO del diseño (la píldora de abajo),
+     y en «queda poco» esa píldora dice «Queda poco» / «Últimos minutos». Rendimiento: en reposo no hay animaciones infinitas ni rAF; solo cambia el anillo (1 vez por segundo). */
+  body.l-anillo #lienzo { width: 400px; height: 400px; }
+  body.l-arena #lienzo { width: 580px; height: 300px; }
+  body.l-cinta #lienzo { width: 1100px; height: 140px; }
+  .x-an, .x-ar, .x-ci, .pw, .av, .ln { display: none; }
+  .caja.e-anillo, .caja.e-arena, .caja.e-cinta { --ac: #9A20F8; --acg: rgba(154,32,248,.62); --acf: rgba(154,32,248,.30); --pf1: #20103a; --pf2: #0d0716; --dig: #fff; --icoA: #FFC53D; --oro: #FFC53D;
+    min-width: 0; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; transform: none; text-align: center; }
+  .e-anillo.poco, .e-anillo.fin, .e-arena.poco, .e-arena.fin, .e-cinta.poco, .e-cinta.fin { --ac: #FF3F40; --acg: rgba(255,63,64,.6); --acf: rgba(255,63,64,.30); --pf1: #35100f; --pf2: #12080a; --dig: #FF4A48; }
+  .e-arena.poco, .e-arena.fin, .e-cinta.poco, .e-cinta.fin { --icoA: #FF5A4D; }
+  .e-anillo.pausa, .e-arena.pausa, .e-cinta.pausa { --ac: #6d6677; --acg: rgba(109,102,119,.3); --acf: rgba(109,102,119,.25); --dig: #8E889A; }
+  .e-anillo .estado, .e-arena .estado, .e-cinta .estado { display: none; }
+  .e-anillo .reloj, .e-arena .reloj, .e-cinta .reloj, .e-anillo .reloj.sube, .e-arena .reloj.sube, .e-cinta .reloj.sube, .e-anillo .reloj.baja, .e-arena .reloj.baja, .e-cinta .reloj.baja { color: var(--dig); }
+  .e-anillo .reloj.sube, .e-arena .reloj.sube, .e-cinta .reloj.sube { transform: scale(1.04); }
+  .e-anillo .reloj.baja, .e-arena .reloj.baja, .e-cinta .reloj.baja { transform: scale(.97); }
+  .e-anillo.poco .reloj, .e-arena.poco .reloj, .e-cinta.poco .reloj { animation: none; }   /* sin pulso en reposo: el rojo ya avisa */
+  .e-anillo .reloj, .e-arena .reloj, .e-cinta .reloj { position: absolute; margin: 0; white-space: nowrap; letter-spacing: -.07em; font-weight: 800; text-align: center; }
+  .e-anillo .rot, .e-arena .rot, .e-cinta .rot { position: absolute; font: 700 24px/1 "Geist", system-ui; letter-spacing: .1em; color: #fff; text-transform: uppercase; }
+  .ln { position: absolute; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--oro), transparent); opacity: .9; }
+  /* la píldora (aviso de suma · estado · «queda poco») */
+  .pw { position: absolute; pointer-events: none; justify-content: center; align-items: center; }
+  .pil { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; height: 44px; padding: 0 22px 0 16px; border-radius: 999px; max-width: 100%;
+    white-space: nowrap; background: linear-gradient(180deg, var(--pf1), var(--pf2)) padding-box, linear-gradient(180deg, #FFE08A, #B98A2A 55%, #FFC53D) border-box; border: 2px solid transparent; color: #fff; font: 650 23px/1 "Geist", system-ui;
+    box-shadow: 0 0 16px -5px var(--acg), inset 0 0 14px -7px var(--acg); visibility: hidden; }
+  .pil.on { visibility: visible; animation: pilEnt .22s ease-out; }
+  @keyframes pilEnt { from { opacity: 0; transform: translateY(5px) scale(.96); } to { opacity: 1; transform: none; } }
+  .pil .pi { display: flex; flex: none; } .pil .pi:empty { display: none; } .pil .pi svg { display: block; width: 28px; height: 28px; }
+  .pil .pt { display: flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; white-space: pre; }   /* pre: los espacios de « · » no se pierden entre las piezas */
+  .pil .quien { display: block; flex: 0 1 auto; min-width: 3.6em; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .caja .pil.chico { height: 36px; min-width: 150px; font-size: 16px; } .caja .pil.chico .pi svg { width: 20px; height: 20px; }   /* «Tamaño del aviso» del editor (más específico que el tamaño de cada estilo) */
+  .caja .pil.grande { height: 56px; font-size: 28px; } .caja .pil.grande .pi svg { width: 32px; height: 32px; }
+  .pil.hito { background: linear-gradient(90deg,#ffd84a,#ff9d00); color: #2a1600; font-weight: 800; box-shadow: 0 0 18px rgba(255,190,40,.5); }
+  .pil.resta { color: #ff9aa4; background: linear-gradient(180deg, #2a1017, #12080a) padding-box, linear-gradient(180deg, #ff9aa4, #8a2a35) border-box; }
+
+  /* A) ANILLO · disco de vidrio con el anillo del minuto (segundos / 60) */
+  .caja.e-anillo { left: 9px; top: 9px; width: 382px; height: 382px; border-radius: 50%;
+    background: radial-gradient(110% 80% at 30% 12%, var(--acf), transparent 58%), radial-gradient(circle at 50% 55%, rgba(16,11,28,.97), rgba(5,4,9,.98) 72%);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.11), inset 0 0 26px rgba(255,255,255,.03), 0 0 34px -12px var(--acg); }
+  .e-anillo .x-an { display: block; position: absolute; left: 0; top: 0; width: 382px; height: 382px; overflow: visible; }
+  .x-an .rim { fill: none; stroke: rgba(205,180,255,.16); stroke-width: 5; }
+  .x-an .pista { fill: none; stroke: rgba(154,32,248,.3); stroke-width: 14; }
+  .e-anillo.poco .x-an .pista, .e-anillo.fin .x-an .pista, .e-anillo.pausa .x-an .pista { stroke: rgba(255,255,255,.16); }
+  .x-an .arco { fill: none; stroke: var(--ac); stroke-width: 14; stroke-linecap: round; filter: drop-shadow(0 0 7px var(--acg)); transition: stroke-dashoffset .2s linear; }
+  .x-an .arco.salto { transition: none; }
+  .x-an .cab { fill: #FFF3D6; stroke: #FFB020; stroke-width: 3.5; filter: drop-shadow(0 0 6px rgba(255,176,32,.9)); }
+  .e-anillo .rot { left: 0; width: 100%; top: 90px; }
+  .e-anillo .ln { display: block; width: 80px; left: 151px; } .e-anillo .l1 { top: 74px; } .e-anillo .l2 { top: 125px; } .e-anillo .l3 { top: 305px; width: 44px; left: 169px; }
+  .e-anillo .reloj { left: 45px; width: 292px; top: 141px; height: 86px; font-size: 80px; line-height: 86px; }
+  .e-anillo .l4, .e-arena .l3, .e-arena .l4 { display: none; }
+  .x-ar .ap { display: none; } .e-arena.poco .x-ar .an, .e-arena.fin .x-ar .an { display: none; } .e-arena.poco .x-ar .ap, .e-arena.fin .x-ar .ap { display: block; }
+  .e-anillo .pw { display: flex; left: 41px; width: 300px; top: 239px; height: 44px; }
+  .e-anillo .pil { min-width: 247px; }
+
+  /* B) RELOJ DE ARENA · tarjeta con el reloj (arte recortado) a la izquierda */
+  .caja.e-arena { left: 11px; top: 6px; width: 558px; height: 288px; border-radius: 22px; overflow: hidden;
+    background: radial-gradient(90% 120% at 12% 0%, rgba(255,255,255,.06), transparent 55%), linear-gradient(135deg, #1e1827, #0c0a11 52%, #150d1e);
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2), inset 0 -26px 30px -22px var(--acg); }
+  .e-arena::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--ac), transparent); box-shadow: 0 0 10px var(--acg); }
+  .e-arena .x-ar { display: block; position: absolute; left: 34px; top: 17px; width: 153px; height: 253px; }
+  .e-arena .x-ar img { display: block; width: 100%; height: 100%; }
+  .e-arena .x-ar .ap { display: none; }
+  .e-arena .ln { display: block; } .e-arena .l1 { left: 203px; top: 52px; width: 2px; height: 184px; background: linear-gradient(transparent, var(--oro) 20%, var(--oro) 80%, transparent); }
+  .e-arena .l2 { left: 345px; top: 74px; width: 120px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); }
+  .e-arena .rot { left: 221px; width: 330px; top: 39px; font-size: 23px; letter-spacing: .08em; display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .e-arena .rot::before, .e-arena .rot::after { content: ""; width: 36px; height: 2px; background: var(--oro); border-radius: 2px; }
+  .e-arena .reloj { left: 238px; width: 296px; top: 85px; height: 92px; font-size: 86px; line-height: 92px; }
+  .e-arena .pw { display: flex; left: 221px; width: 330px; top: 195px; height: 50px; }
+  .e-arena .pil { min-width: 303px; height: 50px; font-size: 25px; }
+
+  /* C) CINTA · franja ancha y fina para el borde de abajo (EXTENSIBLE | cifras | foto de quien sumó + aviso) */
+  .caja.e-cinta { left: 16px; top: 14px; width: 1068px; height: 112px; }
+  .caja.e-cinta:not(.con) { width: 735px; } .caja.e-cinta.sa { width: 982px; }   /* sin foto pero con aviso (p. ej. «Queda poco» antes de que alguien sume) */
+  .e-cinta .x-ci { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 112px; overflow: visible; filter: drop-shadow(0 0 9px var(--acf)); }
+  .x-ci .fondo { fill: url(#cf); } .x-ci .luz { fill: url(#cg); } .x-ci .borde { fill: none; stroke: url(#cb); stroke-width: 2; } .x-ci .oro { fill: none; stroke: #FFC53D; stroke-width: 2.4; stroke-linecap: round; }
+  .e-cinta .rot { left: 76px; width: 196px; top: 42px; font-size: 27px; letter-spacing: .08em; }
+  .e-cinta .ln { display: block; width: 116px; left: 116px; } .e-cinta .l1 { top: 24px; } .e-cinta .l2 { top: 83px; }
+  .e-cinta .ln.v { width: 2px; height: 60px; top: 26px; background: linear-gradient(transparent, var(--oro) 20%, var(--oro) 80%, transparent); }
+  .e-cinta .l3 { left: 308px; } .e-cinta .l4 { left: 677px; } .e-cinta:not(.con) .l4 { display: none; }
+  .e-cinta .reloj { left: 334px; width: 320px; top: 10px; height: 92px; font-size: 86px; line-height: 92px; }
+  .e-cinta .pw { left: 784px; width: 268px; top: 34px; height: 44px; }
+  .e-cinta.sa .pw { left: 700px; }
+  .e-cinta.con .pw { display: flex; justify-content: flex-start; }
+  .e-cinta .pil { min-width: 238px; height: 44px; font-size: 23px; }
+  .e-cinta .av { position: absolute; left: 694px; top: 11px; width: 90px; height: 90px; box-sizing: border-box; border-radius: 50%; overflow: hidden; border: 3px solid #FFC53D; z-index: 2;
+    background: linear-gradient(145deg, #6a1fc4, #2a1050); box-shadow: 0 0 0 2px rgba(0,0,0,.35), 0 0 16px -4px var(--acg); }
+  .e-cinta.con .av.hay { display: block; }
+  .av .ini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 800 40px/1 "Geist", system-ui; color: #fff; }
+  .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* 24 nov · Ola 6: LINEA y FRANJA (estilos cálidos). Paleta naranja fija, propia: la piel no los toca. Cada uno con su lienzo (se escala igual): linea 340 × 360 (16 dic; antes 340 × 458) · franja 352 × 440.
+     Arriba de la tarjeta queda un hueco de 64 px para la píldora (aviso «+30 s · fulano», estado y «Queda poco»). Solo se animan transform y opacity; el relleno de la franja se mueve 1 vez por segundo. */
+  @font-face { font-family: "Barlow Condensed"; src: url("fuentes/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; }
+  body.l-linea #lienzo { width: 340px; height: 360px; }
+  body.l-franja #lienzo { width: 352px; height: 440px; }
+  .bar { display: none; }
+  .caja.e-linea, .caja.e-franja { --nar: #ff5a14; --nar-g: rgba(255,90,20,.5); --dig: #fff; min-width: 0; max-width: none; padding: 0; transform: none; text-align: left; box-sizing: border-box; }
+  .e-linea.poco, .e-linea.fin, .e-franja.poco, .e-franja.fin { --dig: #FF4A48; }
+  .e-linea.pausa, .e-franja.pausa { --dig: #8E889A; }
+  .e-linea .estado, .e-franja .estado { display: none; }
+  .e-linea .rot, .e-franja .rot { position: absolute; text-transform: uppercase; }
+  .e-linea .reloj, .e-franja .reloj, .e-linea .reloj.sube, .e-franja .reloj.sube, .e-linea .reloj.baja, .e-franja .reloj.baja { color: var(--dig); }
+  .e-linea .reloj, .e-franja .reloj { position: absolute; margin: 0; white-space: nowrap; text-align: center; }
+  .e-linea .reloj.sube, .e-franja .reloj.sube { transform: scale(1.03); }
+  .e-linea .reloj.baja, .e-franja .reloj.baja { transform: scale(.98); }
+  .e-linea.poco .reloj, .e-franja.poco .reloj { animation: none; }   /* sin pulso: el rojo ya avisa */
+  .e-linea .pw, .e-franja .pw { display: flex; top: -62px; height: 56px; align-items: flex-end; }
+  .e-linea .pw { left: -21.5px; width: 340px; } .e-franja .pw { left: -17px; width: 352px; }   /* la píldora puede ocupar todo el ancho del lienzo (los bordes de la caja suman 1,5 y 1 px) */
+  .e-linea .pil, .e-franja .pil { min-width: 150px; max-width: 100%; }
+  /* la píldora, en el lenguaje de cada estilo */
+  .e-linea .pil { background: #0c0806; border: 1.5px solid var(--nar); color: #fff; font-weight: 500; box-shadow: 0 0 14px -4px var(--nar-g); }
+  .e-linea .pil.hito { background: var(--nar); color: #1a0a02; font-weight: 700; box-shadow: 0 0 14px -4px var(--nar-g); }
+  .e-linea .pil.resta { background: #0c0806; border-color: #FF4A48; color: #ff9aa4; box-shadow: 0 0 14px -4px rgba(255,74,72,.5); }
+  .e-franja .pil { background: #1c1b1d; border: 1px solid #38373a; color: #fff; font-weight: 600; box-shadow: 0 0 22px -8px var(--nar-g); }
+  .e-franja .pil.hito { background: var(--nar); border-color: var(--nar); color: #1a0a02; font-weight: 700; }
+  .e-franja .pil.resta { background: #1c1b1d; border-color: #FF4A48; color: #ff9aa4; }
+  .e-linea .pil .pi svg, .e-franja .pil .pi svg { stroke: var(--nar); }
+  .e-linea .pil.resta .pi svg, .e-franja .pil.resta .pi svg { stroke: #ff7a86; }
+
+  /* LINEA · tarjeta casi negra, contorno naranja fino y resplandor que sube desde abajo */
+  .caja.e-linea { left: 20px; top: 64px; width: 300px; height: 280px;   /* 16 dic · #308: antes 368 de alto; más compacta (rótulo y número más juntos, número igual) */ border-radius: 24px; border: 1.5px solid var(--nar);
+    background: radial-gradient(120% 34% at 50% 108%, rgba(255,90,20,.26), transparent 72%), #0c0806;
+    box-shadow: 0 0 10px -1px rgba(255,90,20,.4), 0 22px 30px -16px rgba(255,90,20,.6); }
+  .e-linea.pausa { --nar: #6d6677; --nar-g: rgba(109,102,119,.3); }
+  .caja.e-linea.pausa { box-shadow: 0 0 8px -2px rgba(109,102,119,.3); }
+  .e-linea.poco, .e-linea.fin { --nar: #FF4A48; --nar-g: rgba(255,74,72,.5); }
+  .e-linea .rot { left: 24px; top: 24px; font: 400 14px/1 "Geist", system-ui; letter-spacing: .03em; color: #bdb6b1; }
+  .e-linea .reloj { left: 14px; width: 272px; top: 74px; height: 120px; font: 300 84px/120px "Geist", system-ui; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+  /* FRANJA · tarjeta gris carbón, cifras altas y angostas y una franja naranja con marcas que se llena */
+  .caja.e-franja { left: 16px; top: 64px; width: 320px; height: 335px; border-radius: 22px; border: 1px solid #38373a; background: #1c1b1d;
+    box-shadow: 0 0 44px -8px rgba(255,90,20,.38), 0 18px 34px -18px rgba(255,90,20,.35); }
+  .e-franja.pausa { --nar: #6d6677; --nar-g: rgba(109,102,119,.3); }
+  .e-franja.poco, .e-franja.fin { --nar: #FF4A48; --nar-g: rgba(255,74,72,.5); }
+  .e-franja .rot { left: 26px; top: 18px; font: 500 15px/1 "Geist", system-ui; letter-spacing: .04em; color: #a3a2a5; }
+  .e-franja .reloj { left: 14px; width: 292px; top: 58px; height: 180px; font: 800 96px/180px "Geist", system-ui; letter-spacing: -.03em;   /* 16 dic · #308: misma letra y peso que el reloj clásico (Geist 800); sin angostar. Si no entra, textoNuevo la achica sola */  font-variant-numeric: tabular-nums; }
+  .e-franja .reloj .ang { display: inline-block; transform: none; }   /* 16 dic · #308: ya no se angosta (Geist). Antes: scaleX(.4) por Barlow, que queda más ancha que la de la referencia: las cifras van en su propio elemento y se angostan con transform (CEF viejo de OBS). El ancho útil sigue siendo 292 px (730 × .4) */
+  .e-franja .bar { display: block; position: absolute; left: 26px; top: 258px; width: 268px; height: 44px; border-radius: 22px; overflow: hidden; background: #3f1c0e;
+    box-shadow: 0 0 26px -4px var(--nar-g); }
+  .e-franja .bar .rel { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 22px; background: var(--nar); transform: translateX(-16%); transition: transform .9s linear; }
+  .e-franja .bar::after { content: ""; position: absolute; inset: 0; border-radius: 22px; pointer-events: none;
+    background: linear-gradient(90deg, rgba(70,16,0,.62) 0, rgba(70,16,0,.62) 1px, transparent 1px) 12px 50% / 7px 36% repeat-x,
+      linear-gradient(90deg, rgba(70,16,0,.62) 0, rgba(70,16,0,.62) 1.4px, transparent 1.4px) 12px 50% / 28px 64% repeat-x; }
+  .e-franja.pausa .bar { background: #2a272d; }
+  body.liviano .e-franja .bar .rel { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .e-franja .bar .rel { transition: none; } }
+  body.liviano .x-an .arco, body.liviano .pil.on { transition: none; animation: none; }
+  @media (prefers-reduced-motion: reduce) { .x-an .arco { transition: none; } .pil.on { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .poco .reloj, .fi .fl, .e-neon .reloj.sube .tubo::before { animation: none; } .parpadea .reloj { animation: none; } .reloj { transition: none; } .suma { animation-duration: .01ms; opacity: 1; } }
+  /* ================= 10 dic 2026 · 297: personalización (color, color2, fondo, sinfondo, letra, txtTitulo). Todo cuelga de clases en <body> que solo se ponen si la clave existe: sin ellas, el overlay queda idéntico a hoy.
+     color = el acento de cada estilo (hoy #FFC53D en el clásico y las fichas, el ámbar del marcador, el rosa del neón, el violeta del anillo y la arena, el naranja de línea y franja; en «queda poco», «terminó» y pausa mandan sus colores de aviso);
+     color2 = el detalle (rótulo cian del neón, líneas doradas del anillo y la arena, cola del anillo, pista de la franja, segundo color del aviso de hito). ================= */
+  @font-face { font-family: "Lilita One"; src: url("fuentes/lilita-one-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  body.s-c .caja:not([class*=" e-"]) .rot { color: var(--s-c); }
+  body.s-c .caja:not([class*=" e-"]) .suma:not(.hito):not(.resta), body.s-c .e-flip .suma:not(.hito):not(.resta) { background: var(--s-c); box-shadow: 0 10px 24px -8px var(--s-c6); }
+  body.s-c .caja:not([class*=" e-"]) .reloj.sube { color: var(--s-cl); }
+  body.s-c .suma.hito, body.s-c .pil.hito, body.s-c2 .suma.hito, body.s-c2 .pil.hito { background: linear-gradient(90deg, var(--s-cl, #ffd84a), var(--s-c2, var(--s-c, #ff9d00))); }
+  body.s-c .e-linea .pil.hito, body.s-c .e-franja .pil.hito { background: var(--nar); }
+  body.s-c .caja.e-marcador .suma.hito, body.s-c2 .caja.e-marcador .suma.hito { background: var(--s-c, #FFB020); }
+  body.s-c .e-flip .fd { color: var(--s-c); }
+  body.s-c .e-flip .fs::before, body.s-c .e-flip .fs::after { background: var(--s-c); }
+  body.s-c .e-marcador:not(.poco):not(.fin):not(.pausa) { --seg: var(--s-c); --segg: var(--s-c55); --segoff: var(--s-c05); }
+  body.s-c .e-marcador .rot { color: var(--s-c7); }
+  body.s-c .caja.e-marcador .suma:not(.resta):not(.hito) { border-color: var(--s-c); color: var(--s-c); }
+  body.s-c .caja.e-neon:not(.poco):not(.fin):not(.pausa) { --tubo: var(--s-c); --tubo-a: var(--s-c55); --nuc: var(--s-cl); border-color: var(--s-c35); box-shadow: 0 0 24px var(--s-c25); }
+  body.s-c2 .e-neon .rot { color: var(--s-c2); text-shadow: 0 0 8px var(--s-d7); }
+  body.s-c2 .caja.e-neon .suma:not(.resta) { border-color: var(--s-c2); color: var(--s-c2); text-shadow: 0 0 8px var(--s-d7); box-shadow: 0 0 14px var(--s-d25); }
+  body.s-c .e-anillo:not(.poco):not(.fin):not(.pausa), body.s-c .e-arena:not(.poco):not(.fin):not(.pausa), body.s-c .e-cinta:not(.poco):not(.fin):not(.pausa) { --ac: var(--s-c); --acg: var(--s-c6); --acf: var(--s-c3); }
+  body.s-c .e-anillo:not(.poco):not(.fin):not(.pausa) .x-an .pista { stroke: var(--s-c3); }
+  body.s-c2 .caja.e-anillo, body.s-c2 .caja.e-arena, body.s-c2 .caja.e-cinta { --oro: var(--s-c2); }
+  body.s-c .e-linea:not(.poco):not(.fin):not(.pausa), body.s-c .e-franja:not(.poco):not(.fin):not(.pausa) { --nar: var(--s-c); --nar-g: var(--s-c5); }
+  body.s-c .caja.e-linea:not(.poco):not(.fin):not(.pausa) { box-shadow: 0 0 10px -1px var(--s-c4), 0 22px 30px -16px var(--s-c6); }
+  body.s-c .caja.e-franja:not(.poco):not(.fin):not(.pausa) { box-shadow: 0 0 44px -8px var(--s-c4), 0 18px 34px -18px var(--s-c4); }
+  body.s-c2 .e-franja:not(.pausa) .bar { background: var(--s-c2); }
+  body.s-fondo .caja:not([class*=" e-"]) { background: var(--s-f94); }
+  body.s-fondo .fi .ma, body.s-fondo .fi .mb { background: var(--s-fondo); }
+  body.s-fondo .caja.e-marcador, body.s-fondo .caja.e-arena, body.s-fondo .caja.e-linea, body.s-fondo .caja.e-franja { background: var(--s-fondo); }
+  body.s-fondo .caja.e-neon { background: var(--s-f82); }
+  body.s-fondo .caja.e-anillo { background: radial-gradient(110% 80% at 30% 12%, var(--acf), transparent 58%), var(--s-fondo); }
+  /* sin caja: se va el fondo, el borde y la sombra de la tarjeta (en las fichas, las propias fichas); las cifras y el rótulo ganan una sombra suave para leerse sobre el juego */
+  body.s-sin #caja { background: none; border-color: transparent; box-shadow: none; }
+  body.s-sin .fi .ma, body.s-sin .fi .mb { background: none; box-shadow: none; }
+  body.s-sin .fi::after, body.s-sin .fi::before, body.s-sin .e-marcador::before, body.s-sin .e-arena::after, body.s-sin .x-an .rim { display: none; }
+  body.s-sin #caja .reloj, body.s-sin #caja .rot, body.s-sin #caja .estado { text-shadow: 0 2px 10px rgba(0,0,0,.75), 0 0 3px rgba(0,0,0,.6); }
+  body.s-sin #caja .tubo { text-shadow: 0 0 8px var(--tubo), 0 0 22px var(--tubo-a); }
+  /* letra: Pop (de fábrica) no pone clase. Car = Lilita One con borde oscuro, como el Carrusel de regalos */
+  body.s-f .rot, body.s-f .reloj, body.s-f .estado, body.s-f .suma, body.s-f .pil, body.s-f .fd, body.s-f .fi .m i, body.s-f .tubo, body.s-f .md, body.s-f .reloj .ang { font-family: var(--s-f); }
+  body.s-car .rot, body.s-car .reloj, body.s-car .estado, body.s-car .suma, body.s-car .pil, body.s-car .fd, body.s-car .fi .m i, body.s-car .md, body.s-car .reloj .ang { font-weight: 400; -webkit-text-stroke: .1em #14001f; paint-order: stroke fill; text-shadow: 0 .06em 0 #14001f; }
+  body.s-car .tubo { font-weight: 400; }
+  /* ================= 16 dic 2026 · 363 y 399 (Extensible avanzado y «Últimos que sumaron»). Todo es opcional: sin las claves nuevas el overlay queda idéntico a hoy. =================
+     animReloj = false → clase sin-anim-reloj: se apagan los pulsos, el parpadeo, las fichas que giran y el barrido del anillo y de la franja. colorPoco → clase s-poco: color propio cuando queda poco tiempo. */
+  body.sin-anim-reloj .reloj, body.sin-anim-reloj .reloj *, body.sin-anim-reloj .tubo::before, body.sin-anim-reloj .x-an .arco, body.sin-anim-reloj .e-franja .bar .rel, body.sin-anim-reloj .fi .fl, body.sin-anim-reloj .ult-f { animation: none !important; transition: none !important; }
+  body.s-poco .poco .reloj { color: var(--s-poco); }
+  body.s-poco .e-flip.poco { --dig: var(--s-poco); }
+  body.s-poco .e-marcador.poco { --seg: var(--s-poco); --segg: var(--s-poco5); --segoff: var(--s-poco05); }
+  body.s-poco .e-neon.poco { --tubo: var(--s-poco); --tubo-a: var(--s-poco5); --nuc: var(--s-pocol); }
+  body.s-poco .e-anillo.poco, body.s-poco .e-arena.poco, body.s-poco .e-cinta.poco { --ac: var(--s-poco); --acg: var(--s-poco5); --acf: var(--s-poco3); --dig: var(--s-poco); --icoA: var(--s-poco); }
+  body.s-poco .e-linea.poco, body.s-poco .e-franja.poco { --nar: var(--s-poco); --nar-g: var(--s-poco5); --dig: var(--s-poco); }
+  /* lista de los últimos que sumaron: debajo del lienzo del reloj (el lienzo se alarga lo que ocupa; ver ajustarLienzo) */
+  .ult { position: absolute; left: 0; width: 100%; display: none; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+  .ult.on { display: flex; }
+  .ult-f { display: flex; align-items: baseline; justify-content: center; gap: 12px; max-width: 94%; height: 26px; font: 600 21px/26px "Geist", system-ui, sans-serif; color: #F4F2F8; white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,.75), 0 0 3px rgba(0,0,0,.6); }
+  .ult-f .ult-q { min-width: 0; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+  .ult-f b { flex: none; font-weight: 800; color: var(--s-c, #FFC53D); font-variant-numeric: tabular-nums; }
+  .ult-f.nueva { animation: ultEnt .35s ease-out; }
+  @keyframes ultEnt { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .ult-f.nueva { animation: none; } }
+  body.s-f .ult-f { font-family: var(--s-f); }
+</style>
+<link rel="stylesheet" href="animaciones.css">   <!-- 9 dic · 593: animaciones por parte (después del CSS propio) -->
+</head>
+<body>
+  <div id="lienzo">
+  <div id="cajaW">
+  <div class="caja" id="caja">
+    <svg class="x-ci" id="ci" aria-hidden="true"></svg>
+    <svg class="x-an" viewBox="0 0 382 382" aria-hidden="true">
+      <circle class="rim" cx="191" cy="191" r="184"/>
+      <circle class="pista" cx="191" cy="191" r="171"/>
+      <path class="arco" id="arco" d="M249.48 30.32 A171 171 0 1 0 132.52 351.68 A171 171 0 1 0 249.48 30.32" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="100"/>
+      <circle class="cab" cx="249.48" cy="30.32" r="7"/>
+    </svg>
+    <div class="x-ar"><img class="an" src="img/extensible/arena-normal.webp" alt=""><img class="ap" src="img/extensible/arena-poco.webp" alt=""></div>
+    <i class="ln l1"></i><i class="ln l2"></i><i class="ln l3 v"></i><i class="ln l4 v"></i>
+    <div class="rot">Extensible</div>
+    <div class="bar" id="bar"><i class="rel" id="rel"></i></div>
+    <div class="reloj" id="reloj">--:--:--</div>
+    <div class="estado" id="estado"></div>
+    <div class="av" id="av"></div>
+    <div class="pw"><div class="pil" id="pil"><span class="pi" id="pi"></span><span class="pt" id="pt"></span></div></div>
+  </div>
+  </div>
+  <div class="ult" id="ult" aria-hidden="true"></div>
+  </div>
+<script src="animaciones-texto.js"></script>
+<script>
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const P = new URLSearchParams(location.search);
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const $ = (id) => document.getElementById(id);
+  // 24 nov · el lienzo de 620 × 220 se escala a la fuente (las fuentes viejas de pantalla completa quedan a tamaño real)
+  // 25 nov · Ola 5: anillo (400 × 400), arena (580 × 300) y cinta (1100 × 140) traen su propio lienzo; el resto sigue en 620 × 220
+  let lw = 620, lh = 220;
+  // 16 dic · 399: la lista «últimos que sumaron» (apagada de fábrica) va debajo del reloj: con ella prendida el lienzo se alarga lo que ocupa (ultExtra, 0 = como siempre)
+  let ultExtra = 0, ultLista = [];
+  function ajustarLienzo() {
+    const w = innerWidth, h = innerHeight, H = lh + ultExtra; let k = Math.min(w / lw, h / H);
+    if ((w >= 1600 && h >= 900) || (h >= 1600 && w >= 900)) k = Math.min(k, 1);
+    // 16 dic 2026 · #48 (medidas fijas): la caja de OBS es una sola, 620 × 618 (= overlays.js CAJA_RELOJ: el reloj más alto, Línea cálida 458, + la lista de 5 nombres, 160). Con la ventana de esa forma, cada reloj va centrado y sin agrandarse (escala de la caja, no la suya).
+    // Una fuente vieja con la forma de su reloj (620 × 220, 400 × 400, 340 × 458…) se ve igual que antes: la forma del reloj se mira primero.
+    if (Math.abs((w / h) / (lw / H) - 1) >= .002 && Math.abs((w / h) / (620 / 618) - 1) < .01) k = Math.min(w / 620, h / 618);
+    $('lienzo').style.setProperty('--k', k > 0 ? k : 1);
+    $('lienzo').style.height = ultExtra ? H + 'px' : ''; $('cajaW').style.height = ultExtra ? lh + 'px' : ''; $('ult').style.top = (lh + 6) + 'px';   // #cajaW sigue midiendo lo de siempre
+  }
+  addEventListener('resize', ajustarLienzo); ajustarLienzo();
+  let st = null, base = 0, recibido = 0, ultima = null, largoReloj = 0;
+  // 19 nov (UX) · cómo se ve el reloj y el aviso al sumar: los ajustes del editor (config-overlays.js, clave «subathon»)
+  // 16 dic · 363 y 399: valores de prueba por el link (como ?estilo=): ?ms=1 · ?anim=0 · ?alcero=negativo|bucle · ?colorpoco=ff8800 · ?ultimos=3..5 · ?poco=min. De fábrica no hay nada: se usa lo guardado.
+  const urlCfg = (() => { const o = {}, g = (k) => P.get(k) || '';
+    if (g('ms') === '1') o.msReloj = true; if (g('anim') === '0') o.animReloj = false;
+    if (['parar', 'negativo', 'bucle'].includes(g('alcero'))) o.alCero = g('alcero');
+    if (/^[0-9a-f]{6}$/i.test(g('colorpoco'))) o.colorPoco = '#' + g('colorpoco');
+    if (g('ultimos')) { o.ultimosVer = true; o.ultimosN = Math.max(3, Math.min(5, Math.round(Number(g('ultimos'))) || 3)); }
+    if (g('poco') && isFinite(Number(g('poco')))) o.pocoTiempoMin = Number(g('poco'));
+    return o; })();
+  let cfg = { estiloReloj: 'clasico', pocoTiempoMin: 5, formatoReloj: 'hms', sumaVer: true, sumaTam: 'normal', sumaQuien: true, sonidoSuma: '', volSuma: 70, msReloj: false, animReloj: true, alCero: 'parar', colorPoco: '', ultimosVer: false, ultimosN: 3, ...urlCfg };
+  const p2 = (n) => String(n).padStart(2, '0');
+  // 16 dic · 363: milisegundos (solo en los estilos de texto: las fichas y el marcador siguen con segundos) y tiempo negativo («−00:00:05», solo con «Al llegar a 0 · seguir en negativo»)
+  const msActivo = () => cfg.msReloj === true && !['flip', 'marcador'].includes(estiloAct());
+  const fmt = (ms, neg) => {
+    const conMs = msActivo(), tot = Math.abs(Math.round(neg ? ms : Math.max(0, ms))), sg = neg && ms < 0;
+    const s = conMs ? Math.floor(tot / 1000) : Math.round(tot / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+    const suf = conMs ? '.' + String(tot % 1000).padStart(3, '0') : '', ms0 = (sg && (s > 0 || (conMs && tot % 1000 > 0))) ? '\u2212' : '';
+    if (cfg.formatoReloj === 'min') return ms0 + Math.floor(s / 60) + ':' + p2(x) + suf;                    // 134:35
+    if (cfg.formatoReloj === 'auto' && h === 0) return ms0 + p2(m) + ':' + p2(x) + suf;                    // 14:35 cuando falta menos de 1 h
+    if (cfg.formatoReloj === 'dias' && h >= 24) return ms0 + Math.floor(h / 24) + ' d ' + p2(h % 24) + ':' + p2(m) + ':' + p2(x) + suf;   // 1 d 02:14:35
+    return ms0 + [h, m, x].map(p2).join(':') + suf;
+  };
+  const enVista = P.has('demo') || P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra cuenta como vista (sin sonido ni lecturas)
+  // 9 dic 2026 · tarjeta 593 (piloto de animaciones por parte). Mismas partes y tipos que PARTES_ED (bloque de UX/UI al final). Qué elemento se anima:
+  //  fondo → #cajaW (envoltorio nuevo de #caja: #caja se centra con transform) = toda la tarjeta · imagen → #ci (cinta) y .x-ar (arena) · titulo → .rot (sin transform)
+  //  numero → #reloj (sin transform de ubicación; su transform .sube/.baja es el pulso al sumar) · barra → #bar (franja) · aviso → #av y .pw (la píldora de los estilos nuevos; .suma de los clásicos no).
+  // Sin nada elegido no hace nada: el overlay se ve igual que siempre.
+  const SEL_ANIM = { numero: '#reloj' };
+  const ANIM_NADA = { config() { }, entra() { }, sale() { return Promise.resolve(true); }, limpiar() { }, rehecho() { }, texto(id, t) { const e = document.querySelector(SEL_ANIM[id]); if (e) e.textContent = t; } };   // si animaciones-texto.js no cargó, el overlay sigue como siempre
+  const anim = window.SkxAnim && SkxAnim.montar ? SkxAnim.montar({ partes: [['fondo', '#cajaW', 'caja'], ['imagen', '#ci, .x-ar', 'i'], ['titulo', '.rot', 't'], ['numero', '#reloj', 't'], ['barra', '#bar', 'caja'], ['aviso', '#av, .pw', 't']], vista: enVista, no: (id, els) => (els.length && (id === 'fondo' || id === 'barra') ? ['brillo'] : undefined) }) : ANIM_NADA;   // 9 dic · 593: el Brillo está apagado por CSS en #cajaW (cruzaría el lienzo) y en la barra de la franja (su ::after ya dibuja las marcas)
+  // la entrada corre UNA vez, cuando ya llegó la config Y hay algo pintado (en OBS la config llega después de cargar la página)
+  let animIniciada = false, animCfgOk = enVista, animReentrar = false, saliendoCaja = false, ocDeseado = false;
+  const animIntentar = () => { if (!animIniciada && animCfgOk && st) { animIniciada = true; anim.entra(); } };
+  if (!enVista) setTimeout(() => { animCfgOk = true; animIntentar(); }, 2500);   // si el motor no responde, a los 2,5 s
+  let ultSonido = 0;
+  function sonar() {
+    // en la vista previa del editor no suena (las sumas de ejemplo caen cada pocos segundos); en OBS sí
+    if (enVista || !cfg.sonidoSuma || Date.now() - ultSonido < 400) return;
+    ultSonido = Date.now();
+    try { const a = new Audio('/acciones/archivo/' + encodeURIComponent(cfg.sonidoSuma)); a.volume = Math.max(0, Math.min(1, (Number(cfg.volSuma) || 0) / 100)); a.play().catch(() => { }); } catch { }
+  }
+  const tomarCfg = (c) => { if (c && c.subathon) { cfg = { ...cfg, ...c.subathon, ...urlCfg }; anim.config(cfg); animCfgOk = true; aplicarPers(cfg); aplicarAvz(cfg); if (st) pintar(); } };
+  // ---------- 10 dic 2026 · 297: personalización común (color, color2, fondo, sinfondo, letra, txtTitulo) ----------
+  // Sin la clave (o vacía) no se pone ninguna clase ni variable y el rótulo es «Extensible»: el overlay queda idéntico a hoy. Se aplica en vivo, sin recargar.
+  const HEX = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const RGBA = (hex, a) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(', ') + ', ' + a + ')';
+  const CLARO = (hex, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.substr(i, 2), 16) + (255 - parseInt(hex.substr(i, 2), 16)) * t).toString(16).padStart(2, '0')).join('');   // mezcla con blanco
+  const LETRAS = { Gst: '"Geist", "Segoe UI", system-ui, sans-serif', Unb: '"Unbounded", "Geist", system-ui, sans-serif', Car: '"Lilita One", "Geist", "Segoe UI", sans-serif' };
+  let persClave = '', tituloPuesto = false;
+  function aplicarPers(m) {
+    const c = HEX(m.color), c2 = HEX(m.color2), fo = HEX(m.fondo), sin = m.sinfondo === true || m.sinfondo === 'true' || m.sinfondo === 1 || m.sinfondo === '1';
+    const le = m.letra === 'Gst' || m.letra === 'Unb' || m.letra === 'Car' ? m.letra : 'Pop';
+    const ti = String(m.txtTitulo == null ? '' : m.txtTitulo).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
+    const k = [c, c2, fo, sin ? 1 : 0, le, ti].join('|'); if (k === persClave) return; const antesLetra = persClave.split('|')[4] || 'Pop'; persClave = k;
+    const b = document.body, v = (n, x) => { if (x) b.style.setProperty(n, x); else b.style.removeProperty(n); };
+    v('--s-c', c); v('--s-cl', c && CLARO(c, .4)); v('--s-c05', c && RGBA(c, .05)); v('--s-c25', c && RGBA(c, .25)); v('--s-c3', c && RGBA(c, .3)); v('--s-c35', c && RGBA(c, .35)); v('--s-c4', c && RGBA(c, .4)); v('--s-c5', c && RGBA(c, .5)); v('--s-c55', c && RGBA(c, .55)); v('--s-c6', c && RGBA(c, .6)); v('--s-c7', c && RGBA(c, .7));
+    v('--s-c2', c2); v('--s-d25', c2 && RGBA(c2, .25)); v('--s-d7', c2 && RGBA(c2, .7));
+    v('--s-fondo', fo); v('--s-f94', fo && RGBA(fo, .94)); v('--s-f82', fo && RGBA(fo, .82)); v('--s-f', LETRAS[le] || '');
+    b.classList.toggle('s-c', !!c); b.classList.toggle('s-c2', !!c2); b.classList.toggle('s-fondo', !!fo); b.classList.toggle('s-sin', sin); b.classList.toggle('s-f', le !== 'Pop'); b.classList.toggle('s-car', le === 'Car');
+    if (ti || tituloPuesto) { anim.texto('titulo', ti || 'Extensible'); tituloPuesto = !!ti; }   // textContent (o letra por letra si esa animación está puesta); sin título propio y sin haberlo puesto antes no se toca nada
+    if (le !== antesLetra) {   // con otra letra las cifras miden distinto: se vuelve a medir y pintar (igual que al cambiar de estilo)
+      const remedir = () => { largoReloj = 0; ultTxt = null; firma = ''; const r = $('reloj'); r.style.fontSize = ''; if (st) pintar(); };
+      remedir();
+      if (le !== 'Pop' && document.fonts && document.fonts.load) document.fonts.load('800 40px ' + (le === 'Gst' ? '"Geist"' : le === 'Unb' ? '"Unbounded"' : '"Lilita One"')).then(remedir, () => { });
+    }
+  }   // 9 dic · 593: anim.config no repite la entrada
+  // 16 dic · 363 y 399: animaciones del reloj, color con poco tiempo y lista de los últimos que sumaron. Sin las claves (o de fábrica) no se pone ninguna clase ni variable.
+  function aplicarAvz(m) {
+    const b = document.body, cp = HEX(m.colorPoco), v = (n, x) => { if (x) b.style.setProperty(n, x); else b.style.removeProperty(n); };
+    b.classList.toggle('sin-anim-reloj', m.animReloj === false); b.classList.toggle('s-poco', !!cp);
+    v('--s-poco', cp); v('--s-poco05', cp && RGBA(cp, .05)); v('--s-poco3', cp && RGBA(cp, .3)); v('--s-poco5', cp && RGBA(cp, .5)); v('--s-pocol', cp && CLARO(cp, .6));
+    ultimoFin = '';   // otra letra o color: se vuelve a dibujar la lista
+    pintarUlt(false);
+  }
+  // lista de los últimos N que sumaron (3 a 5): nombre y «+X s / +X min». Solo suman (no restas ni hitos). Se dibuja con textContent (los nombres vienen de afuera).
+  let ultimoFin = '';
+  function pintarUlt(nueva) {
+    const on = cfg.ultimosVer === true, n = Math.max(3, Math.min(5, Math.round(Number(cfg.ultimosN)) || 3)), ex = on ? n * 30 + 10 : 0;
+    if (ex !== ultExtra) { ultExtra = ex; ajustarLienzo(); }
+    const box = $('ult'), vis = on ? ultLista.slice(0, n) : [], f = vis.map(x => x.quien + '|' + x.seg).join('~') + '|' + n;
+    box.classList.toggle('on', on);
+    if (f === ultimoFin && !nueva) return; ultimoFin = f;
+    box.replaceChildren(...vis.map((x, i) => { const fila = document.createElement('div'); fila.className = 'ult-f' + (nueva && i === 0 ? ' nueva' : ''); const q = document.createElement('span'); q.className = 'ult-q'; q.textContent = x.quien || 'Alguien'; const m = document.createElement('b'); m.textContent = textoSeg(x.seg); fila.append(q, m); return fila; }));
+  }
+  function semillaUlt(lista) {   // la primera lectura trae las últimas sumas del motor: la lista no arranca vacía
+    ultLista = (lista || []).filter(x => x && x.tipo !== 'hito' && x.resta !== true && Number(x.seg) > 0).reverse().slice(0, 5).map(x => ({ quien: x.quien || '', seg: Number(x.seg) })); pintarUlt(false);
+  }
+
+  // 25 nov · segundos con signo y fracciones (el motor nuevo manda restas y décimas): «−5 s», «+0,7 s», «+2 min 30 s»
+  const textoSeg = (seg) => { const a = Math.round(Math.abs(seg) * 10) / 10, m = Math.floor(a / 60), r = Math.round((a - m * 60) * 10) / 10, d = (x) => String(x).replace('.', ',');
+    return (seg < 0 ? '−' : '+') + (m ? m + ' min' + (r ? ' ' + d(r) + ' s' : '') : d(a) + ' s'); };
+  function suma(s) {
+    const el = document.createElement('div'); el.className = 'suma';
+    // 19 nov · hitos por tiempo sumado (motor nuevo): llegan en la misma lista que las sumas, con tipo 'hito' y su texto
+    if (s.tipo === 'hito') {
+      el.classList.add('hito'); el.textContent = '★ ' + (s.texto || ('¡' + s.minutos + ' min sumados!'));
+      if (NUEVOS.includes(estiloPuesto)) enPildora(el, 4200); else { $('caja').appendChild(el); setTimeout(() => el.remove(), 4200); }   // 25 nov · estilos nuevos: el aviso va en la píldora del diseño
+      if (cfg.animReloj !== false) { $('reloj').classList.add('sube'); setTimeout(() => $('reloj').classList.remove('sube'), 380); }
+      return;
+    }
+    const resta = s.resta === true || Number(s.seg) < 0, seg = resta ? -Math.abs(Number(s.seg) || 0) : (Number(s.seg) || 0);
+    if (!resta) sonar();   // 19 nov (UX) · sonido al sumar (solo en OBS); al restar no suena
+    if (!resta) recordarQuien(s);   // 25 nov · cinta: la foto (o inicial) del último que sumó
+    if (!resta && seg > 0) { ultLista.unshift({ quien: s.quien || '', seg }); ultLista = ultLista.slice(0, 5); pintarUlt(true); }   // 16 dic · 399: lista de los últimos que sumaron
+    if (cfg.sumaVer !== false) {   // 19 nov (UX) · el aviso «+X»: se puede ocultar, achicar o agrandar, y mostrar o no quién sumó
+      if (cfg.sumaTam === 'chico' || cfg.sumaTam === 'grande') el.classList.add(cfg.sumaTam);
+      if (resta) el.classList.add('resta');
+      el.textContent = textoSeg(seg);
+      if (cfg.sumaQuien !== false && (s.quien || s.por)) {   // 24 nov: el nombre va en su propia pieza para cortarlo con «…» sin perder el «sub»/«seguidor»
+        const q = document.createElement('span'); q.className = 'quien'; q.textContent = s.quien || '';
+        if (s.quien) el.append(' · ', q); if (s.por) el.append(' · ' + s.por);
+      }
+      if (NUEVOS.includes(estiloPuesto)) enPildora(el, 2700); else { $('caja').appendChild(el); setTimeout(() => el.remove(), 2700); }
+    }
+    const mov = resta ? 'baja' : 'sube';
+    if (cfg.animReloj === false) return;   // 16 dic · 363: sin animaciones del reloj, no hay pulso al sumar o restar
+    $('reloj').classList.add(mov); setTimeout(() => $('reloj').classList.remove(mov), 380);
+  }
+  // 24 nov · Ola 2: estilo del reloj (clasico | flip | marcador | neon); 25 nov · Ola 5: + anillo | arena | cinta; 24 nov · Ola 6: + linea | franja. «?estilo=» manda sobre el ajuste (para probar).
+  const ESTILOS = ['clasico', 'flip', 'marcador', 'neon', 'anillo', 'arena', 'cinta', 'linea', 'franja'], NUEVOS = ['anillo', 'arena', 'cinta', 'linea', 'franja'], LIENZOS = { anillo: [400, 400], arena: [580, 300], cinta: [1100, 140], linea: [340, 360], franja: [352, 440] }, estiloQ = P.get('estilo');
+  // 10 dic 2026 · quitar-estilos-10dic (Chucho): la Cinta ya no se ofrece; un link con ?estilo=cinta o una config guardada con «cinta» dibuja Fichas (flip). El dibujo de la cinta sigue arriba, sin usarse.
+  const QUITADOS = { cinta: 'flip' };
+  const estiloAct = () => { const q0 = estiloQ || cfg.estiloReloj, e = Object.prototype.hasOwnProperty.call(QUITADOS, q0) ? QUITADOS[q0] : q0; return ESTILOS.includes(e) ? e : 'clasico'; };
+  let estiloPuesto = 'clasico', ultTxt = null, firma = '';
+  const SEGS = { a: '10.5,4.5 15,0 25,0 29.5,4.5 25,9 15,9', b: '35.5,7 40,11.5 40,29 35.5,33.5 31,29 31,11.5', c: '35.5,36.5 40,41 40,58.5 35.5,63 31,58.5 31,41', d: '10.5,65.5 15,61 25,61 29.5,65.5 25,70 15,70',
+    e: '4.5,36.5 9,41 9,58.5 4.5,63 0,58.5 0,41', f: '4.5,7 9,11.5 9,29 4.5,33.5 0,29 0,11.5', g: '10.5,35 15,30.5 25,30.5 29.5,35 25,39.5 15,39.5' };
+  const MAPA = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+  const LIMITE = { flip: 600, marcador: 540, neon: 540 };   // ancho máximo del reloj; si el texto es más largo se achica con scale
+  const mk = (tag, cls, html) => { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; };
+  function cambiarEstilo(est) {
+    const c = $('caja'), r = $('reloj');
+    ESTILOS.forEach(x => c.classList.toggle('e-' + x, x === est && x !== 'clasico'));
+    r.textContent = ''; r.style.fontSize = ''; r.style.width = ''; largoReloj = 0; ultTxt = null; firma = ''; estiloPuesto = est;
+    ESTILOS.forEach(x => document.body.classList.toggle('l-' + x, x === est && NUEVOS.includes(x)));
+    [lw, lh] = LIENZOS[est] || [620, 220]; ajustarLienzo(); pilModo = null; anchoCinta = 0;
+    animReentrar = true;   // 9 dic · 593: cambió la forma de la pieza: al terminar de pintar, las partes entran de nuevo
+  }
+  // 25 nov · Ola 5 · cifras de anillo / arena / cinta: texto simple; si no entra en su caja (p. ej. «1 d 02:14:35»), la letra se achica una sola vez por cambio de largo
+  function textoNuevo(txt) {
+    const r = $('reloj');
+    if (estiloPuesto === 'franja') {   // Ola 6: las cifras van dentro de un <span class="ang"> que se angosta con scaleX; se mide el ancho SIN escala contra la caja (730 px)
+      let t = r.firstChild; if (!t || t.nodeType !== 1) { r.textContent = ''; t = document.createElement('span'); t.className = 'ang'; r.append(t); }
+      if (r.dataset.skxModo === 'letra') SkxAnim.texto(r, txt); else t.textContent = txt;   // 9 dic · 593: con letras partidas se cambia en su lugar (las letras siguen corriendo)
+      if (txt.length !== largoReloj) { largoReloj = txt.length; r.style.fontSize = ''; if (t.offsetWidth > r.clientWidth) r.style.fontSize = Math.floor(parseFloat(getComputedStyle(r).fontSize) * r.clientWidth / t.offsetWidth) + 'px'; }
+      return;
+    }
+    anim.texto('numero', txt);   // 9 dic · 593: antes r.textContent = txt (igual si no hay animación de letras)
+    if (txt.length !== largoReloj) { largoReloj = txt.length; r.style.fontSize = ''; if (r.scrollWidth > r.clientWidth) r.style.fontSize = Math.floor(parseFloat(getComputedStyle(r).fontSize) * r.clientWidth / r.scrollWidth) + 'px'; }
+  }
+  // anillo: marca el minuto actual (segundos / 60). Se mueve UNA vez por segundo, junto al reloj: stroke-dashoffset con transición de .2 s (nada infinito).
+  // Al pasar de 0 a 59 (el minuto se renueva) vuelve de golpe, sin barrido hacia atrás.
+  // 24 nov · Ola 6 · franja: el relleno mide tiempo que queda / tiempo de referencia. Referencia = el tope de horas del motor (st.tope, si hay);
+  // si no hay tope, el mayor tiempo que se vio en este directo (nunca baja, se reinicia si el reloj se apaga). Se mueve 1 vez por segundo (translateX con transición lineal de .9 s).
+  let maxFalta = 0;
+  function franja(falta) {
+    if (st && st.estado === 'apagado') maxFalta = 0;
+    if (falta > maxFalta) maxFalta = falta;
+    const ref = st && Number(st.tope) > 0 ? Math.max(Number(st.tope) * 3600e3, falta) : maxFalta;
+    let p = ref > 0 ? Math.max(0, Math.min(1, falta / ref)) : 0; if (p < 0.004) p = 0;
+    $('rel').style.transform = 'translateX(' + Math.round((p - 1) * 10000) / 100 + '%)';
+  }
+  let segPrev = 0;
+  function anillo(falta) {
+    const a = $('arco'), s = Math.max(0, Math.round(falta / 1000)) % 60, L = s / 60 * 100;   // 16 dic · #308: se quitó la cola dorada (adorno fijo de 8 %): el aro usa el círculo entero
+    const salto = s > segPrev; segPrev = s;
+    if (salto) a.classList.add('salto');
+    a.style.strokeDashoffset = String(Math.round((100 - L) * 100) / 100); a.style.opacity = L < 0.4 ? '0' : '';
+    if (salto) { a.getBoundingClientRect(); setTimeout(() => a.classList.remove('salto'), 60); }
+  }
+  // cinta: foto redonda de quien sumó. El evento de suma NO trae foto todavía (subathon.js manda id, seg, quien, por): si algún día trae `foto` (https), se usa; si no, la inicial.
+  let quienAv = '';
+  function recordarQuien(s) {
+    if (!s || !s.quien) return;
+    const a = $('av'); a.textContent = ''; quienAv = String(s.quien);
+    const ini = document.createElement('span'); ini.className = 'ini'; ini.textContent = ([...quienAv.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '?').toUpperCase(); a.append(ini);
+    if (typeof s.foto === 'string' && /^https:\/\//i.test(s.foto)) {
+      const im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onload = () => { if (a.contains(ini)) a.append(im); }; im.onerror = () => { }; im.src = s.foto;
+    }
+  }
+  // la píldora de abajo: aviso de suma (2,7 s) > estado («en pausa», «¡terminó!», hora feliz) > «Queda poco» / «Últimos minutos»
+  const SV = (d, c) => '<svg viewBox="0 0 24 24" fill="none" stroke="' + c + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const ICO = { mas: SV('<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/>', '#FFC53D'), menos: SV('<circle cx="12" cy="12" r="9.5"/><path d="M7.5 12h9"/>', '#ff7a86'),
+    aviso: SV('<path d="M12 3.4 22 20.6H2z"/><path d="M12 9.6v5.2"/><path d="M12 17.6h.01"/>', 'var(--icoA)'), pausa: SV('<path d="M9 6.5v11M15 6.5v11"/>', '#FFC53D') };
+  let sumaAct = null, idPil = 0, pilModo = null, anchoCinta = 0;
+  function enPildora(el, ms) {
+    sumaAct = { id: ++idPil, hasta: Date.now() + ms, nodos: [...el.childNodes], clases: [...el.classList].filter(x => x !== 'suma') };
+    pintarPil('');
+  }
+  function formaCinta(w) {
+    const h = 112, c = $('ci'); if (anchoCinta === w) return; anchoCinta = w;
+    c.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    const d = 'M64 2 H' + (w - 30) + ' Q' + (w - 2) + ' 2 ' + (w - 2) + ' 30 V' + (h - 30) + ' Q' + (w - 2) + ' ' + (h - 2) + ' ' + (w - 30) + ' ' + (h - 2) + ' H28 Q4 ' + (h - 4) + ' 10 ' + (h - 26) + ' Q30 34 64 2 Z';
+    c.innerHTML = '<defs><linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1422"/><stop offset="1" stop-color="#0a080e"/></linearGradient>' +
+      '<linearGradient id="cb" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="' + w + '" y2="0"><stop offset="0" style="stop-color:var(--ac)"/><stop offset=".14" style="stop-color:var(--ac);stop-opacity:.4"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset=".86" style="stop-color:var(--ac);stop-opacity:.4"/><stop offset="1" style="stop-color:var(--ac)"/></linearGradient></defs>' +
+      '<linearGradient id="cg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="' + w + '" y2="0"><stop offset="0" style="stop-color:var(--ac);stop-opacity:.22"/><stop offset=".2" style="stop-color:var(--ac);stop-opacity:0"/><stop offset=".8" style="stop-color:var(--ac);stop-opacity:0"/><stop offset="1" style="stop-color:var(--ac);stop-opacity:.22"/></linearGradient>' +
+      '<path class="fondo" d="' + d + '"/><path class="luz" d="' + d + '"/><path class="borde" d="' + d + '"/><path class="oro" d="M12 82 Q2 108 38 110 L96 110"/><path class="oro" d="M' + (w - 56) + ' 2 H' + (w - 30) + ' Q' + (w - 2) + ' 2 ' + (w - 2) + ' 30"/>';
+  }
+  function pintarPil(te) {
+    const c = $('caja'), now = Date.now(), poco = c.classList.contains('poco');
+    let m = '', tx = '';
+    if (sumaAct && now < sumaAct.hasta) m = 's' + sumaAct.id;
+    else if (te) { m = 'e:' + te; tx = te; }
+    else if (poco) { tx = estiloPuesto === 'arena' ? 'Últimos minutos' : 'Queda poco'; m = 'p:' + tx; }
+    const quien = !!quienAv && cfg.sumaQuien !== false;
+    $('av').classList.toggle('hay', quien);
+    const con = quien || !!m; c.classList.toggle('con', con); c.classList.toggle('sa', con && !quien);
+    if (estiloPuesto === 'cinta') formaCinta(!con ? 735 : quien ? 1068 : 982);
+    if (m === pilModo) return;
+    const antes = pilModo; pilModo = m;
+    const p = $('pil'), pi = $('pi'), pt = $('pt');
+    // 9 dic · 593: al irse un aviso de suma, la Salida elegida corre ANTES de esconder la píldora (sin Salida, se esconde igual que siempre)
+    if (!m && antes && antes[0] === 's' && animIniciada) { anim.sale('aviso').then(() => { if (pilModo !== '') return; p.classList.remove('on'); p.className = 'pil'; anim.limpiar('aviso'); }); return; }
+    p.classList.remove('on'); if (!m) { p.className = 'pil'; return; }
+    if (m[0] === 's') { p.className = 'pil ' + sumaAct.clases.join(' '); pt.replaceChildren(...sumaAct.nodos); pi.innerHTML = sumaAct.clases.includes('hito') ? '' : sumaAct.clases.includes('resta') ? ICO.menos : ICO.mas; }
+    else { p.className = 'pil'; pt.textContent = tx; pi.innerHTML = m[0] === 'p' ? ICO.aviso : (te === 'en pausa' || te.startsWith('en pausa')) ? ICO.pausa : ''; }
+    p.getBoundingClientRect(); p.classList.add('on');   // un solo reflujo por cambio (no por cuadro): reinicia la entrada de .22 s
+    if (m[0] === 's' && animIniciada) anim.entra('aviso');   // 9 dic · 593: el aviso entra con la animación elegida cada vez que sale uno de suma
+  }
+  function acomodar() {
+    const r = $('reloj'), n = r.firstChild, lim = LIMITE[estiloPuesto];
+    if (!n || !lim) return;
+    n.style.setProperty('--f', 1); const w = n.offsetWidth, f = w > lim ? lim / w : 1;
+    n.style.setProperty('--f', f); r.style.width = Math.ceil(w * f) + 'px';
+  }
+  // flip: la mitad de arriba del dígito viejo se pliega y la de abajo del nuevo se despliega (solo esa ficha)
+  function ponerFicha(f, v, animar) {
+    if (f._t) { clearTimeout(f._t); f._t = 0; f.querySelectorAll('.fl').forEach(x => x.remove()); f._sb.textContent = f._v; }
+    if (f._v === v) return;
+    const viejo = f._v; f._v = v; f._sa.textContent = v;
+    if (!animar || !viejo || cfg.animReloj === false || matchMedia('(prefers-reduced-motion: reduce)').matches) { f._sb.textContent = v; return; }
+    f._sb.textContent = viejo;
+    f.append(mk('span', 'm ma fl fa', '<i>' + viejo + '</i>'), mk('span', 'm mb fl fb', '<i>' + v + '</i>'));
+    f._t = setTimeout(() => { f._t = 0; f._sb.textContent = v; f.querySelectorAll('.fl').forEach(x => x.remove()); }, 340);
+  }
+  function ponerSeg(sv, d) { const on = MAPA[d]; sv._p.forEach(p => p.classList.toggle('on', on.includes(p.dataset.s))); }
+  function dibujarNuevo(est, txt) {
+    const r = $('reloj');
+    if (est === 'neon') {
+      if (!r.firstChild) { const n = mk('div', 'in'); n.append(mk('span', 'tubo')); r.append(n); }
+      const t = r.firstChild.firstChild; t.textContent = txt; t.dataset.t = txt; acomodar(); return;
+    }
+    const tk = txt.match(/\d+|:|[a-z]+/gi) || [], fi = tk.map(x => /\d/.test(x) ? '#'.repeat(x.length) : x).join('|');
+    let animar = true;
+    if (fi !== firma) {   // cambió la forma del texto (p. ej. pasó de «1 d 02:14:35» a «02:14:35»): se arma de nuevo, sin giro
+      animar = false; firma = fi; r.textContent = ''; const n = mk('div', 'in'); r._c = [];
+      tk.forEach(x => {
+        if (x === ':') n.append(mk('span', est === 'flip' ? 'fs' : 'ms'));
+        else if (/\d/.test(x)) {
+          const g = mk('div', 'g');
+          for (let i = 0; i < x.length; i++) {
+            let e;
+            if (est === 'flip') { e = mk('span', 'fi', '<span class="m ma"><i></i></span><span class="m mb"><i></i></span>'); e._sa = e.children[0].firstChild; e._sb = e.children[1].firstChild; e._v = ''; }
+            else { const h = mk('span', ''); h.innerHTML = '<svg class="sv" viewBox="0 0 40 70">' + Object.keys(SEGS).map(k => '<polygon class="sg" data-s="' + k + '" points="' + SEGS[k] + '"/>').join('') + '</svg>'; e = h.firstChild; e._p = [...e.querySelectorAll('polygon')]; }
+            r._c.push(e); g.append(e);
+          }
+          n.append(g);
+        } else n.append(mk('span', est === 'flip' ? 'fd' : 'md', x));
+      });
+      r.append(n);
+    }
+    const ds = txt.replace(/\D/g, '');
+    r._c.forEach((e, i) => { if (est === 'flip') ponerFicha(e, ds[i], animar); else ponerSeg(e, +ds[i]); });
+    acomodar();
+  }
+  function pintar() {
+    if (!st) return;
+    let falta = st.estado === 'corriendo' && !SKX_MU ? base - (Date.now() - recibido) : st.faltaMs;   // 9 dic 2026 · tarjeta 402: en muestra el reloj queda quieto
+    if (window.__skxOculto && window.__skxOculto()) return;   // 25 nov · OBS no está mostrando la fuente: no se pinta nada hasta que vuelva (evento skx-oculto)
+    // 16 dic · 363 · «Al llegar a 0» (alCero): 'parar' (de fábrica) = queda en 00:00 como siempre; 'negativo' = sigue contando hacia abajo con «−»; 'bucle' = vuelve a empezar desde el tiempo inicial.
+    // Es solo cómo se dibuja: el motor sigue marcando «terminado» y su alerta suena una vez. En 'bucle' el overlay no muestra «¡terminó!», ni rojo, ni parpadeo, ni se oculta.
+    let cicla = false;
+    { const fin0 = Number(st.fin) || 0;
+      if ((st.estado === 'terminado' || (st.estado === 'corriendo' && falta <= 0)) && fin0 > 0 && !SKX_MU) {
+        if (cfg.alCero === 'negativo') falta = -Math.max(0, Date.now() - fin0);
+        else if (cfg.alCero === 'bucle') { const ciclo = (Number(st.inicialMin) || 0) * 60000; if (ciclo > 0) { falta = ciclo - (Math.max(0, Date.now() - fin0) % ciclo); cicla = true; } }
+      } }
+    const txt = fmt(falta, cfg.alCero === 'negativo');
+    const est = estiloAct();
+    if (est !== estiloPuesto) cambiarEstilo(est);
+    if (ultTxt !== txt) {
+      ultTxt = txt;
+      if (NUEVOS.includes(est)) { textoNuevo(txt); if (est === 'anillo') anillo(falta); if (est === 'franja') franja(falta); }
+      else if (est !== 'clasico') dibujarNuevo(est, txt);
+      else {
+        anim.texto('numero', txt);   // 9 dic · 593: antes $('reloj').textContent = txt
+        // 24 nov: si cambia el largo (p. ej. «1 d 02:14:35»), la letra se achica para no salirse de la caja
+        if (txt.length !== largoReloj) { largoReloj = txt.length; const r = $('reloj'); r.style.fontSize = ''; if (r.scrollWidth > 544) r.style.fontSize = Math.floor(76 * 544 / r.scrollWidth) + 'px'; }
+      }
+    }
+    const c = $('caja'); c.classList.toggle('pausa', st.estado === 'pausado'); c.classList.toggle('fin', !cicla && (st.estado === 'terminado' || (st.estado === 'corriendo' && falta <= 0)));
+    // 24 nov · «queda poco tiempo»: corriendo y faltan <= pocoTiempoMin min (0 = apagado): números en rojo y pulso suave de opacity
+    let pm = Number(cfg.pocoTiempoMin); if (!isFinite(pm)) pm = 5; pm = Math.max(0, Math.min(60, pm));
+    c.classList.toggle('poco', st.estado === 'corriendo' && pm > 0 && falta > 0 && falta <= pm * 60000);
+    const hf = st.horaFeliz && st.horaFeliz.ahoraActiva;   // 19 nov · hora feliz: el tiempo que se suma vale x mult
+    const te = st.estado === 'pausado' ? (st.pausaMotivo === 'auto' ? 'en pausa · se cortó el directo' : 'en pausa') : st.estado === 'apagado' ? 'todavía no empezó' : (!cicla && (st.estado === 'terminado' || falta <= 0)) ? '¡terminó!' : hf ? 'hora feliz · x' + String(st.horaFeliz.mult).replace('.', ',') : '';
+    $('estado').textContent = te;
+    if (NUEVOS.includes(est)) pintarPil(te);   // 25 nov · anillo / arena / cinta: el estado y «queda poco» van en la píldora
+    // 19 nov · «Al terminar» (se elige en el editor): 'parpadear' = el reloj en 00:00 parpadea; 'ocultar' = el overlay se esconde
+    // a los ocultarTrasSeg segundos de `fin` (si fin = 0, al instante). Sin alTerminar (demo, versión vieja) queda como siempre.
+    const terminado = !cicla && (st.estado === 'terminado' || (st.estado === 'corriendo' && falta <= 0));
+    c.classList.toggle('parpadea', terminado && st.alTerminar === 'parpadear');
+    ocDeseado = terminado && st.alTerminar === 'ocultar' && (!st.fin || Date.now() >= st.fin + (st.ocultarTrasSeg || 0) * 1000);
+    // 9 dic · 593: con una Salida elegida, se corre ANTES de esconder la tarjeta (antes: c.classList.toggle('oculto', ...) directo)
+    if (ocDeseado) {
+      if (!c.classList.contains('oculto') && !saliendoCaja) { saliendoCaja = true; anim.sale().then(() => { saliendoCaja = false; if (ocDeseado) { c.classList.add('oculto'); anim.limpiar(); } }); }
+    } else if (c.classList.contains('oculto')) { c.classList.remove('oculto'); if (animIniciada) anim.entra(); }
+    if (animReentrar && animIniciada) { animReentrar = false; anim.entra(); }
+    animIntentar();
+  }
+  async function leer() {
+    try {
+      const j = await fetch('/api/subathon' + (ultima === null ? '' : '?desde=' + ultima), { cache: 'no-store' }).then(r => r.json());
+      if (ultima !== null) (j.sumas || []).forEach(suma); else semillaUlt(j.sumas);   // 16 dic · 399: la primera lectura llena la lista de últimos
+      ultima = j.ultimaSuma; st = j; base = j.faltaMs; recibido = Date.now();
+      pintar();
+    } catch { }
+  }
+  // 19 nov (UX) · los ajustes: en la vista previa llegan por postMessage al tocarlos; en OBS se leen cada 5 s
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarCfg(e.data.config); });
+  if (!enVista) { const leerCfg = () => fetch('/config-overlay?o=subathon', { cache: 'no-store' }).then(r => r.json()).then(tomarCfg).catch(() => { }); leerCfg(); setInterval(leerCfg, 5000); }
+  if (P.has('remoto')) {
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data || !e.data.subathon) return;
+      const j = e.data.subathon;
+      if (ultima !== null) (j.sumas || []).filter(s => s.id > ultima).forEach(suma); else semillaUlt(j.sumas);   // 16 dic · 399
+      ultima = j.ultimaSuma; st = j; base = j.faltaMs; recibido = Date.now(); pintar();
+    });
+  } else if (P.has('demo') || P.has('vista') || SKX_MU) {
+    st = { estado: 'corriendo', faltaMs: 2 * 3600e3 + 14 * 60e3 + 37e3 }; base = st.faltaMs;
+    // 16 dic · 363: ?falta=90 (segundos que quedan, para ver «queda poco») y ?cero=1 (el reloj ya llegó a 0 hace 8 s, tiempo inicial de 1 min, para ver «Al llegar a 0»)
+    if (P.get('falta') && isFinite(Number(P.get('falta')))) { st.faltaMs = Math.max(1, Number(P.get('falta'))) * 1000; base = st.faltaMs; }
+    if (P.get('cero') === '1') { st = { estado: 'terminado', faltaMs: 0, fin: Date.now() - 8000, inicialMin: 1 }; base = 0; }
+    if (P.has('ultimos') || P.get('lista') === '1') ultLista = [{ quien: 'kira.ttv', seg: 60 }, { quien: 'nachoFN', seg: 30 }, { quien: 'el_tano22', seg: 120 }, { quien: 'sofi.plays', seg: 30 }, { quien: 'luna_gg', seg: 90 }]; recibido = Date.now(); maxFalta = Math.round(base * 1.19);   // Ola 6: la franja de ejemplo arranca en ~84 %
+    const N = ['sofi.plays', 'el_tano22', 'nachoFN', 'kira.ttv'];
+    if (!SKX_MU && P.get('quieto') !== '1') setInterval(() => { const seg = [30, 60, 120][Math.floor(Math.random() * 3)]; base += seg * 1000; suma({ seg, quien: N[Math.floor(Math.random() * N.length)], por: seg === 120 ? 'sub' : 'seguidor' }); }, 4500);
+    // 9 dic 2026 · tarjeta 402: el evento de ejemplo suma 1 minuto (con su aviso «+1 min»)
+    skxMuestra({ guardado: ['subathon', tomarCfg], ejemplo: () => { base += 60000; st.faltaMs = base; suma({ seg: 60, quien: 'sofi.plays', por: 'seguidor' }); }, ms: 1600 });
+  } else { leer(); setInterval(leer, 1500); }
+  setInterval(pintar, 250);
+  setInterval(() => { if (st && msActivo() && (st.estado === 'corriendo' || cfg.alCero === 'negativo')) pintar(); }, 50);   // 16 dic · 363: con milisegundos el reloj se repinta más seguido (solo si están prendidos)
+  aplicarAvz(cfg);   // 16 dic · 363 y 399: valores del link de prueba (?ms=1, ?ultimos=3…); sin ellos no cambia nada
+  // 25 nov · rendimiento: _comun.js es opcional (da SKX.liviano y body.oculto, que pausa las animaciones cuando OBS no muestra la fuente). Al volver a verse se repinta al instante.
+  { const sc = document.createElement('script'); sc.src = '_comun.js'; document.head.appendChild(sc);
+    addEventListener('skx-oculto', (e) => { if (!e.detail) pintar(); });  }
+  // las fuentes llegan tarde: se vuelve a medir el reloj para el ajuste de ancho
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { largoReloj = 0; if (estiloPuesto !== 'clasico') acomodar(); if (estiloPuesto === 'linea' || estiloPuesto === 'franja') ultTxt = null; });   // Ola 6: la fuente llegó tarde, se vuelve a ajustar el tamaño de las cifras
+</script>
+<script>
+// 9 dic 2026 · editor v2 · tarjeta 296 (piloto): las PARTES de este overlay para el editor de la app. Solo en ?vista / ?demo / ?muestra (en OBS no hace nada).
+// El editor manda postMessage({skx:'partes'}) a la vista previa y aquí se contesta con las cajas de cada parte, en píxeles de ESTA ventana:
+// { skx:'partes', partes:[{ id, n, x, y, w, h }] }. Cada fila de PARTES_ED es [id, nombre que ve la persona, selector CSS de lo que la forma]; lo que no se ve en el estilo elegido se omite solo.
+// ids que entiende el editor: fondo · imagen · titulo · numero · barra · usuario · aviso (el id decide qué sección se abre; ver PARTE_CAT en editor-zonas.js).
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (!(Q.has('vista') || Q.has('demo') || Q.get('muestra'))) return;
+  const PARTES_ED = [["fondo","Fondo","#caja"],["imagen","Imagen","#ci, .x-ar"],["titulo","Título",".rot"],["numero","Número","#reloj"],["barra","Barra","#bar"],["aviso","Aviso al sumar","#av, .pw"]];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.skx !== 'partes') return;
+    const out = [];
+    for (const [id, n, sel] of PARTES_ED) {
+      let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      document.querySelectorAll(sel).forEach((el) => {
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+        if (r.width < 2 || r.height < 2 || c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) === 0) return;
+        x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom);
+      });
+      if (x2 > x1 && y2 > y1) out.push({ id, n, x: Math.round(x1), y: Math.round(y1), w: Math.round(x2 - x1), h: Math.round(y2 - y1) });
+    }
+    try { e.source.postMessage({ skx: 'partes', partes: out }, location.origin); } catch (er) { }
+  });
+})();
+</script>
+</body>
+</html>

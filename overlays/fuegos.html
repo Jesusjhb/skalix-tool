@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 16 dic 2026 · mismo envoltorio de fetch que el resto de los overlays (tarjeta 527): en la web /config-overlay no existe; si responde 404 o no es JSON, se calla 5 min.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Fuegos artificiales por regalo · Skalix</title>
+<style>
+  /* 16 dic 2026 · tarjeta 494 · FUEGOS ARTIFICIALES POR REGALO. Fuente de navegador de toda la escena (transparente). Con cada regalo, estilo «Cohete con foto»:
+     la foto de quien regala sube como un cohete con estela de chispas, explota en fuegos y, en el centro de la explosión, aparecen la imagen del regalo y su nombre.
+     Diseño y código propios. Una sola capa <canvas> 2D para las chispas (con tope de partículas y un solo bucle que se apaga cuando no hay nada); la foto, el regalo y el nombre son DOM.
+     Parámetros: ?demo (regalos inventados) · ?demo&una (uno solo al cargar) · ?vista (vista previa de la app: todo llega por postMessage) · ?min=N (valor mínimo del regalo) · ?tam=chico|normal|grande · ?liviano=1.
+     Ajustes (config-overlays.js, id 'fuegos'): estiloFuegos, minFuegos, tamNombre, color (nombre), color2 (fuego principal), fondo (segundo fuego), letra. Con «Menos movimiento» (prefers-reduced-motion): sin cohete ni chispas, solo aparece el regalo con su nombre y se va con un fundido. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00ff00; }
+  @font-face { font-family: Poppins; src: url(fuentes/poppins-800.woff2) format('woff2'); font-weight: 800; font-display: swap; }
+  @font-face { font-family: SkxG; src: url(fuentes/Geist-latin.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: SkxU; src: url(fuentes/Unbounded-latin.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url(fuentes/lilita-one-latin.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  :root { --fz-nom: #ffffff; --fz-c1: #ffd34a; --fz-c2: #3cc8ff; }
+  #chispas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .fz-foto { position: fixed; left: 0; top: 0; border-radius: 50%; pointer-events: none; display: grid; place-items: center; overflow: hidden; z-index: 2; will-change: transform, opacity;
+    background: #1a1326; color: var(--fz-c1); font: 800 40px/1 Poppins, "Segoe UI", sans-serif; box-shadow: 0 0 0 .07em var(--fz-c1), 0 4px 14px rgba(0, 0, 0, .5); }
+  .fz-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fz-bloque { position: fixed; z-index: 3; pointer-events: none; transform: translate(-50%, -50%); }
+  .fz-in { display: flex; flex-direction: column; align-items: center; gap: .18em; transform-origin: 50% 50%; will-change: transform, opacity; }
+  .fz-regalo { display: block; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .5)); }
+  .fz-nombre { max-width: var(--fz-max, 640px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; padding: .1em .15em; color: var(--fz-nom);
+    font: 800 1em/1.15 Poppins, "Segoe UI", sans-serif; -webkit-text-stroke: .16em rgba(12, 6, 24, .88); paint-order: stroke fill; text-shadow: 0 .06em .2em rgba(0, 0, 0, .55); }
+  .fz-x { font: 800 .62em/1 Poppins, "Segoe UI", sans-serif; color: var(--fz-c1); -webkit-text-stroke: .2em rgba(12, 6, 24, .88); paint-order: stroke fill; }
+  body.l-gst .fz-nombre, body.l-gst .fz-x, body.l-gst .fz-foto { font-family: SkxG, "Segoe UI", sans-serif; font-weight: 800; }
+  body.l-unb .fz-nombre, body.l-unb .fz-x, body.l-unb .fz-foto { font-family: SkxU, SkxG, "Segoe UI Black", sans-serif; font-weight: 800; }
+  body.l-car .fz-nombre, body.l-car .fz-x, body.l-car .fz-foto { font-family: "Lilita One", SkxG, "Segoe UI", sans-serif; font-weight: 400; }
+</style>
+</head>
+<body>
+<canvas id="chispas"></canvas>
+<script src="_comun.js"></script>
+<script>
+(() => {
+  const P = new URLSearchParams(location.search);
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const DEMO = P.has('demo'), VISTA = P.has('vista');
+  const ID = P.get('o') || 'fuegos';
+  // reducido: «Menos movimiento» del sistema → sin cohete ni chispas (solo el regalo con su nombre y un fundido)
+  const REDUCIDO = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // minFuegos: valor mínimo de UN regalo en diamantes (monedas por unidad) para que haya fuegos; 0 = todos (de fábrica). tamNombre: chico | normal | grande
+  const CFG = { minFuegos: Math.max(0, Math.round(Number(P.get('min')) || 0)), tamNombre: ['chico', 'normal', 'grande'].includes(P.get('tam')) ? P.get('tam') : 'normal' };
+  const PAL = { nombre: '#ffffff', c1: '#ffd34a', c2: '#3cc8ff' };   // colores de fábrica (nada de violeta fijo): nombre blanco, fuego dorado y segundo fuego celeste
+  const TAM = { chico: .72, normal: 1, grande: 1.35 };
+  const CDN = 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/';
+  const $c = document.getElementById('chispas'), ctx = $c.getContext('2d');
+  const hexOk = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v == null ? '' : v).trim()); if (!m) return ''; const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]; return '#' + h.toLowerCase(); };
+  const https = (s) => typeof s === 'string' && /^https:\/\//.test(s) && s.length < 600;
+  const limpiar = (t, max) => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const esc = () => Math.max(.55, Math.min(1.5, Math.min(innerHeight / 1080, innerWidth / 700)));   // escala de todo: 1 = pantalla de 1080 de alto
+  let S = esc(), W = 0, H = 0;
+  function medir() { W = innerWidth || 1280; H = innerHeight || 720; S = esc(); if ($c.width !== W || $c.height !== H) { $c.width = W; $c.height = H; } }
+  medir(); addEventListener('resize', medir);
+
+  // ---------- colores y letra del editor (en vivo, sin recargar) ----------
+  let puesto = '';
+  function tomarConfig(c) {
+    const m = c && c[ID]; if (!m || typeof m !== 'object') return;
+    CFG.minFuegos = Math.min(1e6, Math.max(0, Math.round(Number(m.minFuegos) || 0)));
+    CFG.tamNombre = ['chico', 'normal', 'grande'].includes(m.tamNombre) ? m.tamNombre : 'normal';
+    const nom = hexOk(m.color) || PAL.nombre, c1 = hexOk(m.color2) || PAL.c1, c2 = hexOk(m.fondo) || PAL.c2, letra = m.letra === 'Gst' || m.letra === 'Unb' || m.letra === 'Car' ? m.letra : 'Pop';
+    if (typeof SKX !== 'undefined') SKX.aplicarConfig(c, ID);
+    const k = [nom, c1, c2, letra].join('|'); if (k === puesto) return; puesto = k;
+    const r = document.documentElement.style; r.setProperty('--fz-nom', nom); r.setProperty('--fz-c1', c1); r.setProperty('--fz-c2', c2);
+    COL.a = aclarar(c1); COL.b = aclarar(c2);   // 16 dic 2026: las chispas nunca salen oscuras (sobre negro o partida no se leerían)
+    document.body.classList.remove('l-gst', 'l-unb', 'l-car'); if (letra !== 'Pop') document.body.classList.add('l-' + letra.toLowerCase());
+    if (letra !== 'Pop' && document.fonts && document.fonts.load) document.fonts.load(letra === 'Car' ? '400 40px "Lilita One"' : letra === 'Unb' ? '800 40px SkxU' : '800 40px SkxG').catch(() => { });
+  }
+  const COL = { a: PAL.c1, b: PAL.c2, w: '#ffffff' };
+  // 16 dic 2026: si el color elegido es oscuro se mezcla con blanco hasta una luminosidad mínima; los claros quedan igual
+  function aclarar(hex) {
+    const c = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)), lum = (c[0] * .299 + c[1] * .587 + c[2] * .114);
+    if (lum >= 150) return hex;
+    const m = Math.min(.85, (150 - lum) / (255 - lum));
+    return '#' + c.map((v) => ('0' + Math.round(v + (255 - v) * m).toString(16)).slice(-2)).join('');
+  }
+
+  // ---------- chispas: un solo bucle, pool con tope; se apaga solo cuando no queda nada ----------
+  const liviano = () => typeof SKX !== 'undefined' && SKX.liviano;
+  const TOPE_P = () => liviano() ? 170 : 340;
+  const PART = [];   // { x, y, vx, vy, v (vida restante), d (vida total), g (gravedad), c (color), w (grosor), px, py }
+  const FLASH = [];  // { x, y, t, r }
+  const SUBE = [];   // cohetes en vuelo: { el, x0, y0, x1, y1, t0, dur, tam, show, ult }
+  let raf = 0, tPrev = 0, oculto = false;
+  function chispa(x, y, vx, vy, vida, col, grosor, g, e) {
+    if (PART.length >= TOPE_P()) return;
+    PART.push({ x, y, px: x, py: y, vx, vy, v: vida, d: vida, g, c: col, w: grosor, e });
+  }
+  function bucle(t) {
+    raf = 0;
+    if (oculto) return;
+    const dt = Math.min(.05, Math.max(.001, (t - tPrev) / 1000)); tPrev = t;
+    // cohetes: posición de la foto y estela
+    for (let i = SUBE.length - 1; i >= 0; i--) {
+      const s = SUBE[i], p = Math.min(1, (t - s.t0) / s.dur), e = 1 - Math.pow(1 - p, 2.2);   // arranca rápido y frena al llegar arriba
+      const x = s.x0 + (s.x1 - s.x0) * e + Math.sin(p * Math.PI * 3.2) * 12 * S * (1 - p), y = s.y0 + (s.y1 - s.y0) * e;
+      s.el.style.transform = 'translate(' + (x - s.tam / 2).toFixed(1) + 'px, ' + (y - s.tam / 2).toFixed(1) + 'px) scale(' + (1 - .12 * p).toFixed(3) + ')';
+      const n = liviano() ? 1 : 2;
+      if (PART.length < TOPE_P() * .6) for (let k = 0; k < n; k++) chispa(x + rnd(-6, 6) * S, y + s.tam * .42, rnd(-30, 30) * S, rnd(40, 120) * S, rnd(.35, .7), k % 2 ? COL.w : COL.a, rnd(1.6, 3) * S, 120 * S);
+      s.ult = { x, y };
+      if (p >= 1) { SUBE.splice(i, 1); try { explotar(s); } catch (err) { console.error(err); try { s.el.remove(); } catch (e2) { } termina(s); } }
+    }
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (let i = FLASH.length - 1; i >= 0; i--) {   // destello de la explosión
+      const f = FLASH[i]; f.t += dt; const a = 1 - f.t / .4;
+      if (a <= 0) { FLASH.splice(i, 1); continue; }
+      const r = f.r * (.45 + f.t / .4), g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+      g.addColorStop(0, 'rgba(255,255,255,' + (a * .85).toFixed(3) + ')'); g.addColorStop(.35, hexA(COL.a, a * .45)); g.addColorStop(1, hexA(COL.a, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 6.2832); ctx.fill();
+    }
+    let ultimo = '';
+    const rozamiento = Math.pow(.2, dt);   // el aire frena las chispas del estallido
+    for (let i = PART.length - 1; i >= 0; i--) {
+      const q = PART[i]; q.v -= dt;
+      if (q.v <= 0) { PART[i] = PART[PART.length - 1]; PART.pop(); continue; }
+      q.px = q.x; q.py = q.y; q.vx *= rozamiento; q.vy = q.vy * rozamiento + q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      const a = q.v / q.d;
+      if (q.c !== ultimo) { ctx.strokeStyle = q.c; ultimo = q.c; }
+      // apagado suave (los últimos ~45 % de la vida) y parpadeo leve; la estela es corta y sigue la dirección de la chispa
+      ctx.globalAlpha = (a < .45 ? a / .45 : 1) * (a < .7 ? .7 + .3 * Math.random() : 1); ctx.lineWidth = q.w * (.45 + .55 * a);
+      const te = q.e ? .07 : .02;
+      ctx.beginPath(); ctx.moveTo(q.x - q.vx * te, q.y - q.vy * te); ctx.lineTo(q.x + .01, q.y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (SUBE.length || PART.length || FLASH.length) raf = requestAnimationFrame(bucle);
+    else ctx.clearRect(0, 0, W, H);
+  }
+  const hexA = (hex, a) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(',') + ',' + Math.max(0, a).toFixed(3) + ')';
+  const arrancarBucle = () => { if (!raf && !oculto) { tPrev = performance.now(); raf = requestAnimationFrame(bucle); } };
+  addEventListener('skx-oculto', (e) => { oculto = !!e.detail; if (oculto) { if (raf) cancelAnimationFrame(raf); raf = 0; } else if (SUBE.length || PART.length || FLASH.length) arrancarBucle(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !oculto) arrancarBucle(); });
+
+  // ---------- un show: cohete con foto → explosión → regalo y nombre ----------
+  const inicial = (n) => (Array.from(n)[0] || '?').toUpperCase();
+  const estrella = (tam) => {   // regalo sin imagen (o que no cargó): una estrella del color del fuego
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('width', tam); s.setAttribute('height', tam); s.classList.add('fz-regalo');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', 'M50 6 L61 38 L95 38 L67 58 L78 92 L50 71 L22 92 L33 58 L5 38 L39 38 Z'); p.setAttribute('fill', COL.a); p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '4'); p.setAttribute('stroke-linejoin', 'round');
+    s.appendChild(p); return s;
+  };
+  function fotoEl(d, tam) {
+    const el = document.createElement('div'); el.className = 'fz-foto'; el.style.width = el.style.height = tam + 'px'; el.style.fontSize = (tam * .46) + 'px';
+    const letra = () => { el.textContent = inicial(d.nombre); };
+    if (d.foto) { const im = new Image(); im.alt = ''; im.onerror = () => { im.remove(); letra(); }; im.src = d.foto; el.appendChild(im); } else letra();
+    return el;
+  }
+  // el bloque central: imagen del regalo, nombre (y «×N» si fue un combo). Se ajusta al ancho de la pantalla sin cortar el nombre.
+  function bloque(d, x, y, grande, conFoto) {
+    const b = document.createElement('div'); b.className = 'fz-bloque'; b.style.fontSize = (46 * S * TAM[CFG.tamNombre]).toFixed(1) + 'px';
+    const maxW = Math.max(120, Math.min(W * .86, 760 * S)); b.style.setProperty('--fz-max', maxW.toFixed(0) + 'px');
+    const dentro = document.createElement('div'); dentro.className = 'fz-in'; b.appendChild(dentro);
+    const lado = Math.round((grande ? 200 : 150) * S);
+    if (conFoto) dentro.appendChild(fotoEl(d, Math.round(84 * S)));
+    if (d.imagen) { const im = new Image(); im.className = 'fz-regalo'; im.alt = ''; im.width = im.height = lado; im.style.width = im.style.height = lado + 'px'; im.onerror = () => { im.replaceWith(estrella(lado)); }; im.src = d.imagen; dentro.appendChild(im); }
+    else dentro.appendChild(estrella(lado));
+    const n = document.createElement('div'); n.className = 'fz-nombre'; n.textContent = d.nombre; dentro.appendChild(n);
+    if (d.cantidad > 1) { const xx = document.createElement('div'); xx.className = 'fz-x'; xx.textContent = '×' + Math.min(9999, d.cantidad); dentro.appendChild(xx); }
+    document.body.appendChild(b);
+    // el nombre baja de letra (hasta ~55 %) si no entra; después, «…»
+    const ajustar = () => { n.style.fontSize = ''; const base = parseFloat(getComputedStyle(n).fontSize) || 46; if (n.scrollWidth > n.clientWidth && n.clientWidth) n.style.fontSize = Math.max(base * .55, base * n.clientWidth / n.scrollWidth).toFixed(1) + 'px'; };
+    ajustar(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (b.isConnected) ajustar(); }, () => { });
+    const hw = Math.max(b.offsetWidth, 40) / 2, hh = Math.max(b.offsetHeight, 40) / 2;   // que no se salga de la pantalla
+    b.style.left = Math.max(hw + 8, Math.min(W - hw - 8, x)) + 'px'; b.style.top = Math.max(hh + 8, Math.min(H - hh - 8, y)) + 'px';
+    return { b, dentro };
+  }
+  function explotar(s) {
+    const { x, y } = s.ult || { x: s.x1, y: s.y1 }, d = s.d;
+    s.el.animate([{ opacity: 1 }, { opacity: 0, offset: 1 }], { duration: 180, fill: 'forwards' }).onfinish = () => s.el.remove();
+    // 16 dic 2026: explosión fuerte: destello central, anillo grande (~210-240 px en un lienzo de 800) y anillo interior del segundo color, mezcla aditiva, apagado en ~1,2-1,6 s
+    FLASH.push({ x, y, t: 0, r: 250 * S });
+    const m = d.valor, liv = liviano() ? .55 : 1;
+    const n1 = Math.round((46 + Math.min(14, m / 400)) * liv), n2 = Math.round((28 + Math.min(12, m / 800)) * liv);
+    const sc = (a, v, vida, col, g, w) => chispa(x, y, Math.cos(a) * v, Math.sin(a) * v, vida, col, w, g, 1);   // e = 1: estela algo más larga que la del cohete
+    for (let i = 0; i < n1; i++) { const a = (i / n1) * 6.2832 + rnd(-.05, .05); sc(a, rnd(500, 580) * S, rnd(1.25, 1.6), COL.a, 130 * S, rnd(4.6, 6.4) * S); }
+    for (let i = 0; i < n2; i++) { const a = (i / n2) * 6.2832 + .11 + rnd(-.05, .05); sc(a, rnd(300, 360) * S, rnd(1.1, 1.45), COL.b, 110 * S, rnd(3.8, 5.2) * S); }
+    if (m >= 1000) for (let i = 0; i < Math.round(22 * liv); i++) { const a = rnd(0, 6.2832), v = rnd(60, 360) * S; chispa(x, y, Math.cos(a) * v, Math.sin(a) * v, rnd(1.1, 1.8), COL.w, rnd(1.6, 2.6) * S, 210 * S); }   // los grandes suman destellos blancos que caen despacio
+    arrancarBucle();
+    const { b, dentro } = bloque(d, x, y + 70 * S, m >= 1000, false);
+    const entra = dentro.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.12)', offset: .55 }, { opacity: 1, transform: 'scale(1)' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
+    const sale = () => dentro.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.92) translateY(-14px)' }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { b.remove(); termina(s); };
+    entra.onfinish = () => setTimeout(sale, 2400);
+  }
+  // ---------- cola: pocos shows a la vez (que no tapen todo) y sin crecer sin fin ----------
+  const ACTIVOS = [];   // x de cada show en curso
+  const COLA = [];
+  let ultimoLanzamiento = 0;
+  const MAX_A = () => liviano() ? 2 : 3, MAX_COLA = 6;
+  function termina(s) { const i = ACTIVOS.indexOf(s.x1); if (i >= 0) ACTIVOS.splice(i, 1); siguiente(); }
+  function siguiente() {
+    if (!COLA.length || ACTIVOS.length >= MAX_A() || oculto) return;
+    const falta = ultimoLanzamiento + 450 - performance.now();
+    if (falta > 0) { setTimeout(siguiente, falta + 5); return; }
+    lanzar(COLA.shift());
+  }
+  function lanzar(d) {
+    let x1 = -1;
+    try {
+      medir(); ultimoLanzamiento = performance.now();
+      // la columna más lejos de los shows que ya están en el aire
+      let mejor = W * .5, dist = -1;
+      for (let i = 0; i < 6; i++) { const x = W * (.2 + rnd(0, .6)), md = ACTIVOS.length ? Math.min(...ACTIVOS.map((a) => Math.abs(a - x))) : 1e9; if (md > dist) { dist = md; mejor = x; } }
+      x1 = mejor; const y1 = H * rnd(.24, .4), tam = Math.round(92 * S), x0 = x1 + rnd(-60, 60) * S, y0 = H + tam;
+      const s = { d, x1, y1, x0, y0, tam, dur: Math.max(1000, Math.min(1700, 800 + (y0 - y1) * .5)), ult: null, el: null };
+      ACTIVOS.push(x1);
+      if (REDUCIDO) {   // sin cohete: el regalo aparece quieto, con la foto, y se va con un fundido
+        const { b, dentro } = bloque(d, x1, H * .45, d.valor >= 1000, true);
+        dentro.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+        setTimeout(() => dentro.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = () => { b.remove(); termina(s); }, 2800);
+        return;
+      }
+      s.el = fotoEl(d, tam); s.el.style.transform = 'translate(' + (x0 - tam / 2) + 'px, ' + y0 + 'px)'; document.body.appendChild(s.el);
+      s.t0 = performance.now(); SUBE.push(s); arrancarBucle();
+    } catch (err) { console.error(err); const i = ACTIVOS.indexOf(x1); if (i >= 0) ACTIVOS.splice(i, 1); setTimeout(siguiente, 500); }
+  }
+  // ---------- un regalo del directo ----------
+  const esPrueba = (ev) => !!(ev.prueba || (ev.usuario && (ev.usuario.id === 'prueba' || ev.usuario.nombre === 'Prueba de Skalix')));
+  function regalo(ev) {
+    if (!ev || typeof ev !== 'object' || oculto || document.hidden) return;
+    const r = ev.regalo && typeof ev.regalo === 'object' ? ev.regalo : {}, u = ev.usuario && typeof ev.usuario === 'object' ? ev.usuario : {};
+    const cantidad = Math.max(1, Math.min(9999, Math.round(Number(ev.cantidad) || 1))), total = Math.max(0, Number(ev.monedas) || 0);
+    const unidad = Number(r.monedas) > 0 ? Number(r.monedas) : total / cantidad;
+    if (!DEMO && !esPrueba(ev) && unidad < CFG.minFuegos) return;   // el valor mínimo es de UN regalo (diamantes); las pruebas y la demo siempre se ven
+    const d = { nombre: limpiar(u.nombre || u.arroba, 40) || 'Alguien', foto: https(u.foto) ? u.foto : '', imagen: https(r.imagen) ? r.imagen : '', cantidad, valor: Math.max(unidad, total / 2) };
+    if (COLA.length >= MAX_COLA) COLA.shift();   // si llueven regalos, se pierde el más viejo de la cola, no el nuevo
+    COLA.push(d); siguiente();
+  }
+  const EJEMPLOS = [['sofi.plays', 'Rosa', '148eef0884fdb12058d1c6897d1e02b9', 1, 1], ['el_tano22', 'Fireworks', '9494c8a0bc5c03521ef65368e59cc2b8', 1, 1088], ['capitan_rex_con_un_nombre_muy_largo', 'Money Gun', 'e0589e95a2b41970f0f30f6202f5fce6', 1, 500], ['mili_gg', 'Corgi', '2f1e4f3f5c728ffbfa35705b480fdc92', 3, 299]];
+  let ej = 0;
+  const EJEMPLO = () => { const e = EJEMPLOS[ej++ % EJEMPLOS.length]; return { usuario: { nombre: e[0] }, regalo: { nombre: e[1], imagen: CDN + e[2] + '~tplv-obj.png' }, cantidad: e[3], monedas: e[4] * e[3] }; };
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.regalo) regalo(e.data.regalo);
+    if (e.data.tipo === 'demo') regalo(EJEMPLO());
+  });
+  if (DEMO && P.has('una')) setTimeout(() => regalo(EJEMPLO()), 600);
+  else if (DEMO) { const tirar = () => { regalo(EJEMPLO()); setTimeout(tirar, 2600 + Math.random() * 1400); }; setTimeout(tirar, 600); }
+  else if (!VISTA) {
+    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+    conectar({ alEvento: (ev) => { if (ev && ev.tipo === 'regalo') regalo(ev); } });
+  }
+})();
+</script>
+</body>
+</html>

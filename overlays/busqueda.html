@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Nivel de búsqueda · Skalix</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<style>
+  /* Paquete Neón · Miami (16 nov 2026, pedido de Chucho). Estrellas de «nivel de búsqueda» que suben con lo que pasa en
+     el LIVE (follows, regalos, likes, compartidos) y bajan solas si el chat se enfría. Con 5 estrellas: persecución
+     (luces de patrullero en los bordes y un helicóptero que cruza con el foco). Estrellas y helicóptero son dibujo propio.
+     Fuente de navegador del tamaño de la escena. Se diseña a 1080 de alto y el JS lo escala. ?demo = eventos inventados. */
+  @font-face { font-family: SkxU; src: url(fuentes/Unbounded-latin.woff2) format("woff2"); font-weight: 200 900; }
+  @font-face { font-family: SkxG; src: url(fuentes/Geist-latin.woff2) format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00ff00; }
+  /* 19 nov · lienzo 600×340: todo vive dentro de #lienzo (600×340, centrado en la ventana y escalado por ajustarLienzo). La caja
+     de estrellas va SIEMPRE al centro (el ajuste «esquina» ya no mueve nada); 580 de ancho = ~10 px de margen a cada lado. */
+  #lienzo { position: absolute; left: 50%; top: 50%; width: 600px; height: 340px; margin: -170px 0 0 -300px; transform-origin: 50% 50%;
+    display: flex; align-items: center; justify-content: center; }
+  .bus { z-index: 1; position: relative; width: 580px; box-sizing: border-box; padding: 10px 16px 12px; font-family: SkxG, "Segoe UI", sans-serif; }
+  .rot { display: flex; align-items: center; justify-content: center; gap: 10px; font: 800 20px/1 SkxU, "Segoe UI", sans-serif; letter-spacing: .06em; color: #fff;
+    text-shadow: 0 0 6px #ff4fb3, 0 0 16px rgba(255, 79, 179, .8), 0 2px 3px rgba(0, 0, 0, .8); }
+  .est { display: flex; justify-content: center; gap: 12px; margin-top: 10px; }
+  .est i { position: relative; width: 96px; height: 96px; }   /* 19 nov · lienzo 600×340: la caja puede crecer (5×96 + 4×12 = 528 ≤ 548) */
+  .est .base, .est .luz { position: absolute; inset: 0; }   /* el filter de .luz arma su propia caja: tiene que medir lo mismo que la estrella */
+  .est svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .est path { stroke-width: 6; stroke-linejoin: round; }
+  .est .base path { fill: rgba(30, 24, 52, .78); stroke: rgba(190, 180, 230, .65); }
+  .est .luz { opacity: 0; filter: drop-shadow(0 0 6px #ffcc33) drop-shadow(0 0 16px #ff9d00); }
+  .est .luz path { fill: url(#estOro); stroke: #fff6c2; }   /* 16 dic · tarjeta 315: dorado con degradado (antes plano) */
+  .est i.on .luz { opacity: 1; }
+  /* 23 nov · rendimiento: en la persecución el brillo rojo/azul ya no se anima con `filter` (re-filtraba las 5 estrellas en cada cuadro).
+     Ahora son dos capas por estrella (.hr rojo, .ha azul) con el drop-shadow ESTÁTICO y detrás de la estrella; solo se anima su opacity. */
+  .est .hr, .est .ha { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .est .hr { filter: drop-shadow(0 0 6px #ffcc33) drop-shadow(0 0 16px #ff9d00) drop-shadow(0 0 14px #ff2f4f); }
+  .est .ha { filter: drop-shadow(0 0 6px #ffcc33) drop-shadow(0 0 16px #ff9d00) drop-shadow(0 0 14px #2f6bff); }
+  .est .hr path, .est .ha path { fill: #ffcf3a; stroke: #ffcf3a; }   /* la forma queda tapada por la estrella; solo asoma el resplandor */
+  .barra { height: 8px; margin-top: 12px; border-radius: 99px; background: rgba(30, 24, 52, .78); box-shadow: inset 0 0 0 1.5px rgba(190, 180, 230, .4); overflow: hidden; }
+  .barra b { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ff4fb3, #ffb547); box-shadow: 0 0 10px #ff4fb3;
+    transition: width .6s cubic-bezier(.3, 1, .4, 1); }
+  .causa { height: 30px; margin-top: 10px; text-align: center; font: 700 24px/30px SkxG, "Segoe UI", sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow: 0 0 4px #000, 0 2px 4px rgba(0, 0, 0, .9); opacity: 0; }
+  .causa b { color: #3fe6ff; }
+  /* 18 nov · llamada a la acción (Chucho: «Sube el nivel de búsqueda siguiéndome»): en el mismo lugar que la causa; se esconde
+     mientras se muestra quién subió el nivel. Texto editable (textoBusqueda; vacío = sin línea). */
+  .cta { height: 30px; margin-top: -30px; text-align: center; font: 800 22px/30px SkxG, "Segoe UI", sans-serif; color: #ffd27a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow: 0 0 4px #000, 0 2px 4px rgba(0, 0, 0, .9); transition: opacity .35s; }
+  .cta.oculta, .cta:empty { opacity: 0; }
+  .b-premium .cta, .b-neon .cta, .b-minimo .cta { font: 400 24px/30px Anton, SkxG, sans-serif; letter-spacing: .04em; }
+  .b-premium .cta { text-align: center; }
+  .b-neon .cta { color: #fff; text-shadow: 0 0 6px #3fe6ff, 0 0 14px rgba(63, 230, 255, .8); }
+  /* persecución */
+  /* 19 nov · lienzo 600×340: las luces de patrullero ya no recorren toda la pantalla; son un brillo rojo (izquierda) y azul (derecha)
+     alrededor de la caja, dentro del lienzo, con la misma animación de destello. */
+  /* 19 nov · lienzo 600×340 (2): brillo SUAVE, sin bordes: un gradiente radial elíptico pegado a cada lado (rojo a la izquierda, azul a la
+     derecha) que llega a transparente antes del borde de arriba, el de abajo y el centro. Opacidad máxima ~.5 y va detrás de la caja (z-index 0). */
+  .borde { position: absolute; top: 0; bottom: 0; width: 42%; z-index: 0; pointer-events: none; opacity: 0; }
+  .borde.izq { left: 0; background: radial-gradient(ellipse 100% 44% at 0% 50%, rgba(255, 30, 60, .5) 0%, rgba(255, 30, 60, .3) 35%, rgba(255, 30, 60, .1) 70%, rgba(255, 30, 60, 0) 100%); }
+  .borde.der { right: 0; background: radial-gradient(ellipse 100% 44% at 100% 50%, rgba(40, 110, 255, .5) 0%, rgba(40, 110, 255, .3) 35%, rgba(40, 110, 255, .1) 70%, rgba(40, 110, 255, 0) 100%); }
+  /* el cielo recorta el vuelo del helicóptero al 600×340 (sin esto, en las fuentes grandes cruzaba por fuera del escenario) */
+  .cielo { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
+  .heli { z-index: 0; position: absolute; top: 8px; left: 0; width: 70px; pointer-events: none; opacity: 0; }
+  /* 9 dic · busqueda-sin-helicoptero-9dic (Chucho, 3 dic: «Sí, sacarlo»): el dibujo del helicóptero ya no está; su foco de luz cruza y barre igual que antes.
+     .heli queda vacía y mide 70 × 63, lo mismo que con el dibujo (400 × 360 a 70 de ancho): el foco sale del mismo lugar y gira sobre el mismo centro. */
+  .heli { height: 63px; }
+  .heli img { width: 100%; display: block; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
+  .heli .foco { position: absolute; left: 22%; top: 70%; width: 70px; height: 200px; margin-left: -35px; transform-origin: 50% 0;
+    background: linear-gradient(180deg, rgba(255, 252, 220, .55), rgba(255, 252, 220, 0) 85%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+  .pers { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); font: 800 44px/1 SkxU, "Segoe UI", sans-serif; letter-spacing: .02em; color: #fff;
+    white-space: nowrap; opacity: 0; text-shadow: 0 0 8px #ff2f4f, 0 0 26px rgba(255, 47, 79, .9), 0 4px 6px rgba(0, 0, 0, .7); }
+  /* 18 nov (3) · Chucho: más estilos para «Nivel de búsqueda» (paquete Neón · Miami). Clave de config «estiloBusqueda»:
+     clasico (el de siempre, por defecto) | premium | neon | minimo. En la URL: ?estilo=premium (para probar). Se aplica como clase
+     b-<estilo> en <body>; todo lo de abajo solo se activa bajo esa clase, así el clásico no cambia. Solo se anima transform/opacity. */
+  .pan { position: relative; }
+  /* premium: la barra es una imagen (rosa atardecer con palmeras y cápsula oscura al centro: x 7,8 %–92 %, y 25 %–75 %) */
+  .b-premium .bus { font-family: Anton, SkxG, "Segoe UI", sans-serif; }   /* 19 nov · lienzo 600×340: ya no 684 de ancho, entra en los 580 de .bus */
+  .b-premium .rot { justify-content: center; font: 400 22px/1 Anton, SkxU, sans-serif; letter-spacing: .12em; }
+  .b-premium .pan { margin-top: 8px; aspect-ratio: 6.5 / 1; }
+  .b-premium .pan::before { content: ""; position: absolute; inset: 0; background: url(arte/barra-premium.webp) 0 0 / 100% 100% no-repeat;
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .6)); }
+  .b-premium .est { position: absolute; left: 7.8%; width: 84.2%; top: 26%; margin: 0; justify-content: center; gap: 14px; }
+  .b-premium .est i { width: 44px; height: 44px; }   /* 18 nov · que llenen la cápsula */
+  .b-premium .est .base path { fill: rgba(20, 14, 40, .75); stroke: rgba(255, 190, 220, .55); }
+  .b-premium .barra { position: absolute; left: 16%; right: 16%; top: 70.5%; height: 3px; margin: 0; background: rgba(255, 255, 255, .14); box-shadow: none; }
+  .b-premium .barra b { background: linear-gradient(90deg, #ff4fb3, #ff9a3d); box-shadow: none; }
+  .b-premium .causa { font: 400 26px/30px Anton, SkxG, sans-serif; letter-spacing: .04em; text-align: center; }
+  .b-premium .pers, .b-neon .pers, .b-minimo .pers { font-family: Anton, SkxU, sans-serif; font-weight: 400; letter-spacing: .06em; }
+  /* neón: sin panel; estrellas de contorno rosa con halo cian; encendidas = oro con brillo dorado */
+  .b-neon .rot, .b-minimo .rot { font-family: Anton, SkxU, sans-serif; font-weight: 400; }
+  .b-neon .rot { font-size: 24px; letter-spacing: .14em; color: #fff; text-shadow: 0 0 4px #ff4fb3, 0 0 12px #ff4fb3, 0 0 26px rgba(63, 230, 255, .85); }
+  .b-neon .est i { width: 94px; height: 94px; }   /* 19 nov · lienzo 600×340 (antes 72) */
+  .b-neon .est path { stroke-width: 5; }
+  .b-neon .est .base { filter: drop-shadow(0 0 5px #3fe6ff) drop-shadow(0 0 12px rgba(63, 230, 255, .7)); }
+  .b-neon .est .base path { fill: rgba(10, 6, 24, .25); stroke: #ff4fb3; }
+  .b-neon .est .luz { filter: drop-shadow(0 0 8px #ffd21f) drop-shadow(0 0 20px #ff9a1f); }
+  .b-neon .est .luz path { fill: url(#estNeon); stroke: #fff3b0; }
+  .b-neon .barra { height: 4px; background: rgba(255, 79, 179, .22); box-shadow: 0 0 8px rgba(255, 79, 179, .5); overflow: visible; }
+  .b-neon .barra b { background: linear-gradient(90deg, #ff4fb3, #3fe6ff); box-shadow: 0 0 8px #ff4fb3, 0 0 14px rgba(63, 230, 255, .8); }
+  .b-neon .causa { font: 400 26px/30px Anton, SkxG, sans-serif; letter-spacing: .05em; text-shadow: 0 0 6px #ff4fb3, 0 0 14px rgba(255, 79, 179, .8); }
+  .b-neon .pers { text-shadow: 0 0 6px #ff4fb3, 0 0 18px #ff4fb3, 0 0 40px rgba(63, 230, 255, .9), 0 4px 6px rgba(0, 0, 0, .6); }
+  /* mínimo: solo estrellas doradas con sombra fuerte para leerse sobre juego claro */
+  .b-minimo .rot { font-size: 16px; letter-spacing: .14em; text-shadow: 0 3px 6px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .9); }
+  .b-minimo .est { gap: 8px; }
+  .b-minimo .est { justify-content: center; }
+  .b-minimo .est i { width: 88px; height: 88px; }   /* 19 nov · lienzo 600×340 (antes 62) */
+  .b-minimo .est .base { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .85)); }
+  .b-minimo .est .base path { fill: rgba(20, 20, 30, .45); stroke: rgba(255, 255, 255, .55); stroke-width: 5; }
+  .b-minimo .est .luz { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .85)); }
+  .b-minimo .est .luz path { fill: url(#estOro); stroke: #ffe27a; stroke-width: 5; }
+  .b-minimo .barra { width: 440px; margin-left: auto; margin-right: auto; height: 5px; margin-top: 10px; background: rgba(20, 20, 30, .55); box-shadow: 0 3px 6px rgba(0, 0, 0, .85); }
+  .b-minimo .barra b { background: linear-gradient(90deg, #ffb547, #ffd21f); box-shadow: none; }
+  .b-minimo .causa { font: 400 22px/30px Anton, SkxG, sans-serif; letter-spacing: .04em; text-shadow: 0 3px 6px rgba(0, 0, 0, .85), 0 0 3px #000; }
+  .b-minimo .pers { text-shadow: 0 3px 8px rgba(0, 0, 0, .9), 0 0 24px rgba(255, 47, 79, .8); }
+  /* 16 dic · tarjeta 315: faceta clara de la estrella (la forma nueva trae un 2.º path .fa); sin contorno, solo un toque de luz. Apagada: casi invisible; encendida: brillo blanco suave */
+  .est path.fa { stroke: none !important; fill: rgba(255, 255, 255, .06) !important; }
+  .est .luz path.fa { fill: rgba(255, 255, 255, .38) !important; }
+  .est .hr path.fa, .est .ha path.fa { fill: none !important; }
+  @media (prefers-reduced-motion: reduce) { .borde, .heli { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="estOro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset=".55" stop-color="#ffcf3a"/><stop offset="1" stop-color="#ff9d00"/></linearGradient>
+  <linearGradient id="estNeon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd21f"/><stop offset="1" stop-color="#ff9a1f"/></linearGradient>
+</defs></svg>
+<div id="lienzo">
+<div class="borde izq"></div><div class="borde der"></div>
+<div class="cielo"><div class="heli"><div class="foco"></div></div></div><!-- 9 dic · busqueda-sin-helicoptero-9dic: sin el dibujo del helicóptero; el foco de luz sigue -->
+<div class="pers">¡PERSECUCIÓN!</div>
+</div>
+<script src="_comun.js"></script>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const DEMO = P.has('demo'), VISTA = P.has('vista');
+  const ID = P.get('o') || 'busqueda';
+  // esquina (arriba-der | arriba-izq | abajo-der | abajo-izq | arriba-centro) · sube: facil | normal | dificil · escala
+  // 18 nov · Chucho: «si no pasa nada en 10 segundos, baja… que la persona pueda elegir»:
+  //   esperaBaja = segundos sin actividad antes de empezar a bajar (5–120, por defecto 15)
+  //   baja = qué tan rápido: rapido (1 estrella cada 20 s) | normal (cada 40 s) | lento (cada 100 s) | nunca
+  // («esquina» y no «pos»: en la app, «pos» solo acepta arriba, centro o abajo)
+  // 19 nov · lienzo 600×340: k = min(ancho/600, alto/340). En las fuentes viejas de lienzo completo (≥1600×900 o ≥900×1600) no se
+  // agranda (k ≤ 1), para que no salga gigante en medio del directo. La caja va siempre al centro.
+  const LZ_W = 600, LZ_H = 340;
+  const LIENZO = document.getElementById('lienzo');
+  let LZK = 1;
+  function ajustarLienzo() {
+    const w = innerWidth, h = innerHeight; let k = Math.min(w / LZ_W, h / LZ_H);
+    if ((w >= 1600 && h >= 900) || (h >= 1600 && w >= 900)) k = Math.min(k, 1);
+    LZK = k; LIENZO.style.transform = 'scale(' + (+k.toFixed(4)) + ')';
+  }
+  ajustarLienzo(); addEventListener('resize', ajustarLienzo);
+  const CFG = { esquina: P.get('esquina') || 'arriba-der', sube: P.get('sube') || 'normal', baja: P.get('baja') || 'normal', esperaBaja: Number(P.get('espera')) || 15, escala: 1,
+    // 18 nov (3) · Chucho: más estilos. clasico | premium | neon | minimo (?estilo= en la URL manda sobre la config, para previews)
+    estiloBusqueda: P.get('estilo') || 'clasico', textoBusqueda: P.has('texto') ? P.get('texto') : '¡Sígueme y sube la búsqueda!' };
+  const ESTILOS = ['clasico', 'premium', 'neon', 'minimo'];
+  function aplicarEstilo() {
+    const e = ESTILOS.includes(P.get('estilo')) ? P.get('estilo') : (ESTILOS.includes(CFG.estiloBusqueda) ? CFG.estiloBusqueda : 'clasico');
+    ESTILOS.forEach(x => document.body.classList.toggle('b-' + x, x === e));
+  }
+  aplicarEstilo();
+  // 16 dic · tarjeta 315: estrella más premium, dibujada en SVG: puntas y valles redondeados (curvas) y facetas claras en medio rayo (aspecto de metal tallado).
+  // Una sola forma para los 4 estilos; el color y el contorno siguen saliendo del CSS de cada estilo (nada fijo). La faceta es el path .fa (el CSS la tiñe de blanco translúcido).
+  const ESTRELLA = (() => {
+    const cx = 50, cy = 54, R = 45, r = 21, pts = [], f = (v) => v.toFixed(1);
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r : R; pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]); }
+    let d = '';
+    pts.forEach((c, i) => {
+      const pr = pts[(i + 9) % 10], nx = pts[(i + 1) % 10], k = i % 2 ? .16 : .2;
+      d += (i ? 'L' : 'M') + f(c[0] + (pr[0] - c[0]) * k) + ' ' + f(c[1] + (pr[1] - c[1]) * k) + 'Q' + f(c[0]) + ' ' + f(c[1]) + ' ' + f(c[0] + (nx[0] - c[0]) * k) + ' ' + f(c[1] + (nx[1] - c[1]) * k);
+    });
+    let fa = '';
+    for (let i = 0; i < 10; i += 2) { const t = pts[i], n = pts[i + 1]; fa += 'M' + cx + ' ' + cy + 'L' + f(t[0]) + ' ' + f(t[1]) + 'L' + f(n[0]) + ' ' + f(n[1]) + 'Z'; }
+    return '<svg viewBox="0 0 100 100"><path d="' + d + 'Z"/><path class="fa" d="' + fa + '"/></svg>';
+  })();
+  const b = document.createElement('div');
+  const UNA = '<i><span class="hr">' + ESTRELLA + '</span><span class="ha">' + ESTRELLA + '</span><span class="base">' + ESTRELLA + '</span><span class="luz">' + ESTRELLA + '</span></i>';
+  b.innerHTML = '<div class="rot">NIVEL DE BÚSQUEDA</div><div class="pan"><div class="est">' + UNA.repeat(5) + '</div><div class="barra"><b></b></div></div><div class="causa"></div><div class="cta"></div>';
+  LIENZO.appendChild(b);
+  const est = [...b.querySelectorAll('.est i')], barra = b.querySelector('.barra b'), causa = b.querySelector('.causa'), cta = b.querySelector('.cta');
+  // 19 nov · lienzo 600×340: el texto de abajo nunca se corta; se mide y se achica la letra hasta que quepa (mínimo 12 px; si aun así no
+  // cabe, queda el recorte con «…»). Se vuelve a medir al cargar las fuentes.
+  function ajustarTexto(el) {
+    el.style.fontSize = '';
+    if (!el.textContent) return;
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && px > 12) { px -= 1; el.style.fontSize = px + 'px'; }
+  }
+  const ajustarTextos = () => { ajustarTexto(cta); ajustarTexto(causa); };
+  const ponerCta = () => { cta.textContent = String(CFG.textoBusqueda == null ? '' : CFG.textoBusqueda).slice(0, 40); ajustarTexto(cta); };
+  ponerCta();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarTextos);
+  // 19 nov · lienzo 600×340: el ajuste «esquina» (y las zonas seguras del vertical) ya no mueven nada: la caja va siempre al centro del
+  // lienzo. Se sigue leyendo la config para no romper los ajustes guardados. «escala» solo puede achicar (el lienzo ya es compacto).
+  function ubicar() {
+    b.className = 'bus';
+    const k = Math.min(1, Number(CFG.escala) || 1);
+    b.style.scale = k === 1 ? '' : String(+k.toFixed(4));
+  }
+  ubicar();   // 19 nov · lienzo 600×340
+
+
+  // ---------------- calor: 0 a 100, cada estrella son 20 ----------------
+  const CLAVE = 'skalix-busqueda-' + ID;
+  let calor = 0, ultimaSuba = 0, estrellas = 0, persiguiendo = false;
+  const animsPers = [];   // 23 nov: las animaciones del brillo rojo/azul, para cancelarlas cuando termina la persecución
+  try { const g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (g && !VISTA && Date.now() - g.t < 10 * 60e3) calor = Math.max(0, Math.min(100, g.calor)); } catch { }
+  const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify({ calor, t: Date.now() })); } catch { } };
+  const FACTOR = { facil: 1.6, normal: 1, dificil: .6 };
+  function sumar(puntos, txtCausa) {
+    if (!(puntos > 0)) return;
+    calor = Math.min(100, calor + puntos * (FACTOR[CFG.sube] || 1));
+    ultimaSuba = Date.now();
+    if (txtCausa) mostrarCausa(txtCausa);
+    pintar(); guardar();
+  }
+  // baja sola: después de esperaBaja s sin nada, 1 punto (de 20 por estrella) cada 1 s (rápido) · 2 s (normal) · 5 s (lento); nunca: no baja
+  let tic = 0;
+  setInterval(() => {
+    tic++;
+    const espera = Math.min(120, Math.max(5, Number(CFG.esperaBaja) || 15)) * 1000;
+    if (CFG.baja === 'nunca' || calor <= 0 || Date.now() - ultimaSuba < espera) return;
+    if (tic % ({ rapido: 1, normal: 2, lento: 5 }[CFG.baja] || 2)) return;
+    calor = Math.max(0, calor - 1); pintar(); guardar();
+  }, 1000);
+
+  function pintar() {
+    const n = Math.min(5, Math.floor(calor / 20 + 1e-9));
+    barra.style.width = (calor >= 100 ? 100 : (calor % 20) / 20 * 100) + '%';
+    if (n > estrellas) for (let i = estrellas; i < n; i++) prender(est[i], (i - estrellas) * 180);
+    // 18 nov (3) · avisa a otros overlays del paquete (Sirenas) que subió una estrella. Mismo origen (8737) en OBS; si no anda, no pasa nada.
+    if (n > estrellas && !DEMO) try { (window.__canalNeon ||= new BroadcastChannel('skalix-neon')).postMessage({ tipo: 'estrellas', n }); } catch { }
+    else if (n < estrellas) for (let i = n; i < estrellas; i++) apagar(est[i]);
+    estrellas = n;
+    if (n === 5 && !persiguiendo) persecucion();
+    if (n < 4 && persiguiendo) { persiguiendo = false; est.forEach(i => i.getAnimations().forEach(a => a.cancel())); animsPers.splice(0).forEach(a => a.cancel()); }
+  }
+  function prender(i, demora) {
+    setTimeout(() => {
+      i.classList.add('on');
+      i.animate([{ transform: 'scale(1.4) rotate(-25deg)' }, { transform: 'scale(.9) rotate(4deg)', offset: .55 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,1.3,.4,1)' });
+      const o = document.createElement('b');
+      o.style.cssText = 'position:absolute;inset:-4px;border-radius:50%;border:4px solid #ffcf3a;pointer-events:none';
+      i.appendChild(o);
+      o.animate([{ transform: 'scale(.5)', opacity: 1 }, { transform: 'scale(1.2)', opacity: 0 }], { duration: 600, easing: 'ease-out' }).onfinish = () => o.remove();
+    }, demora);
+  }
+  function apagar(i) {
+    i.querySelector('.luz').animate([{ opacity: 1 }, { opacity: .2 }, { opacity: .8 }, { opacity: 0 }], { duration: 600 });
+    i.classList.remove('on');
+  }
+  let tCausa = 0;
+  function mostrarCausa(txt) {
+    causa.textContent = '';
+    const [quien, que] = txt;
+    const q = document.createElement('b'); q.textContent = quien; causa.appendChild(q);
+    causa.appendChild(document.createTextNode(' ' + que));
+    ajustarTexto(causa);   // 19 nov · lienzo 600×340
+    causa.getAnimations().forEach(a => a.cancel());
+    cta.classList.add('oculta'); clearTimeout(tCausa); tCausa = setTimeout(() => cta.classList.remove('oculta'), 3100);
+    causa.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none', offset: .1 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 3200, fill: 'forwards' });
+  }
+
+  // ---------------- persecución (5 estrellas) ----------------
+  function persecucion() {
+    persiguiendo = true;
+    // las estrellas laten rojo y azul mientras dure
+    // (23 nov: solo opacity sobre capas con el brillo ya hecho; mismo ritmo: nada → rojo → azul → nada)
+    animsPers.splice(0).forEach(a => a.cancel());
+    est.forEach((i, k) => {
+      const op = { duration: 900, delay: k * 60, iterations: Infinity };
+      animsPers.push(i.querySelector('.hr').animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 0 }], op));
+      animsPers.push(i.querySelector('.ha').animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }], op));
+    });
+    // luces de patrullero en los bordes: 8 s
+    const izq = document.querySelector('.borde.izq'), der = document.querySelector('.borde.der');
+    const fl = [{ opacity: .9 }, { opacity: 0 }, { opacity: .9 }, { opacity: 0 }, { opacity: 0 }, { opacity: 0 }];
+    izq.animate(fl, { duration: 700, iterations: 11, easing: 'steps(1)' });
+    der.animate(fl, { duration: 700, iterations: 11, delay: 350, easing: 'steps(1)' });
+    // cartel
+    const pr = document.querySelector('.pers');
+    // 16 dic · tarjeta 176: a 5 estrellas «¡PERSECUCIÓN!» (grande, con zoom de entrada) pisaba el título «NIVEL DE BÚSQUEDA»: ahora el título se apaga mientras dura el cartel (mismos 4,2 s) y el cartel se achica si no entra en el lienzo
+    document.querySelector('.rot').animate([{ opacity: 1 }, { opacity: 0, offset: .06 }, { opacity: 0, offset: .92 }, { opacity: 1 }], { duration: 4200 });
+    pr.style.fontSize = ''; for (let px = 44; pr.scrollWidth > 540 && px > 22; px -= 2) pr.style.fontSize = px + 'px';
+    pr.animate([{ opacity: 0, transform: 'translateX(-50%) scale(1.6)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)', offset: .08 }, { opacity: 1, offset: .2 },
+      { opacity: .25, offset: .25 }, { opacity: 1, offset: .3 }, { opacity: 1, offset: .85 }, { opacity: 0, transform: 'translateX(-50%) scale(.95)' }], { duration: 4200 });
+    // helicóptero: cruza de derecha a izquierda con el foco barriendo
+    const h = document.querySelector('.heli');
+    h.animate([{ opacity: 1, transform: 'translateX(' + (LZ_W + 10) + 'px) rotate(-6deg)' }, { opacity: 1, transform: 'translateX(' + LZ_W * .45 + 'px) rotate(-4deg)', offset: .5 },
+      { opacity: 1, transform: 'translateX(-100px) rotate(-7deg)' }], { duration: 6500, easing: 'cubic-bezier(.4,.1,.6,.9)', delay: 600, fill: 'both' })
+      .onfinish = function () { this.cancel(); };
+    h.querySelector('.foco').animate([{ transform: 'rotate(18deg)' }, { transform: 'rotate(-18deg)' }], { duration: 1600, iterations: 4, direction: 'alternate', easing: 'ease-in-out', delay: 600 });
+    h.querySelector('img') && h.querySelector('img').animate([{ translate: '0 0' }, { translate: '0 -8px' }], { duration: 420, iterations: 16, direction: 'alternate', easing: 'ease-in-out' });
+  }
+
+  // ---------------- eventos del LIVE ----------------
+  const quien = (u) => (u && (u.nombre || u.arroba)) || 'Alguien';
+  let likesJuntos = 0;
+  function alEvento(ev) {
+    if (!ev || !ev.tipo) return;
+    if (ev.tipo === 'seguidor') sumar(8, [quien(ev.usuario), 'empezó a seguir']);
+    else if (ev.tipo === 'compartido') sumar(6, [quien(ev.usuario), 'compartió el directo']);
+    else if (ev.tipo === 'regalo') {
+      const m = Number(ev.monedas) || 0;
+      sumar(Math.min(100, 4 + Math.sqrt(m) * 2), [quien(ev.usuario), 'envió ' + ((ev.regalo && ev.regalo.nombre) || 'un regalo') + (ev.cantidad > 1 ? ' ×' + ev.cantidad : '')]);
+    } else if (ev.tipo === 'like') {
+      likesJuntos += Number(ev.cantidad) || 1;
+      if (likesJuntos >= 25) { sumar(likesJuntos * .04); likesJuntos = 0; }
+    } else if (ev.tipo === 'sub') sumar(15, [quien(ev.usuario), 'se suscribió']);
+    else if (ev.tipo === 'bits') sumar(Math.min(100, (Number(ev.bits) || 0) / 10), [quien(ev.usuario), 'mandó ' + ev.bits + ' bits']);
+    else if (ev.tipo === 'reinicio') { calor = 0; pintar(); guardar(); }
+  }
+  function tomarConfig(c) { if (c && c[ID]) { Object.assign(CFG, c[ID]); aplicarEstilo(); ponerCta(); ubicar(); } }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.evento) { despertar(); alEvento(e.data.evento); }   // 25 nov · ola 4: el primer evento saca a la miniatura de su estado quieto
+  });
+  pintar();
+  // 25 nov · ola 4 · MINIATURA (?vista[&estilo=X]): el editor (UX/UI) la muestra como vista de cada estilo. Antes quedaba vacía hasta que
+  // llegara un evento. Ahora carga QUIETA y LLENA: 4 estrellas encendidas, la barra a medias y la llamada a la acción; sin animaciones,
+  // sin rAF y sin que baje sola (ultimaSuba en el futuro). Todo sin animate(): las clases y el ancho se ponen directo. Con el primer
+  // {evento} por postMessage (lo que ya hacía la vista previa de la app) se vacía y funciona como siempre; {config} no la despierta.
+  let QUIETO = false;
+  function vistaLlena() {
+    QUIETO = true;
+    calor = 88; estrellas = 4; ultimaSuba = 9e15;   // 4 × 20 + 8 = barra al 40 %
+    est.slice(0, 4).forEach(i => i.classList.add('on'));
+    barra.style.transition = 'none'; barra.style.width = '40%';
+    ajustarTextos();
+  }
+  function despertar() {
+    if (!QUIETO) return;
+    QUIETO = false;
+    est.forEach(i => i.classList.remove('on'));
+    calor = 0; estrellas = 0; ultimaSuba = 0;
+    barra.style.width = '0'; void barra.offsetWidth; barra.style.transition = '';
+  }
+  if (DEMO) {
+    calor = 0; pintar();
+    const gente = ['sofi.plays', 'el_tano22', 'capitan_rex', 'mili_gg', 'kira.ttv'], el = (l) => l[Math.floor(Math.random() * l.length)];
+    const pasos = [['seguidor'], ['regalo', 'Rosa', 1, 5], ['seguidor'], ['regalo', 'Perfume', 20, 1], ['compartido'], ['regalo', 'Corgi', 299, 1], ['seguidor'], ['regalo', 'Corgi', 299, 1], ['seguidor'], ['seguidor']];
+    let k = 0;
+    const tirar = () => {
+      const p = pasos[k % pasos.length], u = { nombre: el(gente) }; k++;
+      if (p[0] === 'regalo') alEvento({ tipo: 'regalo', usuario: u, regalo: { nombre: p[1] }, cantidad: p[3], monedas: p[2] * p[3] });
+      else alEvento({ tipo: p[0], usuario: u });
+      setTimeout(tirar, k % pasos.length === 0 ? 16000 : 1300);
+    };
+    setTimeout(tirar, 700);
+  } else if (!VISTA) {
+    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+    conectar({ alEvento });
+  } else vistaLlena();
+  // 9 dic 2026 · tarjeta 402: muestra (galería): ya entra por vistaLlena (quieta y llena, sin red). El ejemplo es un regalo que sube la barra (como el {evento} de la vista previa).
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado(ID);
+    SKXM.alEjemplo(() => { despertar(); alEvento({ tipo: 'regalo', usuario: { nombre: 'sofi.plays' }, regalo: { nombre: 'Corgi' }, cantidad: 1, monedas: 299 }); }, 3000);
+    SKXM.pintado();
+  }
+</script>
+</body>
+</html>

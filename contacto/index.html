@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Contacto (borrador, 10 dic 2026). Hechos sacados solo de las páginas que ya existen en el sitio (llms.txt, inicio, descargar, overlays, multistream, privacidad, cambios).
+     ⛔ Sin nombres de personas ni de otras apps. ⛔ El doble directo «se activa a pedido»: nunca «gratis», «Pro» ni precio en esa frase.
+     ⛔ Kick: solo con «Skalix no está afiliado a Kick» y sin fechas. -->
+<title>Contacto: ayuda, pagos, marcas y privacidad · Skalix Tool</title>
+<meta name="description" content="Un correo para cada tema: soporte@ para ayuda, pagos@ para pagos y Skalix Pro, negocios@ para marcas y prensa. Qué datos mandar cuando algo no funciona.">
+<link rel="canonical" href="https://skalix.com.ar/contacto/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skalix Tool">
+<meta property="og:locale" content="es_LA">
+<meta property="og:url" content="https://skalix.com.ar/contacto/">
+<meta property="og:title" content="Contacto">
+<meta property="og:description" content="Un correo para cada tema: ayuda, pagos y Skalix Pro, marcas y prensa, y privacidad.">
+<meta property="og:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Skalix Tool: app gratis para Windows para streamers de Twitch y TikTok.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://skalix.com.ar/img/og/inicio.jpg?v=3">
+<meta name="theme-color" content="#08060f">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "ContactPage",
+      "@id": "https://skalix.com.ar/contacto/#pagina",
+      "url": "https://skalix.com.ar/contacto/",
+      "name": "Contacto",
+      "description": "Un correo para cada tema: soporte@ para ayuda, pagos@ para pagos y Skalix Pro, negocios@ para marcas y prensa. Qué datos mandar cuando algo no funciona.",
+      "inLanguage": "es",
+      "datePublished": "2026-12-10",
+      "dateModified": "2026-12-21",
+      "isPartOf": {
+        "@id": "https://skalix.com.ar/#web"
+      },
+      "about": {
+        "@id": "https://skalix.com.ar/#app"
+      },
+      "primaryImageOfPage": "https://skalix.com.ar/img/og/inicio.jpg?v=3"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Skalix Tool",
+          "item": "https://skalix.com.ar/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Contacto",
+          "item": "https://skalix.com.ar/contacto/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<!-- Sistema de diseño Skalix (aprobado 11 nov 2026): fuentes servidas desde /fuentes. -->
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/charla.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<script src="/bajar.js" defer></script>
+<script src="/pildora.js" defer></script>
+<script src="/banderola.js" defer></script>
+<script src="/suave.js" defer></script>
+<script src="/charla.js" defer></script>
+<script src="/recorrido.js" defer></script>
+<script>document.documentElement.classList.add("anim");</script>
+<!-- Banderola: reserva su lugar antes del primer pintado (si no la cerraste); la arma /banderola.js -->
+<script>try{if(!localStorage.getItem("skalix-banderola"))document.documentElement.classList.add("con-bd")}catch(e){document.documentElement.classList.add("con-bd")}</script>
+<style>
+/* Contacto. Lo común está en /estilo.css (mismas piezas que /aitum-vertical-obs/). */
+.hero { position: relative; padding: 88px 24px 0; overflow-x: clip; }
+.hero::after { content: ""; position: absolute; left: 50%; bottom: -120px; width: 1100px; max-width: 100vw; height: 320px; transform: translateX(-50%);
+               background: radial-gradient(closest-side, rgba(149, 0, 255, .22), transparent); pointer-events: none; z-index: -1; }
+.tarjeta { position: relative; max-width: 1344px; margin-inline: auto; border-radius: 20px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16);
+           display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 40px; align-items: center; padding: 64px 48px; }
+.texto { min-width: 0; }
+.hero h1 { margin: 28px 0 0; font: 600 clamp(36px, 4.2vw, 62px)/1.04 var(--display); letter-spacing: -.035em; color: var(--text-100); text-wrap: balance; }
+.bajada { margin: 24px 0 0; max-width: 48ch; font: 400 19px/1.5 var(--sans); color: var(--text-200); }
+.acciones { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+.hero .btn-1 { height: 56px; padding: 0 28px; font-size: 18px; }
+.escena { min-width: 0; display: grid; place-items: center; }
+.escena img { width: min(100%, 300px); height: auto; filter: drop-shadow(0 30px 60px rgba(149, 0, 255, .55)); }
+.falta { margin: 44px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; text-align: left; }
+.pieza { padding: 26px 26px 28px; }
+.ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: rgba(149, 0, 255, .12); border: 1px solid rgba(177, 68, 255, .38);
+      box-shadow: 0 0 22px -10px rgba(149, 0, 255, .9); }
+.ic svg { width: 26px; height: 26px; fill: none; stroke: var(--accent-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pieza h3 { margin: 18px 0 0; font: 600 20px/1.25 var(--sans); color: var(--text-100); }
+.pieza p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.pasos-m { list-style: none; margin: 40px auto 0; padding: 0; display: grid; gap: 16px; text-align: left; max-width: 1080px; }
+.paso { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 24px; align-items: start; padding: 24px 26px; }
+.paso > b { font: 600 34px/1 var(--display); letter-spacing: -.03em; color: var(--text-100); }
+.paso h3 { margin: 0; font: 600 19px/1.3 var(--sans); color: var(--text-100); }
+.paso p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.ruta { display: inline-block; margin-top: 12px; padding: 7px 11px; border-radius: 8px; background: var(--bg-000); border: 1px solid var(--line-200);
+        font: 400 13px/1.45 var(--mono); color: var(--text-200); }
+.texto-largo { max-width: 1080px; margin: 28px auto 0; text-align: left; display: grid; gap: 16px; }
+.texto-largo p { margin: 0; font-size: 17px; line-height: 1.6; color: var(--text-200); max-width: 70ch; }
+.correo { display: inline-block; margin: 28px auto 0; font: 600 clamp(20px, 5.4vw, 34px)/1.2 var(--display); letter-spacing: -.02em; color: var(--text-100); overflow-wrap: anywhere; }
+.con-skalix { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+              padding: 22px 26px; border-radius: 14px; background: var(--accent-soft); border: 1px solid rgba(177, 68, 255, .38); text-align: left; }
+.con-skalix p { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--text-100); max-width: 62ch; }
+.nota { max-width: 1080px; margin: 24px auto 0; text-align: left; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.dos-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 17 dic 2026 · #88: un correo para cada tema */
+.correos { margin: 32px auto 0; max-width: 880px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; text-align: left; }
+.correos a { display: block; padding: 18px 20px; border-radius: 16px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16); color: var(--text-100); text-decoration: none; }
+.correos a:hover { border-color: rgba(190, 150, 255, .42); }
+.correos span { display: block; font: 500 14px/1.35 var(--sans); color: var(--text-200); }
+.correos b { display: block; margin-top: 6px; font: 600 clamp(18px, 2.2vw, 22px)/1.25 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; }
+@media (max-width: 980px) {
+  .tarjeta { grid-template-columns: minmax(0, 1fr); padding: 44px 24px 40px; gap: 28px; }
+  .escena img { width: min(60%, 200px); }
+  .falta, .dos-cols, .correos { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .hero { padding: 84px 12px 0; }
+  .tarjeta { padding: 32px 18px 32px; border-radius: 18px; }
+  .hero h1 { font-size: clamp(30px, 8.6vw, 42px); }
+  .bajada { font-size: 17.5px; }
+  .hero .btn-1 { width: 100%; }
+  .paso { padding: 20px 18px; gap: 16px; grid-template-columns: 36px minmax(0, 1fr); }
+  .paso > b { font-size: 26px; }
+  .ruta { overflow-wrap: anywhere; }
+}
+</style>
+<!-- Vercel Web Analytics (13 nov 2026, pedido de Chucho): cuenta visitas SIN cookies, no hace falta aviso.
+     Solo en las páginas públicas: ⛔ nunca en /o/, /overlays/, /vivo/, /cofres/ ni /torneo/. -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar</a>
+</nav>
+
+<header class="hero">
+  <div class="tarjeta">
+    <div class="texto">
+      <span class="insignia">Contacto <i></i> Ayuda</span>
+      <h1>Contacto</h1>
+      <p class="bajada">Para ayuda, pagos y Skalix Pro, marcas o privacidad. Un correo para cada tema, y aquí te decimos qué contarnos para resolverlo más rápido.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="mailto:soporte@skalix.com.ar">Pedir ayuda por correo</a>
+        <a class="enlace" href="#que-mandar">Qué datos mandar <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <div class="escena"><img src="/img/papoi-saludando.webp" width="300" height="300" alt="Papoi, la mascota de Skalix, saludando"></div>
+  </div>
+</header>
+
+<main id="contenido">
+  <section class="seccion" id="correo">
+    <div class="ancho centro">
+      <span class="ceja rev">Escríbenos</span>
+      <h2 class="rev">Un correo para cada tema</h2>
+      <div class="correos rev">
+        <a href="mailto:soporte@skalix.com.ar"><span>Ayuda y problemas</span><b>soporte@<wbr>skalix.com.ar</b></a>
+        <a href="mailto:pagos@skalix.com.ar"><span>Pagos y Skalix Pro</span><b>pagos@<wbr>skalix.com.ar</b></a>
+        <a href="mailto:negocios@skalix.com.ar"><span>Marcas, colaboraciones y prensa</span><b>negocios@<wbr>skalix.com.ar</b></a>
+        <a href="mailto:contacto@skalix.com.ar"><span>Privacidad y todo lo demás</span><b>contacto@<wbr>skalix.com.ar</b></a>
+      </div>
+      <div class="texto-largo rev" style="max-width:880px">
+        <p>Si es por un problema, cuéntanos qué pasó y qué esperabas que pasara.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="para-que">
+    <div class="ancho centro">
+      <span class="ceja rev">Para qué escribir</span>
+      <h2 class="rev">Cuatro motivos</h2>
+      <div class="falta dos-cols">
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg></span>
+          <h3>Ayuda</h3><p>Algo no funciona o no entiendes cómo se hace. Antes de escribir, mira las guías de OBS, de TikTok LIVE Studio y de la descarga.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>
+          <h3>Skalix Pro</h3><p>Preguntas sobre los overlays y las voces de Skalix Pro.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h11v16H5z"/><path d="M16 8h3v10a2 2 0 0 1-2 2H5"/><path d="M8 8h5M8 12h5M8 16h3"/></svg></span>
+          <h3>Marcas y prensa</h3><p>Si eres una marca, quieres colaborar o escribir sobre Skalix Tool, mándanos tu pedido y lo vemos.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          <h3>Privacidad</h3><p>Ver, corregir o borrar tus datos. Escribe con tu usuario de Twitch o de TikTok. Todo está explicado en la <a class="enlace" href="/privacidad/">página de privacidad</a>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" id="que-mandar">
+    <div class="ancho centro">
+      <span class="ceja rev">Cuando pides ayuda</span>
+      <h2 class="rev">Qué datos mandar</h2>
+      <ol class="pasos-m">
+        <li class="tarj paso rev"><b>1</b>
+          <div><h3>La versión de la app</h3><p>Así sabemos si tu problema ya está arreglado en una versión nueva. Mira también <a class="enlace" href="/cambios/">qué cambió en cada versión</a>.</p></div>
+        </li>
+        <li class="tarj paso rev"><b>2</b>
+          <div><h3>Qué pasó</h3><p>Cuéntalo con pasos cortos: qué tocaste, qué esperabas y qué pasó en cambio. Si sale un mensaje de error, copia el texto.</p></div>
+        </li>
+        <li class="tarj paso rev"><b>3</b>
+          <div><h3>Con qué programa transmites</h3><p>Di si usas OBS o TikTok LIVE Studio, y si es Twitch, TikTok o los dos.</p></div>
+        </li>
+        <li class="tarj paso rev"><b>4</b>
+          <div><h3>Una captura, si ayuda</h3><p>Una captura de la app o de OBS sirve mucho. Antes de mandarla, tapa tu clave de emisión: nunca la muestres ni la mandes.</p></div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="seccion" id="otros">
+    <div class="ancho centro">
+      <span class="ceja rev">Otras formas</span>
+      <h2 class="rev">Más lugares</h2>
+      <div class="falta">
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+          <h3>GitHub</h3><p>Reporta un problema o una idea en <a class="enlace" href="https://github.com/Jesusjhb/skalix-tool/issues">la página de problemas del proyecto</a>. Lo que publiques ahí queda público.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
+          <h3>Discord</h3><p>Pasa por el <a class="enlace" href="https://discord.gg/ek8UEJ2tbP">Discord de Skalix</a>.</p></div>
+        <div class="tarj pieza rev"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></span>
+          <h3>Redes</h3><p>Skalix está en <a class="enlace" href="https://www.twitch.tv/skalixfn">Twitch</a>, <a class="enlace" href="https://www.tiktok.com/@imskalix">TikTok</a> y <a class="enlace" href="https://www.youtube.com/@imskalix">YouTube</a>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="panel cierre rev">
+      <h2>¿Lo pruebas?</h2>
+      <p>Para Windows 10 y 11. Sin cuenta ni correo.</p>
+      <div class="acciones">
+        <a class="btn btn-1" href="https://github.com/Jesusjhb/skalix-tool/releases/latest/download/SkalixTool-Instalador.exe">Descargar para Windows</a>
+        <a class="enlace" href="/descargar/">Qué pasa después de descargar <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="letra-chica"><span class="ver">v1.9.167</span> · <span class="peso">269 MB</span> · Windows 10 y 11</p>
+    </div>
+  </section>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/aitum-vertical-obs/">Aitum Vertical en OBS</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <!-- Los mismos perfiles que el "sameAs" del JSON-LD del inicio. -->
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <!-- Aviso obligatorio de la política de contenido de fans de Epic (punto 1.10). No sacar. -->
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  var QUIETO = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Versión y peso del instalador: salen del último release de GitHub.
+  fetch('https://api.github.com/repos/Jesusjhb/skalix-tool/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var v = String(j.tag_name).replace(/^v/i, '');
+      document.querySelectorAll('.ver').forEach(function (e) { e.textContent = 'v' + v; });
+      var exe = (j.assets || []).filter(function (a) { return a && a.name === 'SkalixTool-Instalador.exe'; })[0];
+      if (exe && exe.size > 0) {
+        var mb = Math.round(exe.size / 1048576);
+        document.querySelectorAll('.peso').forEach(function (e) { e.textContent = mb + ' MB'; });
+      }
+    })
+    .catch(function () { });
+
+  // Revelado al bajar, con red de seguridad: nunca texto invisible.
+  (function () {
+    var cajas = [].slice.call(document.querySelectorAll('.rev'));
+    function todo() { cajas.forEach(function (e) { e.classList.add('visto'); }); }
+    if (QUIETO || !('IntersectionObserver' in window)) { todo(); return; }
+    var ojo = new IntersectionObserver(function (f) {
+      f.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('visto'); ojo.unobserve(x.target); } });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: .06 });
+    cajas.forEach(function (e) { ojo.observe(e); });
+    setTimeout(function () {
+      if (document.hidden) return;
+      var aLaVista = cajas.filter(function (e) { var r = e.getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; });
+      if (aLaVista.some(function (e) { return !e.classList.contains('visto'); })) { todo(); document.documentElement.classList.remove('anim'); }
+    }, 2500);
+  })();
+</script>
+
+</body>
+</html>

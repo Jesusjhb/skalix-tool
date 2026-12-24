@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Guiños de Miami · Skalix</title>
+<!-- 18 nov 2026 · Paquete Neón · Miami (Overlays). Chucho pidió «easter eggs, cosas ambientadas»; la Principal: guiños de ambiente
+     propios (cartel de motel, palmera inflable, flamenco, auto con luces bajas). Fuente del tamaño de TODA la escena: cada tanto
+     (y cuando alguien comparte el directo) aparece uno de los juguetes 3D del paquete (sprites/neon-*.webp, arte propio) y hace
+     su gracia unos segundos. ⛔ Nada de un juego: ni logo, ni nombre, ni personajes; sin música.
+       auto: cruza rebotando con la suspensión · flamenco: entra caminando, mira a cámara y se va · palmera: se infla en una
+       esquina, se mece y se desinfla · motel: el cartel se prende como un neón · cocodrilo: se asoma desde abajo y parpadea ·
+       salvavidas: cruza flotando.
+     En vertical va sobre la zona de comentarios de TikTok (al 66 % de la altura), nunca debajo.
+       ?demo  uno cada 6 s · ?vista (postMessage {config}, {evento}) · ?fondo=verde
+     Ajustes (config-overlays → 'guinos'): cadaGuinos (minutos entre guiños, 0 = solo con eventos) · conCompartidos (sí/no) ·
+     guinos (lista de los que pueden salir; vacía = todos). -->
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00ff00; }
+  .g { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; filter: drop-shadow(0 10px 12px rgba(0,0,0,.5)); }
+  .motel-luz { filter: drop-shadow(0 0 10px rgba(255,79,179,.9)) drop-shadow(0 0 22px rgba(255,79,179,.6)); }
+</style>
+</head>
+<body>
+<script src="_comun.js"></script>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+(() => {
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const DEMO = P.has('demo'), VISTA = P.has('vista'), ID = P.get('o') || 'guinos';
+  const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const TODOS = ['auto', 'flamenco', 'palmera', 'motel', 'cocodrilo', 'salvavidas'];
+  const CFG = { cadaGuinos: Number(P.get('cada')) || 4, conCompartidos: true, guinos: [] };
+  let ocupado = false, ultimo = '';
+
+  const k = () => Math.max(.55, Math.min(1.4, Math.min(innerWidth, innerHeight) / 1080 * (innerWidth < innerHeight ? 1.25 : 1)));
+  const suelo = () => innerWidth < innerHeight ? innerHeight * .66 : innerHeight - 20;   // vertical: arriba de los comentarios
+  function sprite(nombre, alto) {
+    const im = document.createElement('img'); im.className = 'g'; im.alt = ''; im.src = 'sprites/neon-' + nombre + '.webp';
+    im.style.height = alto * k() + 'px'; document.body.appendChild(im); return im;
+  }
+  const fin = (im) => () => { im.remove(); ocupado = false; };
+
+  const GUINOS = {
+    // el auto cruza de izquierda a derecha rebotando con la suspensión (como un lowrider)
+    auto() {
+      const im = sprite('auto', 150), W = innerWidth, h = 150 * k(), y = suelo() - h, kf = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24, x = -h * 1.8 + t * (W + h * 3.6), salto = (i % 6 === 3 && t > .2 && t < .8) ? -h * .28 : (i % 2 ? -4 : 0);
+        kf.push({ offset: t, transform: `translate(${x.toFixed(0)}px, ${(y + salto).toFixed(0)}px) rotate(${i % 6 === 3 ? -6 : 0}deg)` });
+      }
+      im.animate(kf, { duration: 6200, easing: 'linear', fill: 'both' }).onfinish = fin(im);
+    },
+    // el flamenco entra caminando desde la derecha, se para, mira a cámara (se da vuelta) y se va
+    flamenco() {
+      const im = sprite('flamenco', 210), W = innerWidth, h = 210 * k(), y = suelo() - h, x1 = W * .72;
+      const pasos = (desde, hasta, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return `translate(${(desde + (hasta - desde) * t).toFixed(0)}px, ${(y - (i % 2 ? 10 : 0)).toFixed(0)}px)`; });
+      const ida = pasos(W + h, x1, 8), vuelta = pasos(x1, W + h, 6);
+      const kf = [...ida.map((tr, i) => ({ offset: i / 8 * .38, transform: tr + ' scaleX(1)' })),
+        { offset: .44, transform: `translate(${x1}px, ${y}px) scaleX(-1)` }, { offset: .5, transform: `translate(${x1}px, ${y}px) scaleX(-1) rotate(-6deg)` },
+        { offset: .56, transform: `translate(${x1}px, ${y}px) scaleX(-1) rotate(5deg)` }, { offset: .62, transform: `translate(${x1}px, ${y}px) scaleX(1)` },
+        ...vuelta.map((tr, i) => ({ offset: .62 + i / 6 * .38, transform: tr + ' scaleX(-1)' }))];
+      im.animate(kf, { duration: 7200, easing: 'linear', fill: 'both' }).onfinish = fin(im);
+    },
+    // la palmera inflable aparece en una esquina inflándose, se mece y se desinfla
+    palmera() {
+      const im = sprite('palmera', 260), h = 260 * k(), izq = Math.random() < .5, x = izq ? innerWidth * .04 : innerWidth * .96 - h * .7, y = suelo() - h;
+      im.style.transformOrigin = '50% 100%';
+      const T = (s) => `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) ${s}`;
+      im.animate([{ transform: T('scale(.1, .05)'), opacity: 0 }, { transform: T('scale(.8, 1.15)'), opacity: 1, offset: .12 }, { transform: T('scale(1.05, .95)'), offset: .18 },
+        { transform: T('rotate(-7deg)'), offset: .32 }, { transform: T('rotate(6deg)'), offset: .46 }, { transform: T('rotate(-5deg)'), offset: .6 }, { transform: T('rotate(4deg)'), offset: .72 },
+        { transform: T('scale(1.05, .9)'), offset: .82 }, { transform: T('scale(.9, .3) rotate(-10deg)'), opacity: 1, offset: .94 }, { transform: T('scale(.6, .05)'), opacity: 0 }],
+        { duration: 6000, easing: 'ease-in-out', fill: 'both' }).onfinish = fin(im);
+    },
+    // el cartel de motel se prende como un tubo de neón en una esquina de arriba
+    motel() {
+      const im = sprite('motel', 230), h = 230 * k(), arriba = innerWidth < innerHeight ? innerHeight * .14 : innerHeight * .06;
+      const x = Math.random() < .5 ? innerWidth * .05 : innerWidth * .95 - h * .8;
+      im.style.transform = `translate(${x.toFixed(0)}px, ${arriba.toFixed(0)}px)`; im.classList.add('motel-luz');
+      im.animate([{ opacity: 0 }, { opacity: 1, offset: .05 }, { opacity: .2, offset: .08 }, { opacity: 1, offset: .12 }, { opacity: .5, offset: .15 }, { opacity: 1, offset: .2 },
+        { opacity: 1, offset: .62 }, { opacity: .4, offset: .66 }, { opacity: 1, offset: .7 }, { opacity: 1, offset: .9 }, { opacity: 0 }], { duration: 6500, fill: 'both' }).onfinish = fin(im);
+    },
+    // el cocodrilo se asoma desde abajo, mira para los costados y se esconde
+    cocodrilo() {
+      const im = sprite('cocodrilo', 200), h = 200 * k(), x = innerWidth * (.25 + Math.random() * .5) - h / 2, y = suelo(), T = (dy, r) => `translate(${x.toFixed(0)}px, ${(y + dy).toFixed(0)}px) rotate(${r}deg)`;
+      im.animate([{ transform: T(0, 0), opacity: 0 }, { transform: T(-h * .78, 0), opacity: 1, offset: .15 }, { transform: T(-h * .72, -8), offset: .3 }, { transform: T(-h * .74, 8), offset: .48 },
+        { transform: T(-h * .74, 0), offset: .62 }, { transform: T(-h * .9, 0), offset: .68 }, { transform: T(-h * .74, 0), opacity: 1, offset: .74 }, { transform: T(10, 0), opacity: 0 }],
+        { duration: 5200, easing: 'ease-in-out', fill: 'both' }).onfinish = fin(im);
+    },
+    // el salvavidas cruza flotando, subiendo y bajando como en el agua
+    salvavidas() {
+      const im = sprite('salvavidas', 150), h = 150 * k(), W = innerWidth, y = suelo() - h * 1.05, kf = [];
+      for (let i = 0; i <= 20; i++) { const t = i / 20; kf.push({ offset: t, transform: `translate(${(W + h - t * (W + h * 2)).toFixed(0)}px, ${(y + Math.sin(t * Math.PI * 6) * 12).toFixed(0)}px) rotate(${(Math.sin(t * Math.PI * 4) * 12 - t * 200).toFixed(1)}deg)` }); }
+      im.animate(kf, { duration: 7000, easing: 'linear', fill: 'both' }).onfinish = fin(im);
+    },
+  };
+  function guino(cual) {
+    if (ocupado || QUIETO) return;
+    const lista = (Array.isArray(CFG.guinos) && CFG.guinos.filter(g => TODOS.includes(g)).length ? CFG.guinos.filter(g => TODOS.includes(g)) : TODOS);
+    if (!cual) { const otros = lista.filter(g => g !== ultimo); cual = otros[Math.floor(Math.random() * otros.length)] || lista[0]; }
+    ultimo = cual; ocupado = true; GUINOS[cual]();
+  }
+
+  let reloj = 0;
+  function programar() {
+    clearInterval(reloj);
+    const min = Number(CFG.cadaGuinos) || 0;
+    if (min > 0) reloj = setInterval(() => guino(), min * 60000);
+  }
+  function alEvento(ev) { if (ev && ev.tipo === 'compartido' && CFG.conCompartidos) guino(); }
+  function tomarConfig(c) {
+    const m = c && c[ID]; if (!m || typeof m !== 'object') return;
+    const antes = CFG.cadaGuinos;
+    if (m.cadaGuinos != null && isFinite(m.cadaGuinos)) CFG.cadaGuinos = Number(m.cadaGuinos);
+    if (typeof m.conCompartidos === 'boolean') CFG.conCompartidos = m.conCompartidos;
+    if (Array.isArray(m.guinos)) CFG.guinos = m.guinos;
+    if (antes !== CFG.cadaGuinos) programar();
+  }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.evento) alEvento(e.data.evento);
+    if (e.data.guino) guino(TODOS.includes(e.data.guino) ? e.data.guino : null);   // «Probar» de la app
+  });
+  // precarga del arte
+  TODOS.forEach(n => { const i = new Image(); i.src = 'sprites/neon-' + n + '.webp'; });
+  if (DEMO) {
+    let i = 0; setTimeout(() => guino(TODOS[i++ % TODOS.length]), 600);
+    setInterval(() => guino(TODOS[i++ % TODOS.length]), 7600);
+  } else if (!VISTA) {
+    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+    programar();
+    conectar({ alEvento });
+  }
+  // 9 dic 2026 · tarjeta 402: muestra (galería): la vista de la ficha es un lienzo vacío (el guiño pasa solo de vez en cuando). El ejemplo es UN guiño. Con «menos movimiento» el overlay no hace nada (QUIETO).
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado(ID);
+    SKXM.alEjemplo(() => guino(TODOS[0]), 7000);
+    SKXM.pintado();
+  }
+})();
+</script>
+</body>
+</html>

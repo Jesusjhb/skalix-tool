@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Tus redes</title>
+<!-- 25 nov 2026 · Tus redes (Chucho aprobó tus-redes-v1.png: A chip de vidrio, B sin fondo, C barra fina). Muestra «SÍGUEME» + el usuario de cada red
+     del streamer, de a una, rotando cada `cadaSegRedes` segundos. Con una sola red: quieto y sin puntitos. Sin redes configuradas: no dibuja nada.
+     Lienzos sugeridos para la fuente de navegador de OBS (calcados de la imagen a ×0,55; el overlay se adapta si el lienzo es otro):
+       chip   580 × 177   ·   limpio  430 × 105   ·   barra  595 × 85
+     Medidas: cada estilo se dibuja en píxeles de la imagen aprobada (1220 × 1289) dentro de un «escenario» que se escala al lienzo (transform), así el calco
+     se verifica superponiendo la captura.
+     PIELES (pieles.css, mismo directorio): ?piel= o config `piel` = skalix (neutra, de fábrica; sin paisaje, con resplandor) | ciudad (la Miami de siempre: arte/redes-miami.webp)
+       | battle | bloques | shooter (paisaje = var(--p-arte), img/pieles/<id>.webp, 1536×1024: cover anclado abajo + velo; mientras no exista queda la luz de fondo). Cambian fondo y colores, nunca el diseño ni las medidas.
+     Ajustes (config-overlays.js → 'redes'): estiloRedes chip | limpio | barra (de fábrica chip) · redes [{red: tiktok|instagram|youtube|twitch|x, usuario}] (máx. 5)
+       · cadaSegRedes (3–30, de fábrica 6; 24 nov: antes cadaSeg, que es del rotador) · textoRedes (de fábrica «SÍGUEME»; vacío = sin etiqueta) · piel.
+     Usuario: se muestra tal cual; si no empieza con «@» y no tiene espacios se le antepone «@» (un canal «Sofi Plays» queda sin @).
+     URL (manda sobre la config): ?estilo=chip|limpio|barra · ?piel= · ?cada= · ?demo (TikTok @sofi.plays, Instagram @sofi.plays, YouTube Sofi Plays)
+       · ?vista (quieto y lleno con los datos demo; NO pide nada a la red; si llega postMessage {config:{redes:{…}}} —app online / o.html— pasa a esa config y rota)
+       · ?fondo=verde.
+     Rotación: salida/entrada de 150 ms + 150 ms (transform/opacity, WAAPI); la línea de la barra es una animación CSS de transform:scaleX lineal (sin rAF).
+     Rendimiento: _comun.js (opcional; si está en esta carpeta da SKX.liviano / SKX.oculto): en liviano o reduced-motion rota SIN deslizar y la línea queda
+     fija (avance = red actual / total); oculto pausa la animación. Sin filtros animados. Nada de Google Fonts: Poppins local (fuentes/poppins-*.woff2). -->
+<link rel="stylesheet" href="pieles.css">
+<style>
+  /* 25 nov · PIELES: los colores salen de los tokens --p-* de pieles.css (skalix | ciudad | battle | bloques | shooter). Esta copia mínima es la piel skalix:
+     si pieles.css no está, el overlay se ve neutro. Una piel cambia fondo y colores, nunca el diseño ni las medidas. Sin mezcla nativa de colores (el CEF de OBS es viejo). */
+  :root { --p-acento: #9500ff; --p-acento-rgb: 149, 0, 255; --p-acento-claro: #c08cff; --p-acento-osc: #5a00a0; --p-acento-2: #b144ff; --p-acento-2-rgb: 177, 68, 255;
+    --p-panel-1: #1a1328; --p-panel-2: #0b0814; --p-panel-rgb: 21, 18, 31; --p-fila: rgba(255, 255, 255, .05); --p-borde: #9500ff; --p-borde-rgb: 149, 0, 255;
+    --p-texto: #ffffff; --p-texto-2: rgba(255, 255, 255, .72); --p-oro: #ffc53d; --p-oro-claro: #ffe08a; --p-oro-rgb: 255, 197, 61;
+    --p-arte: none; --p-arte-opacidad: 0; --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%); }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Lilita One"; src: url("fuentes/lilita-one-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }   /* 9 dic · tarjeta 559: la de «Gruesa con borde» (la misma del Carrusel de sonidos) */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Poppins", "Segoe UI", system-ui, sans-serif; color: var(--p-texto); }
+  /* Escenario: se dibuja en px de la imagen y se escala al lienzo; (--w, --h) = su tamaño */
+  #esc { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+  #esc > * { position: absolute; box-sizing: border-box; }
+  .txt { position: absolute; white-space: nowrap; line-height: 1; font-family: "Poppins", sans-serif; }
+
+  /* tubo de neón: borde de 5 px claro (velo blanco sobre el degradé acento-2 → acento-claro) con halo del color de la piel */
+  .tubo { border-radius: var(--r, 52px); box-shadow: 0 0 9px 1px rgba(var(--p-borde-rgb), .9), 0 0 26px 3px rgba(var(--p-acento-rgb), .5), inset 0 0 12px rgba(var(--p-borde-rgb), .55); }
+  .tubo::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 5px;
+    background: linear-gradient(rgba(255, 255, 255, .3), rgba(255, 255, 255, .3)), linear-gradient(90deg, var(--p-acento-2) 0%, var(--p-acento-claro) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  /* vidrio con las esquinas biseladas */
+  .vid { --c: 36px; clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+    background: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(var(--p-acento-2-rgb), .45) 50%, rgba(var(--p-acento-rgb), .6)); }
+  .vid .in { position: absolute; inset: 2px; clip-path: polygon(calc(var(--c) - 1px) 0, calc(100% - var(--c) + 1px) 0, 100% calc(var(--c) - 1px), 100% calc(100% - var(--c) + 1px), calc(100% - var(--c) + 1px) 100%, calc(var(--c) - 1px) 100%, 0 calc(100% - var(--c) + 1px), 0 calc(var(--c) - 1px));
+    background: linear-gradient(90deg, var(--p-panel-2) 0%, var(--p-panel-1) 60%, var(--p-panel-1) 100%); overflow: hidden; }
+  .vid .in::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 22px; background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0)); }
+  .vid .in::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 34px; background: linear-gradient(90deg, rgba(var(--p-acento-2-rgb), .28), rgba(var(--p-acento-2-rgb), 0)); }
+  .vid .luz { position: absolute; inset: 0; background: var(--p-resplandor); }
+  /* paisaje del chip: skalix no tiene (opacidad 0); battle / bloques / shooter = var(--p-arte) con cover anclado abajo + velo del panel; ciudad = el arte de siempre */
+  .vid .esc { position: absolute; left: 0; right: 0; top: 0; bottom: 0; opacity: var(--p-arte-opacidad);
+    background-image: linear-gradient(rgba(var(--p-panel-rgb), .4), rgba(var(--p-panel-rgb), .4)), var(--p-arte); background-size: auto, cover; background-position: 0 0, center bottom; background-repeat: no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 55%); mask-image: linear-gradient(90deg, transparent 0, #000 55%); }
+  html[data-piel="ciudad"] .vid .esc { left: auto; bottom: auto; top: 17px; width: 355px; height: 217px; opacity: .95;
+    background: url("arte/redes-miami.webp") 0 0 / 355px 217px no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 42%); mask-image: linear-gradient(90deg, transparent 0, #000 42%); }
+  /* sin arte todavía (o con la imagen sin cargar) las pieles de juego siguen viéndose bien: luz de fondo con su propio acento */
+  html[data-piel="battle"] .vid .luz, html[data-piel="bloques"] .vid .luz, html[data-piel="shooter"] .vid .luz { background: radial-gradient(120% 90% at 85% 0%, rgba(var(--p-acento-rgb), .3), transparent 60%); }
+  html[data-piel="ciudad"] .vid .luz { background: none; }
+  .vid .der { position: absolute; right: 0; top: 0; bottom: 0; width: 34px; background: linear-gradient(270deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)); }
+
+  /* burbuja de vidrio del ícono */
+  .bola { border-radius: 50%; border: 3px solid var(--p-acento-claro);
+    background: radial-gradient(circle at 50% 58%, rgba(var(--p-panel-rgb), .92) 0, rgba(var(--p-panel-rgb), .8) 58%, rgba(var(--p-acento-2-rgb), .55) 100%);
+    box-shadow: 0 0 14px rgba(var(--p-borde-rgb), .7), inset 0 0 16px rgba(var(--p-acento-2-rgb), .65), inset 0 0 0 6px rgba(var(--p-acento-rgb), .3); }
+  .bola::before { content: ''; position: absolute; left: 13%; top: 5%; width: 58%; height: 24%; border-radius: 50%; transform: rotate(-18deg);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 90%); }
+  .bola::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 3%; height: 11%; border-radius: 50%; background: linear-gradient(0deg, rgba(var(--p-acento-2-rgb), .5), rgba(var(--p-acento-2-rgb), 0)); }
+
+  .ico { display: flex; align-items: center; justify-content: center; will-change: transform, opacity; }
+  .ico svg { display: block; width: 100%; height: 100%; fill: #fff; filter: drop-shadow(0 0 6px rgba(var(--p-acento-rgb), .75)) drop-shadow(0 2px 3px rgba(var(--p-panel-rgb), .8)); }
+  /* 16 dic 2026 · #326: redes nuevas = pictograma neutro de línea (sin logos de marca) y Kick = solo la palabra en una píldora */
+  .ico svg.lin { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .ico .kick { display: block; padding: 10px 14px; border: 5px solid #fff; border-radius: 999px; font-weight: 800; font-size: 32px; line-height: 1; letter-spacing: .06em; color: #fff;
+    filter: drop-shadow(0 0 6px rgba(var(--p-acento-rgb), .75)) drop-shadow(0 2px 3px rgba(var(--p-panel-rgb), .8)); }
+  .nom { font-weight: 600; text-transform: uppercase; color: var(--p-acento-claro); text-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+  .est-limpio .nom { text-shadow: 0 0 10px rgba(var(--p-acento-2-rgb), .7), 0 1px 4px rgba(var(--p-panel-rgb), .95), 0 3px 12px rgba(var(--p-panel-rgb), .8); }
+  .letra-gruesa .nom { font-family: "Lilita One", "Poppins", sans-serif; font-weight: 400; color: #fff; -webkit-text-stroke: .24em #14111a; paint-order: stroke fill; letter-spacing: .1em !important; }
+  .sep { width: 2px; background: linear-gradient(180deg, rgba(var(--p-acento-rgb), .35), var(--p-acento) 25%, var(--p-acento) 75%, rgba(var(--p-acento-rgb), .35)); box-shadow: 0 0 6px rgba(var(--p-acento-rgb), .9); border-radius: 1px; }
+  .sig { font-weight: 600; text-transform: uppercase; color: var(--p-texto); text-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+  .usr { font-weight: 800; color: var(--p-texto); letter-spacing: 0; will-change: transform, opacity; }
+  .est-limpio .usr { text-shadow: 0 0 14px rgba(var(--p-acento-2-rgb), .6), 0 2px 5px rgba(var(--p-panel-rgb), .9), 0 4px 16px rgba(var(--p-panel-rgb), .75); }
+  .est-limpio .sig { text-shadow: 0 0 10px rgba(var(--p-acento-2-rgb), .7), 0 1px 4px rgba(var(--p-panel-rgb), .95), 0 3px 12px rgba(var(--p-panel-rgb), .8); }
+  .est-limpio .ico svg { filter: drop-shadow(0 0 6px rgba(var(--p-acento-rgb), .75)) drop-shadow(0 2px 5px rgba(var(--p-panel-rgb), .9)); }
+  /* puntitos: uno por red; el activo es la capa del acento (opacity) */
+  .pts { display: flex; gap: 19px; }
+  .pts i { position: relative; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .3); }
+  .pts i b { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, var(--p-acento-claro), var(--p-acento) 70%); box-shadow: 0 0 12px rgba(var(--p-acento-rgb), .95); opacity: 0; transition: opacity .3s; }
+  .pts i.on b { opacity: 1; }
+  .est-barra .pts { display: none; }
+  .est-barra .vid .in { background: linear-gradient(90deg, var(--p-panel-2) 0%, var(--p-panel-2) 60%, var(--p-panel-1) 100%); }
+  /* barra de la C: línea de avance */
+  .pista { height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .28); overflow: hidden; }
+  .pista b { display: block; height: 100%; width: 100%; border-radius: 6px; transform-origin: 0 50%; transform: scaleX(0);
+    background: linear-gradient(90deg, var(--p-acento), var(--p-acento-claro)); box-shadow: 0 0 8px rgba(var(--p-acento-rgb), .9); }
+  @keyframes avance { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  body.oculto .pista b { animation-play-state: paused; }
+  .chispa svg { width: 100%; height: 100%; fill: #fff; filter: drop-shadow(0 0 6px rgba(var(--p-acento-rgb), .9)); }
+  .una .pts, .una .pista { visibility: hidden; }
+  /* 9 dic · tarjeta 559 · opción de letra «Gruesa con borde» (letraRedes = 'gruesa'; de fábrica 'normal' = como siempre): letra blanca muy gruesa (Lilita One) con borde oscuro por fuera,
+     igual que el Carrusel de sonidos; el logo de la red queda al lado, como siempre. El borde se pinta con paint-order (sale por fuera de la letra, no la adelgaza) y no hay overflow que lo recorte. */
+  .letra-gruesa .usr, .letra-gruesa .sig { font-family: "Lilita One", "Poppins", sans-serif; font-weight: 400; color: #fff; -webkit-text-stroke: .2em #14111a; paint-order: stroke fill;
+    text-shadow: 0 .05em .06em rgba(0, 0, 0, .55); }
+  .letra-gruesa .usr { letter-spacing: .005em !important; }
+  .letra-gruesa .sig { letter-spacing: .1em !important; -webkit-text-stroke-width: .24em; }
+</style>
+<link rel="stylesheet" href="animaciones.css">   <!-- 10 dic 2026 · 593 tanda 2: animaciones por parte (después del CSS propio) -->
+</head>
+<body>
+<div id="esc"></div>
+<script src="animaciones-texto.js"></script>
+<script>
+(function () {
+  'use strict';
+  const ID = 'redes';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo quieto de ?vista (sin rotación)
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  // Glifos simples en blanco (sin modificar su forma), solo para mostrar presencia en cada red. [viewBox, trazo]. YouTube: el triángulo va como hueco (evenodd).
+  const ICONOS = {
+    tiktok: ['0 0 256 290', 'M133.8,11.7 C148.3,11.5 162.7,11.6 177.1,11.5 C178,28.5 184.1,45.8 196.6,57.8 C209,70.1 226.5,75.7 243.6,77.6 L243.6,122.3 C227.6,121.7 211.5,118.4 197,111.5 C190.7,108.7 184.8,105 179,101.2 C178.9,133.6 179.1,166 178.8,198.3 C177.9,213.8 172.8,229.2 163.8,242 C149.3,263.3 124.1,277.1 98.3,277.6 C82.4,278.5 66.6,274.1 53,266.2 C30.6,253 14.9,228.8 12.5,202.8 C12.3,197.3 12.2,191.7 12.4,186.3 C14.4,165.2 24.9,145 41.1,131.3 C59.5,115.3 85.2,107.7 109.3,112.2 C109.5,128.6 108.8,145 108.8,161.5 C97.8,157.9 85,158.9 75.3,165.6 C68.3,170.1 63,177.1 60.2,185 C57.9,190.6 58.6,196.8 58.7,202.8 C61.4,221 78.9,236.3 97.5,234.7 C109.9,234.6 121.8,227.3 128.2,216.8 C130.3,213.1 132.7,209.4 132.8,205 C133.9,185.2 133.4,165.5 133.6,145.6 C133.7,100.9 133.4,56.3 133.8,11.7 Z'],
+    instagram: ['0 0 256 256', 'M127.9,23.0 C162.1,23.0 166.2,23.1 179.7,23.8 C192.2,24.3 198.9,26.4 203.4,28.2 C209.4,30.5 213.7,33.3 218.2,37.7 C222.6,42.2 225.4,46.5 227.7,52.5 C229.5,57.0 231.6,63.7 232.1,76.2 C232.8,89.7 232.9,93.8 232.9,128.0 C232.9,162.1 232.8,166.2 232.1,179.7 C231.6,192.2 229.5,198.9 227.7,203.4 C225.4,209.4 222.6,213.7 218.2,218.2 C213.7,222.6 209.4,225.4 203.4,227.7 C198.9,229.5 192.2,231.6 179.7,232.1 C166.2,232.8 162.1,232.9 127.9,232.9 C93.8,232.9 89.7,232.8 76.2,232.1 C63.7,231.6 57.0,229.5 52.5,227.7 C46.5,225.4 42.2,222.6 37.7,218.2 C33.3,213.7 30.5,209.4 28.2,203.4 C26.4,198.9 24.3,192.2 23.8,179.7 C23.1,166.2 23.0,162.1 23.0,128.0 C23.0,93.8 23.1,89.7 23.8,76.2 C24.3,63.7 26.4,57.0 28.2,52.5 C30.5,46.5 33.3,42.2 37.7,37.7 C42.2,33.3 46.5,30.5 52.5,28.2 C57.0,26.4 63.7,24.3 76.2,23.8 C89.7,23.1 93.8,23.0 127.9,23.0 M127.9,0 C93.2,0 88.8,0.1 75.2,0.7 C61.6,1.3 52.2,3.5 44.1,6.7 C35.7,9.9 28.5,14.3 21.4,21.4 C14.3,28.5 9.9,35.7 6.7,44.1 C3.5,52.2 1.3,61.6 0.7,75.2 C0.1,88.8 0,93.2 0,128.0 C0,162.7 0.1,167.1 0.7,180.7 C1.3,194.3 3.5,203.7 6.7,211.8 C9.9,220.2 14.3,227.4 21.4,234.5 C28.5,241.6 35.7,246.0 44.1,249.2 C52.2,252.4 61.6,254.6 75.2,255.2 C88.8,255.8 93.2,256 127.9,256 C162.7,256 167.1,255.8 180.7,255.2 C194.3,254.6 203.7,252.4 211.8,249.2 C220.2,246.0 227.4,241.6 234.5,234.5 C241.6,227.4 246.0,220.2 249.2,211.8 C252.4,203.7 254.6,194.3 255.2,180.7 C255.8,167.1 256,162.7 256,128.0 C256,93.2 255.8,88.8 255.2,75.2 C254.6,61.6 252.4,52.2 249.2,44.1 C246.0,35.7 241.6,28.5 234.5,21.4 C227.4,14.3 220.2,9.9 211.8,6.7 C203.7,3.5 194.3,1.3 180.7,0.7 C167.1,0.1 162.7,0 127.9,0 Z M127.9,62.2 C91.6,62.2 62.2,91.6 62.2,128.0 C62.2,164.3 91.6,193.7 127.9,193.7 C164.3,193.7 193.7,164.3 193.7,128.0 C193.7,91.6 164.3,62.2 127.9,62.2 Z M127.9,170.6 C104.4,170.6 85.3,151.5 85.3,128.0 C85.3,104.4 104.4,85.3 127.9,85.3 C151.5,85.3 170.6,104.4 170.6,128.0 C170.6,151.5 151.5,170.6 127.9,170.6 Z M211.6,59.6 C211.6,68.1 204.8,75.0 196.3,75.0 C187.8,75.0 180.9,68.1 180.9,59.6 C180.9,51.1 187.8,44.3 196.3,44.3 C204.8,44.3 211.6,51.1 211.6,59.6 Z'],
+    youtube: ['0 0 256 180', 'M250.3,28.0 C247.3,17.0 238.7,8.4 227.6,5.4 C207.8,0 127.8,0 127.8,0 C127.8,0 47.9,0.1 28.0,5.5 C17.0,8.5 8.3,17.1 5.3,28.2 C-0.6,63.5 -2.9,117.3 5.5,151.2 C8.5,162.2 17.1,170.8 28.2,173.8 C48.0,179.2 128.0,179.2 128.0,179.2 C128.0,179.2 207.9,179.2 227.8,173.8 C238.8,170.8 247.5,162.2 250.5,151.2 C256.8,115.8 258.8,62.1 250.3,28.0 Z M102.4 128.06 L168.7 89.64 L102.4 51.22 Z'],
+    twitch: ['0 0 256 268', 'M17.4,0 L0,46.5 L0,232.7 L63.9,232.7 L63.9,267.6 L98.9,267.6 L133.8,232.7 L186.1,232.7 L256,162.9 L256,0 L17.4,0 Z M40.7,23.2 L232.7,23.2 L232.7,151.2 L191.9,192.0 L128,192.0 L93.1,226.9 L93.1,192.0 L40.7,192.0 L40.7,23.2 Z M104.7,139.6 L127.9,139.6 L127.9,69.8 L104.7,69.8 L104.7,139.6 Z M168.7,139.6 L191.9,139.6 L191.9,69.8 L168.7,69.8 L168.7,139.6 Z'],
+    x: ['0 0 251 256', 'M149.0,108.3 L242.3,0 L220.2,0 L139.2,94.1 L74.5,0 L0,0 L97.7,142.3 L0,256 L22.0,256 L107.6,156.6 L175.9,256 L250.4,256 L149.0,108.3 L149.0,108.3 Z M118.8,143.5 L108.9,129.4 L30.0,16.6 L64.0,16.6 L127.6,107.6 L137.5,121.8 L220.2,240.1 L186.3,240.1 L118.8,143.5 L118.8,143.5 Z'],
+  };
+  // 16 dic 2026 · #326: más redes, aunque Skalix no esté integrado con ellas. Las 5 de siempre llevan su glifo (arriba); las nuevas, un pictograma neutro de línea [viewBox 24, trazos] y el nombre en texto.
+  // Kick: sin logo, solo la palabra «KICK» en una píldora (ver svg()).
+  const LINEAS = {
+    facebook: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>',
+    telegram: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z"/><path d="M8 9h8M8 12h5"/>',
+    whatsapp: '<path d="M4 12a8 8 0 1 1 3.4 6.5L4 20l1.2-3.6A7.9 7.9 0 0 1 4 12z"/><path d="M9.5 9.5c.5 2.5 2.5 4.5 5 5"/>',
+    discord: '<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h9A2.5 2.5 0 0 1 17 6.5v5a2.5 2.5 0 0 1-2.5 2.5H9l-3.5 3v-3A2.5 2.5 0 0 1 3 11.5z"/><path d="M17 9h1.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-2.5 2.5H18v2.5L15 19h-4a2.5 2.5 0 0 1-2.2-1.3"/>',
+    spotify: '<path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+    paypal: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 1.9 0 2.7 5 1.4 5 4.1 0 1.1-1 1.9-2.5 1.9-1.2 0-2.1-.5-2.6-1.3M12 6.5V8M12 16v1.5"/>',
+    patreon: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+    kofi: '<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 9.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3.5v2M12 3.5v2"/>',
+    email: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>',
+    web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  };
+  const NOMBRES_VISIBLES = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', x: 'X', facebook: 'Facebook', telegram: 'Telegram', whatsapp: 'WhatsApp', discord: 'Discord', spotify: 'Spotify', paypal: 'PayPal', patreon: 'Patreon', kofi: 'Ko-fi', email: 'Email', web: 'Sitio web' };
+  const NOMBRES_RED = Object.keys(NOMBRES_VISIBLES);
+  const MAX_REDES = 8;
+  // 16 dic 2026 · #326: un correo, una web o un número no llevan «@» delante
+  const SIN_ARROBA = ['email', 'web', 'whatsapp', 'spotify', 'paypal'];
+  const K = 0.55;   // escala imagen → lienzo (solo para el comentario de arriba)
+  // Escenarios: tamaño en px de la imagen (origen = esquina del recuadro que se recorta de tus-redes-v1.png)
+  const ESC = { chip: { w: 1055, h: 322 }, limpio: { w: 782, h: 191 }, barra: { w: 1082, h: 154 } };
+
+  // _comun.js es opcional (SKX es `const` de _comun.js, no cuelga de window)
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : (P.get('liviano') === '1'));
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const quieto = () => liviano() || sinMov.matches;
+
+  const CFG = { estiloRedes: 'limpio', redes: [], cadaSegRedes: 6, textoRedes: 'SÍGUEME', piel: 'skalix', letraRedes: 'normal', nombreRed: 'auto' };
+  // 9 dic · tarjeta 559: letra «Gruesa con borde». FB = dónde cae la línea base dentro de una línea de alto 1 (Poppins: .85; Lilita One se mide con el canvas, porque sus medidas son otras)
+  const letraG = () => CFG.letraRedes === 'gruesa';
+  let FB = 0.85;
+  function medirBase() {
+    try { const c = document.createElement('canvas').getContext('2d'); c.font = '400 100px "Lilita One"'; const m = c.measureText('H'), a = m.fontBoundingBoxAscent, d = m.fontBoundingBoxDescent; if (a > 0 && d >= 0) return (1 - (a + d) / 100) / 2 + a / 100; } catch (e) { }
+    return 0.85;
+  }
+  // 25 nov · PIELES: ?piel= manda; si no, la clave `piel` de la config (también por postMessage {config}); si tampoco, skalix. Va en <html data-piel>.
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const aplicarPiel = () => { const u = P.get('piel'); const v = PIELES.includes(u) ? u : (PIELES.includes(CFG.piel) ? CFG.piel : 'skalix'); if (document.documentElement.getAttribute('data-piel') !== v) document.documentElement.setAttribute('data-piel', v); };
+  aplicarPiel();
+  const DEMO_REDES = [{ red: 'tiktok', usuario: '@sofi.plays' }, { red: 'instagram', usuario: '@sofi.plays' }, { red: 'youtube', usuario: 'Sofi Plays' }];
+  // 16 dic 2026 · #326: ?lista=kick,web,email (solo en ?demo / ?vista) muestra esas redes con datos de ejemplo, para ver cómo se dibujan las nuevas
+  if (P.get('lista') && (P.has('demo') || P.has('vista') || P.get('muestra'))) { const l = P.get('lista').split(',').filter((x) => NOMBRES_RED.includes(x)).slice(0, 8); if (l.length) { DEMO_REDES.length = 0; l.forEach((x) => DEMO_REDES.push({ red: x, usuario: x === 'email' ? 'hola@sofi.plays' : x === 'web' ? 'sofi.plays' : '@sofi.plays' })); } }
+  let lista = [], estilo = '', idx = 0, timer = 0, el = {}, pintado = '', fijo = false;
+  const esc = document.getElementById('esc');
+  // 10 dic 2026 · 593 tanda 2: animaciones por parte (como los pilotos). Estilo «Limpio» (el único que se ofrece): imagen → .ico (el logo de la red) · titulo → .sig («SÍGUEME») · usuario → .usr (el @usuario, que cambia al rotar).
+  // Sin nada elegido no hace nada: se ve y se mueve igual que siempre. Ojo: la rotación usa WAAPI en .ico y .usr; ver cambiar() (no cancela las animaciones CSS de SkxAnim).
+  const ANIM_NADA = { config() { }, entra() { }, sale() { return Promise.resolve(true); }, limpiar() { }, texto() { }, rehecho() { } };   // si animaciones-texto.js no cargó, el overlay sigue como siempre
+  const ANIM_LETRAS = ['letra-por-letra', 'maquina', 'palabra-por-palabra', 'foco', 'onda', 'onda-color'];
+  // qué animaciones NO se ven en cada parte ahora mismo (el editor las saca de su lista): Brillo en imágenes, en un fondo transparente o donde el elemento ya usa su ::after; las de letras donde el texto
+  // lleva degradé recortado a las letras (una letra con transform dentro de un padre con background-clip:text queda invisible)
+  const animNo = (id, els) => {
+    const r = [], css = (e, p) => getComputedStyle(e, p || null);
+    const transp = (e) => { const c = css(e); return c.backgroundImage === 'none' && (c.backgroundColor === 'transparent' || /,\s*0\)$/.test(c.backgroundColor)); };
+    if (els.length && (els.every((e) => e.tagName === 'IMG') || (id === 'fondo' && els.every(transp)) || els.some((e) => { const c = css(e, '::after').content; return c && c !== 'none' && c !== 'normal'; }))) r.push('brillo');
+    if (id !== 'fondo' && els.some((e) => [e].concat(Array.from(e.querySelectorAll('*'))).some((x) => { const c = css(x); return (c.webkitBackgroundClip || c.backgroundClip) === 'text'; }))) ANIM_LETRAS.forEach((x) => r.push(x));
+    return r;
+  };
+  const anim = window.SkxAnim && SkxAnim.montar ? SkxAnim.montar({ partes: [['imagen', '.ico', 'i'], ['titulo', '.sig', 't'], ['usuario', '.usr', 't']], vista: VISTA || DEMO, no: animNo }) : ANIM_NADA;
+
+  const limpiarLista = (v) => (Array.isArray(v) ? v : []).filter((x) => x && NOMBRES_RED.includes(x.red) && String(x.usuario || '').trim())
+    .slice(0, MAX_REDES).map((x) => { let u = String(x.usuario).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40); if (!/^@/.test(u) && !/\s/.test(u) && !SIN_ARROBA.includes(x.red)) u = '@' + u; return { red: x.red, usuario: u }; });
+  // 10 dic 2026 · quitar-estilos-10dic (Chucho): Chip y Barra se quitaron; un link con ?estilo=chip (o barra) o una config guardada con uno de ellos dibuja Limpio (de fábrica ahora).
+  // El dibujo de Chip y Barra sigue en ESC, sin usarse.
+  const QUITADOS = { chip: 'limpio', barra: 'limpio' };
+  const estiloActual = () => { const q0 = P.get('estilo') || CFG.estiloRedes, e = Object.prototype.hasOwnProperty.call(QUITADOS, q0) ? QUITADOS[q0] : q0; return ['limpio'].includes(e) ? e : 'limpio'; };
+  const cadaMs = () => Math.min(30, Math.max(3, Number(P.get('cada') || CFG.cadaSegRedes) || 6)) * 1000;
+
+  // 16 dic 2026 · #326: nombre de la red en texto. 'auto' = solo las redes nuevas (sin logo propio); 'si' = todas; 'no' = ninguna. ?nombrered= manda sobre la config.
+  const modoNombre = () => { const q = P.get('nombrered'); return q === 'si' || q === 'no' || q === 'auto' ? q : CFG.nombreRed; };
+  const verNombre = (red) => { const m = modoNombre(); return m === 'si' || (m !== 'no' && !ICONOS[red] && red !== 'kick'); };   // Kick ya es la palabra en la píldora
+  const svg = (red) => { if (red === 'kick') return '<span class="kick">KICK</span>'; if (LINEAS[red]) return '<svg class="lin" viewBox="0 0 24 24" aria-hidden="true">' + LINEAS[red] + '</svg>'; const [vb, d] = ICONOS[red]; return '<svg viewBox="' + vb + '" aria-hidden="true"><path d="' + d + '"' + (red === 'youtube' ? ' fill-rule="evenodd"' : '') + '/></svg>'; };
+  const ESTRELLA = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 0 C21.5 12 28 18.5 40 20 C28 21.5 21.5 28 20 40 C18.5 28 12 21.5 0 20 C12 18.5 18.5 12 20 0Z"/></svg>';
+  const pos = (e, x, y, w, h) => { e.style.left = x + 'px'; e.style.top = y + 'px'; if (w != null) e.style.width = w + 'px'; if (h != null) e.style.height = h + 'px'; return e; };
+  const nuevo = (cls, x, y, w, h, html) => { const e = document.createElement('div'); e.className = cls; pos(e, x, y, w, h); if (html != null) e.innerHTML = html; return e; };
+  const puntos = (x, y, n, paso) => { const c = nuevo('pts', x, y, null, 22); c.style.gap = (paso - 22) + 'px'; for (let i = 0; i < n; i++) c.innerHTML += '<i><b></b></i>'; return c; };
+
+  // Texto: la parte de arriba de la caja = línea base − 0,85 × cuerpo (line-height 1 en Poppins)
+  const texto = (cls, t, x, base, fs, ls) => { const e = nuevo('txt ' + cls, x, base - FB * fs); e.style.fontSize = fs + 'px'; if (ls) e.style.letterSpacing = ls + 'px'; e.textContent = t; return e; };
+
+  function construir(est) {
+    FB = letraG() ? medirBase() : 0.85;
+    esc.textContent = ''; el = {}; esc.className = 'est-' + est + (letraG() ? ' letra-gruesa' : '');
+    const d = ESC[est]; esc.style.width = d.w + 'px'; esc.style.height = d.h + 'px';
+    const n = lista.length, etiqueta = CFG.textoRedes;
+    if (est === 'chip') {
+      esc.appendChild(pos(nuevo('tubo', 0, 0), 20, 30, 1016, 277));
+      const v = pos(nuevo('vid', 0, 0), 39, 49, 979, 238);
+      v.innerHTML = '<div class="in"><div class="luz"></div><div class="esc"></div><div class="der"></div></div>';
+      esc.appendChild(v);
+      esc.appendChild(pos(nuevo('bola', 0, 0), 76, 74, 190, 190));
+      el.ico = nuevo('ico', 121, 111, 106, 120); esc.appendChild(el.ico);
+      esc.appendChild(nuevo('sep', 285, 93, 2, 153));
+      if (etiqueta) esc.appendChild(texto('sig', etiqueta, 324, 97, 34, 17));
+      el.usr = texto('usr', '', 318, 196.5, 88, -3.3); esc.appendChild(el.usr); el.max = 664;
+      el.pts = puntos(476, 240, n, 41); esc.appendChild(el.pts);
+      esc.appendChild(nuevo('chispa', 937, 12, 34, 34, ESTRELLA));
+    } else if (est === 'limpio') {
+      el.ico = nuevo('ico', 5, 32, 122, 138); esc.appendChild(el.ico);
+      esc.appendChild(nuevo('sep', 164, 20, 2, 150));
+      if (etiqueta) { el.sig = texto('sig', etiqueta, 211, 37, 31, 14.3); esc.appendChild(el.sig); }
+      el.nom = texto('nom', '', 211, 37, 31, 6); esc.appendChild(el.nom);   // 16 dic 2026 · #326: nombre de la red, en la misma línea que la etiqueta (poner() lo coloca)
+      el.usr = texto('usr', '', 202, 131, 96, -2.4); esc.appendChild(el.usr); el.max = 566;
+      el.pts = puntos(369, 160, n, 41.5); esc.appendChild(el.pts);
+    } else {
+      esc.appendChild(pos(nuevo('tubo', 0, 0), 11, 13, 1060, 128)); esc.firstChild.style.setProperty('--r', '44px');
+      const v = pos(nuevo('vid', 0, 0), 24, 25, 1032, 102); v.style.setProperty('--c', '26px');
+      v.innerHTML = '<div class="in"><div class="der"></div></div>'; esc.appendChild(v);
+      el.ico = nuevo('ico', 73.5, 38.5, 66, 75); esc.appendChild(el.ico);
+      esc.appendChild(nuevo('sep', 176, 33, 2, 86));
+      if (etiqueta) esc.appendChild(texto('sig', etiqueta, 210, 74, 27, 7.7));
+      el.usr = texto('usr', '', 398, 89.5, 64, -2.2); esc.appendChild(el.usr); el.max = 390;
+      const pista = nuevo('pista', 824, 68, 190, 12); pista.innerHTML = '<b></b>'; esc.appendChild(pista); el.relleno = pista.firstChild; el.pista = pista;
+      esc.appendChild(nuevo('chispa', 1002, 0, 30, 30, ESTRELLA));
+    }
+    el.fs = parseFloat(el.usr.style.fontSize);
+    esc.classList.toggle('una', n < 2);
+    ajustar();
+  }
+
+  function ajustar() {
+    const d = ESC[estilo]; if (!d) return;
+    const s = Math.min(innerWidth / d.w, innerHeight / d.h);
+    esc.style.transform = 'translate(' + ((innerWidth - d.w * s) / 2) + 'px,' + ((innerHeight - d.h * s) / 2) + 'px) scale(' + s + ')';
+  }
+
+  // El usuario no debe pasar del espacio disponible: se achica la letra hasta 55 % y después se corta con «…»
+  function encajar() {
+    const u = el.usr; u.style.fontSize = el.fs + 'px'; u.style.maxWidth = ''; u.style.overflow = ''; u.style.textOverflow = ''; u.style.paddingBottom = '';
+    const w = u.offsetWidth, mx = el.max - (letraG() ? 0.2 * el.fs : 0);   // 9 dic · con borde grueso el contorno sobresale 0,1 em por cada lado
+    if (w > mx) {
+      const f = Math.max(0.55, mx / w);
+      const nf = el.fs * f; const base = parseFloat(u.style.top) + FB * el.fs;
+      u.style.fontSize = nf + 'px'; u.style.top = (base - FB * nf) + 'px';
+      if (u.offsetWidth > mx) {
+        if (letraG()) {   // 9 dic · «Gruesa con borde»: el «…» lo pone JS (overflow:hidden recortaría el borde)
+          const ch = Array.from(u.textContent); let lo = 0, hi = ch.length - 1;
+          while (lo < hi) { const mid = (lo + hi + 1) >> 1; u.textContent = ch.slice(0, mid).join('').trimEnd() + '…'; if (u.offsetWidth <= mx) lo = mid; else hi = mid - 1; }
+          u.textContent = ch.slice(0, lo).join('').trimEnd() + '…';
+        } else { u.style.maxWidth = el.max + 'px'; u.style.overflow = 'hidden'; u.style.textOverflow = 'ellipsis'; u.style.paddingBottom = '.3em'; }
+      }
+    }
+  }
+
+  function poner(i) {
+    const r = lista[i]; if (!r) return;
+    el.ico.innerHTML = svg(r.red);
+    if (el.nom) {   // 16 dic 2026 · #326: nombre de la red a la derecha de la etiqueta (o donde empieza ella si no hay); si no cabe se achica, y si aun así no, se corta
+      const n = el.nom, ver = verNombre(r.red); n.textContent = ver ? (NOMBRES_VISIBLES[r.red] || r.red) : ''; n.style.display = ver ? '' : 'none';
+      if (ver) { const x0 = el.sig ? parseFloat(el.sig.style.left) + el.sig.offsetWidth + 18 : 211; n.style.left = x0 + 'px'; let fs = 31; n.style.fontSize = fs + 'px'; const mx = 202 + el.max - x0; while (n.offsetWidth > mx && fs > 16) { fs -= 1; n.style.fontSize = fs + 'px'; } n.style.top = (37 - FB * fs) + 'px'; }
+    }
+    // la línea base no cambia: se restablece el top del texto antes de medir
+    const u = el.usr; u.style.top = (parseFloat(u.dataset.top)) + 'px'; u.textContent = r.usuario; encajar(); anim.rehecho('usuario');   // 10 dic 2026 · 593 tanda 2: si corre letra por letra o brillo, se prepara de nuevo
+    if (el.pts) [...el.pts.children].forEach((p, k) => p.classList.toggle('on', k === i));
+    if (el.relleno) avance(i);
+  }
+
+  function avance(i) {
+    const b = el.relleno; b.style.animation = 'none';
+    if (fijo) { b.style.transform = 'scaleX(0.57)'; return; }
+    if (quieto() || lista.length < 2) { b.style.transform = 'scaleX(' + (lista.length < 2 ? 1 : (i + 1) / lista.length) + ')'; return; }
+    void b.offsetWidth; b.style.transform = ''; b.style.animation = 'avance ' + (cadaMs() / 1000) + 's linear forwards';
+  }
+
+  function cambiar() {
+    clearTimeout(timer);
+    if (lista.length < 2 || fijo) return;
+    timer = setTimeout(() => {
+      idx = (idx + 1) % lista.length;
+      const salen = [el.ico, el.usr].concat(el.nom ? [el.nom] : []);
+      if (quieto() || document.hidden) { poner(idx); cambiar(); return; }
+      // 25 nov · Si la fuente no recibe cuadros (OBS/CEF estrangula una fuente que no se ve, o un navegador sin ventana), una animación WAAPI puede quedarse
+      // en su primer cuadro con el texto en opacity 0 (barra «vacía» con solo «SÍGUEME»). Por eso cada animación lleva un tope de 400 ms con temporizador
+      // (los temporizadores sí corren) y, si no terminó, se cancela: el elemento vuelve a su estado natural (visible).
+      const anim = (e, kf, o) => { const a = e.animate(kf, o); setTimeout(() => { try { if (a.playState !== 'finished') a.cancel(); } catch (x) { } }, 400); return a; };
+      salen.forEach((e) => anim(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-14px)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' }));
+      setTimeout(() => {
+        poner(idx);
+        salen.forEach((e) => { e.getAnimations().forEach((a) => { if (!a.animationName) a.cancel(); }); anim(e, [{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'ease-out' }); });
+      }, 150);
+      cambiar();
+    }, cadaMs());
+  }
+
+  function dibujar() {
+    const lis = fijo && !lista.length ? limpiarLista(DEMO_REDES) : lista;
+    clearTimeout(timer);
+    if (!lis.length) { esc.textContent = ''; esc.removeAttribute('style'); estilo = ''; anim.limpiar(); return; }
+    estilo = estiloActual(); idx = 0;
+    if (lis !== lista) lista = lis;
+    construir(estilo);
+    el.usr.dataset.top = el.usr.style.top;
+    poner(0); cambiar();
+    anim.limpiar(); anim.entra();   // 10 dic 2026 · 593 tanda 2: los nodos son nuevos: las partes entran con lo que eligió la persona (sin elección no hace nada)
+  }
+
+  // ---- datos ----
+  function usar(redes) {
+    const nueva = limpiarLista(redes);
+    const clave = JSON.stringify([nueva, CFG.estiloRedes, CFG.cadaSegRedes, CFG.textoRedes, CFG.letraRedes, CFG.nombreRed, P.get('estilo'), P.get('cada'), P.get('nombrered')]);
+    if (clave === pintado) return; pintado = clave; lista = nueva; dibujar();
+  }
+  function tomarConfig(c) {
+    const m = c && (c[ID] && typeof c[ID] === 'object' ? c[ID] : (Array.isArray(c.redes) ? c : null)); if (!m) return;
+    anim.config(m);   // 10 dic 2026 · 593 tanda 2: las animaciones elegidas (también en vivo, sin recargar)
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig) SKX.aplicarConfig(c, ID);
+    if (typeof m.estiloRedes === 'string') CFG.estiloRedes = m.estiloRedes;
+    if (typeof m.textoRedes === 'string') CFG.textoRedes = m.textoRedes;
+    if (typeof m.nombreRed === 'string') CFG.nombreRed = m.nombreRed === 'si' || m.nombreRed === 'no' ? m.nombreRed : 'auto';   // 16 dic 2026 · #326
+    if (typeof m.letraRedes === 'string') CFG.letraRedes = m.letraRedes === 'gruesa' ? 'gruesa' : 'normal';   // 9 dic · tarjeta 559
+    if (typeof m.piel === 'string') { CFG.piel = m.piel; aplicarPiel(); }
+    if (m.cadaSegRedes != null) CFG.cadaSegRedes = m.cadaSegRedes;
+    if (Array.isArray(m.redes)) { fijo = !!SKX_MU; usar(m.redes); } else usar(lista);   // 9 dic 2026 · tarjeta 402: en muestra, aunque traiga redes propias no rota
+  }
+
+  // 10 dic 2026 · 593: el editor manda la config apenas carga la vista previa (evento load), antes de que esto arranque (espera las letras hasta 1,5 s).
+  // Antes ese primer mensaje se perdía y la vista previa mostraba lo de fábrica (y sin la animación elegida) hasta el siguiente cambio: ahora se guarda y se aplica al arrancar.
+  let arranco = false, cfgPend = null;
+  if (VISTA || DEMO) addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) { if (arranco) tomarConfig(e.data.config); else cfgPend = e.data.config; } });
+  const arrancar = () => {
+    if (DEMO) { fijo = !!VISTA; usar(DEMO_REDES); }
+    else if (VISTA) { fijo = true; usar(DEMO_REDES); }
+    arranco = true; if (cfgPend) { const c0 = cfgPend; cfgPend = null; tomarConfig(c0); }   // 10 dic 2026 · 593: la config que llegó antes de arrancar
+    skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { if (lista.length > 1) { idx = (idx + 1) % lista.length; poner(idx); } }, ms: 700 });   // 9 dic 2026 · tarjeta 402: el evento de ejemplo pasa a la red siguiente
+    if (!DEMO && !VISTA) {
+      const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { });
+      cfg(); setInterval(cfg, 5000);
+    }
+  };
+  addEventListener('resize', ajustar);
+  addEventListener('skx-liviano', () => { if (estilo) dibujar(); });
+  sinMov.addEventListener && sinMov.addEventListener('change', () => { if (estilo) dibujar(); });
+
+  const fin = () => { const l = document.fonts ? Promise.race([document.fonts.load('800 80px "Poppins"').then(() => document.fonts.load('600 30px "Poppins"')).then(() => document.fonts.load('400 40px "Lilita One"')), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); l.then(arrancar); };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = () => {
+    if (!window.__skxOculto) document.addEventListener('visibilitychange', () => document.body.classList.toggle('oculto', document.hidden));
+    fin();
+  };
+  document.head.appendChild(s);
+})();
+</script>
+<script>
+// 10 dic 2026 · 593 tanda 2: las PARTES de este overlay para el editor de la app (como los pilotos). Solo en ?vista / ?demo / ?muestra (en OBS no hace nada).
+// El editor manda postMessage({skx:'partes'}) a la vista previa y aquí se contesta con las cajas de cada parte, en píxeles de ESTA ventana:
+// { skx:'partes', partes:[{ id, n, x, y, w, h }] }. Cada fila de PARTES_ED es [id, nombre que ve la persona, selector CSS de lo que la forma]; lo que no se ve en el estilo elegido se omite solo.
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (!(Q.has('vista') || Q.has('demo') || Q.get('muestra'))) return;
+  const PARTES_ED = [["imagen","Logo de la red",".ico"],["titulo","Etiqueta",".sig"],["usuario","Usuario",".usr"]];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.skx !== 'partes') return;
+    const out = [];
+    for (const [id, n, sel] of PARTES_ED) {
+      let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+      document.querySelectorAll(sel).forEach((el) => {
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el);
+        if (r.width < 2 || r.height < 2 || c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) === 0) return;
+        x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom);
+      });
+      if (x2 > x1 && y2 > y1) out.push({ id, n, x: Math.round(x1), y: Math.round(y1), w: Math.round(x2 - x1), h: Math.round(y2 - y1) });
+    }
+    try { e.source.postMessage({ skx: 'partes', partes: out }, location.origin); } catch (er) { }
+  });
+})();
+</script>
+</body>
+</html>

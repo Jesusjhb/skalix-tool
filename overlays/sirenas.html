@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<title>Sirenas · Skalix</title>
+<!-- 18 nov 2026 · Paquete Neón · Miami (Overlays). Chucho: «hagamos cosas como sirenas, cosas ambientadas a GTA, Miami».
+     Fuente de navegador del tamaño de TODA la escena (horizontal o vertical). Dos efectos:
+       sirenas = una barra de luces de patrullero arriba al medio, haces rojos y azules que barren la pantalla y destellos dobles
+                 en los bordes (rojo a la izquierda, azul a la derecha), como un patrullero detrás.
+       foco    = el helicóptero: la escena se oscurece y un foco de luz busca por la pantalla hasta encontrarte en el medio.
+     Se dispara con un regalo grande (desde minSirenas monedas) y, si está el Nivel de búsqueda, cuando sube una estrella
+     (le avisa por BroadcastChannel 'skalix-neon'; con 5 estrellas, sirenas Y foco).
+     Solo transform y opacity (nada de WebGL ni filtros animados). En vertical respeta la zona segura de TikTok (arriba 12 %).
+     ⛔ Nada de un juego: ni logo, ni nombre, ni personajes.
+       ?demo  regalos inventados · ?vista  vista previa de la app ({config}, {regalo}, {evento}) · ?fondo=verde
+     Ajustes (config-overlays → 'sirenas'): efectoSirenas sirenas | foco | ambos · minSirenas (monedas) · conBusqueda (sí/no) ·
+     avisoSirenas (sí/no: el cartel con el nombre).
+     25 nov 2026 · Ola 3A · estiloSirenas (config → 'sirenas'): 'tarjeta' (de fábrica; rediseño de ChatGPT calcado: tarjeta de vidrio con tubo de neón,
+     barra de luces rojo|azul que parpadea SOLO con opacity, burbuja con el REGALO REAL, nombre + «activó las sirenas» y haces rojo/azul desde las esquinas;
+     sin la mancha gris del foco) | 'clasico' (el de antes, intacto). ?estilo=clasico|tarjeta en el link manda sobre la config.
+     Todo el movimiento del estilo nuevo es transform/opacity y solo corre con la capa encendida (.on): en reposo no hay animaciones.
+     16 dic 2026 · tarjeta #555 · estiloSirenas suma 4 estilos de PATRULLERO (sin regalo ni burbuja; texto centrado): 'vidrio' (de fábrica), 'cromo', 'neon' y 'minimo'. 'tarjeta' y 'clasico' siguen
+     (quien los tenía guardados los conserva). Personalizable (config → 'sirenas'): colorAzulSirenas, colorRojoSirenas, colorNombreSirenas, colorTextoSirenas, txtEtiquetaSirenas, txtFraseSirenas (hasta 30) y tamSirenas (chico | normal | grande).
+     ?estilo=vidrio|cromo|neon|minimo|tarjeta|clasico en el link manda sobre la config. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.verde { background: #00ff00; }
+  .capa { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+  /* 19 nov (auditoría): en el modo «ambos» el helicóptero (capa #hel, que va después) pasaba POR ENCIMA del aviso «¡… ACTIVÓ LAS SIRENAS!».
+     Cada capa es su propio plano (por la opacidad): se sube la de las sirenas para que el helicóptero pase por detrás del aviso. */
+  #sir { z-index: 2; }
+  /* bordes: rojo a la izquierda, azul a la derecha (y un poco arriba y abajo) */
+  .borde { position: absolute; inset: 0; opacity: 0; }
+  .borde.rojo { background: radial-gradient(55% 85% at 0% 50%, rgba(255, 26, 60, .78), rgba(255, 26, 60, .2) 45%, transparent 72%); }
+  .borde.azul { background: radial-gradient(55% 85% at 100% 50%, rgba(36, 104, 255, .8), rgba(36, 104, 255, .2) 45%, transparent 72%); }
+  .borde.rojo2 { background: linear-gradient(180deg, rgba(255, 26, 60, .45), transparent 22%, transparent 78%, rgba(255, 26, 60, .35)); }
+  .borde.azul2 { background: linear-gradient(180deg, rgba(36, 104, 255, .45), transparent 22%, transparent 78%, rgba(36, 104, 255, .35)); }
+  .on .borde.rojo, .on .borde.rojo2 { animation: rojo 1s linear infinite; }
+  .on .borde.azul, .on .borde.azul2 { animation: azul 1s linear infinite; }
+  /* destello doble de patrullero: rojo-rojo, azul-azul */
+  @keyframes rojo { 0%, 7% { opacity: 1; } 8%, 15% { opacity: .1; } 16%, 23% { opacity: 1; } 24%, 100% { opacity: 0; } }
+  @keyframes azul { 0%, 49% { opacity: 0; } 50%, 57% { opacity: 1; } 58%, 65% { opacity: .1; } 66%, 73% { opacity: 1; } 74%, 100% { opacity: 0; } }
+  /* haces que giran desde la barra de luces */
+  .haz { position: absolute; left: 50%; width: 260vmax; height: 260vmax; margin-left: -130vmax; margin-top: -130vmax; border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 40, 70, .5) 9deg, transparent 24deg, transparent 180deg, rgba(40, 110, 255, .5) 189deg, transparent 204deg);
+    -webkit-mask: radial-gradient(circle, #000 0, rgba(0,0,0,.6) 18%, transparent 46%); mask: radial-gradient(circle, #000 0, rgba(0,0,0,.6) 18%, transparent 46%); }
+  .on .haz { animation: gira .95s linear infinite; }
+  .haz.b { animation-direction: reverse !important; opacity: .7; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  /* la barra de luces */
+  .barra { position: absolute; left: 50%; transform: translateX(-50%); width: 380px; height: 58px; }
+  .barra svg { width: 100%; height: 100%; overflow: visible; }
+  .lamp-r { animation: rojo 1s linear infinite; } .lamp-a { animation: azul 1s linear infinite; }
+  /* cartel */
+  .aviso { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 8px 22px 9px; border-radius: 999px;
+    font: 400 34px/1 "Anton", "Segoe UI", sans-serif; letter-spacing: .04em; color: #fff; text-transform: uppercase;
+    background: linear-gradient(90deg, rgba(200, 16, 46, .92), rgba(20, 12, 30, .92) 50%, rgba(26, 82, 220, .92));
+    box-shadow: 0 0 0 2px rgba(255,255,255,.25), 0 10px 26px rgba(0,0,0,.55); text-shadow: 0 2px 0 rgba(0,0,0,.5); opacity: 0; }
+  /* foco del helicóptero: un cuadrado enorme con un agujero de luz en el centro que se mueve con transform */
+  /* el foco: una capa del tamaño de la pantalla; solo se mueve el centro de la luz (propiedades registradas, sin capas gigantes) */
+  @property --fx { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+  @property --fy { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+  @property --fr { syntax: '<length>'; inherits: false; initial-value: 26vmin; }
+  .foco { position: absolute; inset: 0;
+    background: radial-gradient(circle var(--fr) at var(--fx) var(--fy), rgba(255, 252, 225, .24) 0, rgba(255, 252, 225, .12) 58%, rgba(255, 252, 225, .05) 76%, rgba(4, 6, 18, .66) 100%); }
+  /* 9 dic · sirenas-sin-helicoptero-9dic (Chucho, 30 nov: «quitar el sticker ese del helicóptero… se ve muy de niño»): el foco de luz sigue; el helicóptero no se dibuja.
+     9 dic · sirenas-arreglos-9dic: la imagen y sus reglas (.heli) se sacaron del todo (antes quedaba un <img> escondido con display:none) */
+  @media (prefers-reduced-motion: reduce) { .on .haz { animation: none; } }
+  /* ================= 25 nov · Ola 3A · estilo «tarjeta» (medidas calcadas de sirenas-v1.png, 941x1672 -> lienzo 1080x1920; k = escala de la escena) ================= */
+  @font-face { font-family: 'SkxG'; src: url(fuentes/Geist-latin.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+  .tj { display: none; }
+  body.tarjeta .tj { display: block; }
+  /* en el estilo nuevo no va nada del viejo: ni haces giratorios, ni bordes, ni barra, ni cartel, ni la mancha gris del foco (.foco) */
+  body.tarjeta .haz, body.tarjeta .borde, body.tarjeta .barra, body.tarjeta #aviso, body.tarjeta #aviso2 { display: none; }
+  /* 9 dic · sirenas-arreglos-9dic (tarjeta 364; Chucho, 5 dic: «un foco suave»): con «Foco de luz» en Tarjeta antes no se dibujaba nada. Ahora es un resplandor cálido y suave que busca por la pantalla y se queda detrás de la tarjeta
+     (la capa #hel va por debajo de #sir). Sin la mancha oscura del foco clásico: el borde se desvanece a transparente. */
+  body.tarjeta .foco { background: radial-gradient(circle var(--fr) at var(--fx) var(--fy), rgba(255, 246, 214, .34) 0, rgba(255, 246, 214, .17) 42%, rgba(255, 246, 214, .06) 70%, rgba(255, 246, 214, 0) 100%); }
+  #sir.sinrayos .rayo { display: none; }
+  /* haces de luz: rojo desde la esquina de arriba a la izquierda, azul desde la de la derecha; se desvanecen antes del centro */
+  .rayo { position: absolute; top: 0; width: 1250px; height: 1250px; pointer-events: none; }
+  .rayo.ri { left: 0; transform-origin: 0 0;
+    background: radial-gradient(circle at 0 0, rgba(255, 30, 56, .62), transparent 14%), conic-gradient(from 160deg at 0 0, transparent 0deg, rgba(255, 20, 50, .2) 3deg, rgba(255, 40, 66, .72) 8deg, rgba(255, 20, 50, .2) 13deg, transparent 17deg);
+    -webkit-mask-image: radial-gradient(circle at 0 0, #000 0, rgba(0,0,0,.8) 22%, rgba(0,0,0,.3) 52%, transparent 78%); mask-image: radial-gradient(circle at 0 0, #000 0, rgba(0,0,0,.8) 22%, rgba(0,0,0,.3) 52%, transparent 78%); }
+  .rayo.rd { right: 0; transform-origin: 100% 0;
+    background: radial-gradient(circle at 100% 0, rgba(40, 110, 255, .66), transparent 14%), conic-gradient(from 183deg at 100% 0, transparent 0deg, rgba(30, 90, 255, .2) 3deg, rgba(44, 112, 255, .74) 8deg, rgba(30, 90, 255, .2) 13deg, transparent 17deg);
+    -webkit-mask-image: radial-gradient(circle at 100% 0, #000 0, rgba(0,0,0,.8) 22%, rgba(0,0,0,.3) 52%, transparent 78%); mask-image: radial-gradient(circle at 100% 0, #000 0, rgba(0,0,0,.8) 22%, rgba(0,0,0,.3) 52%, transparent 78%); }
+  .on .rayo.ri { animation: barre 2.6s ease-in-out infinite alternate, pulso 1s linear infinite; }
+  .on .rayo.rd { animation: barre 2.6s ease-in-out -1.3s infinite alternate-reverse, pulso 1s linear -.5s infinite; }
+  @keyframes barre { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+  @keyframes pulso { 0%, 100% { opacity: 1; } 50% { opacity: .62; } }
+  /* la tarjeta: 971 x 306 (tubo de neón), sobre ella la barra de luces */
+  .tarjeta { position: absolute; left: 50%; top: 0; width: 971px; height: 306px; margin-left: -485.5px; transform-origin: 50% 0;
+    font-family: 'SkxG', 'Segoe UI', system-ui, sans-serif; color: #fff; }
+  .tj-in { position: absolute; inset: 0; opacity: 0; }
+  /* brillo del tubo: violeta a la izquierda y rosa a la derecha, cada uno con un degradé horizontal (sin corte brusco). El envoltorio sobra 70 px para que la máscara no recorte el resplandor */
+  .tj-brillo { position: absolute; inset: -70px; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, #000 18%, transparent 78%); mask-image: linear-gradient(90deg, #000 18%, transparent 78%); }
+  .tj-brillo::before { content: ''; position: absolute; inset: 70px; border-radius: 34px; border: 4px solid rgba(190, 90, 255, .9); box-sizing: border-box;
+    box-shadow: 0 0 14px 1px rgba(176, 70, 255, .75), 0 0 38px 4px rgba(150, 50, 255, .45), inset 0 0 14px rgba(190, 90, 255, .5); }
+  .tj-brillo.rosa { -webkit-mask-image: linear-gradient(90deg, transparent 22%, #000 82%); mask-image: linear-gradient(90deg, transparent 22%, #000 82%); }
+  .tj-brillo.rosa::before { border-color: rgba(255, 70, 205, .95); box-shadow: 0 0 14px 1px rgba(255, 60, 200, .75), 0 0 38px 4px rgba(255, 40, 190, .42), inset 0 0 14px rgba(255, 70, 205, .5); }
+  .tj-tubo { position: absolute; inset: 0; border-radius: 34px; border: 4px solid transparent; box-sizing: border-box;
+    background: linear-gradient(90deg, #9a68ff 0%, #c64fff 42%, #ff48cf 100%) border-box;
+    -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .tj-vidrio { position: absolute; left: 17px; top: 17px; right: 17px; bottom: 17px; border-radius: 20px; overflow: hidden; box-sizing: border-box;
+    border: 2px solid rgba(214, 184, 255, .42);
+    background: radial-gradient(90% 120% at 92% 112%, rgba(205, 40, 190, .62), transparent 62%), radial-gradient(60% 90% at 8% 0%, rgba(120, 70, 220, .38), transparent 70%), linear-gradient(105deg, #2c0b4e, #1d0639 58%, #370c58);
+    box-shadow: inset 0 0 26px rgba(176, 90, 255, .38); }
+  .tj-vidrio::before { content: ''; position: absolute; inset: 7px; border-radius: 14px; border: 1.5px solid rgba(255, 255, 255, .13); }
+  .tj-vidrio::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 46%; background: linear-gradient(180deg, rgba(255, 255, 255, .1), transparent); }
+  .tj-pano { position: absolute; right: 0; top: 0; height: 100%; width: auto; opacity: .85;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
+  .tj-burbuja { position: absolute; left: 52px; top: 51px; width: 214px; height: 214px; border-radius: 50%; box-sizing: border-box; display: grid; place-items: center;
+    border: 2.5px solid rgba(206, 164, 255, .62);
+    background: radial-gradient(circle at 34% 28%, rgba(196, 140, 255, .42), rgba(78, 28, 132, .55) 62%, rgba(40, 10, 80, .6));
+    box-shadow: inset 0 0 22px rgba(190, 120, 255, .45), 0 0 16px rgba(160, 80, 255, .35); }
+  .tj-burbuja img { width: 156px; height: 156px; object-fit: contain; display: block; }
+  .tj-burbuja .est { display: none; font: 800 128px/1 'Segoe UI Symbol', 'SkxG', sans-serif; color: #ffc53d; text-shadow: 0 0 22px rgba(255, 90, 200, .7); }
+  .tj-burbuja.estrella img { display: none; } .tj-burbuja.estrella .est { display: block; }
+  .tj-linea { position: absolute; left: 294px; top: 52px; width: 2px; height: 206px; background: linear-gradient(180deg, transparent, rgba(255, 90, 210, .75) 20%, rgba(255, 90, 210, .75) 80%, transparent); }
+  .tj-etq { position: absolute; left: 326px; top: 37px; font: 700 36px/1 'SkxG', sans-serif; letter-spacing: .55em; white-space: nowrap; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  .tj-nom, .tj-acc { position: absolute; left: 326px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; padding: 0 4px 0 0; }
+  .tj-nom { top: 72px; font: 800 92px/1.12 'SkxG', sans-serif; letter-spacing: -.02em; color: #fff; text-shadow: 0 0 1px rgba(255,255,255,.5), 0 3px 12px rgba(0,0,0,.45); }
+  .tj-acc { top: 171px; font: 800 68px/1.14 'SkxG', sans-serif; letter-spacing: -.015em; color: #ff48c4;
+    background: linear-gradient(180deg, #ff82da, #ff2fa6) text; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  /* destellos de las esquinas (estrella de cuatro puntas) */
+  .tj-chispa { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; background: #fff;
+    clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%); }
+  .tj-chispa.c1 { left: 878px; top: 3px; } .tj-chispa.c2 { left: 81px; top: 301px; width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+  .on .tj-chispa { animation: titila 1.6s ease-in-out infinite alternate; } .on .tj-chispa.c2 { animation-delay: -.8s; }
+  @keyframes titila { from { opacity: .55; } to { opacity: 1; } }
+  /* barra de luces: arriba de la tarjeta, 764 x 59; mitad roja y mitad azul. Lo que parpadea es una capa «encendida» con opacity */
+  .tj-barra { position: absolute; left: 104px; top: -57px; width: 764px; height: 59px; }
+  .tj-bglow { position: absolute; top: 6px; height: 46px; width: 360px; border-radius: 10px; opacity: 0; }
+  .tj-bglow.r { left: 14px; box-shadow: 0 0 34px 8px rgba(255, 24, 52, .8); } .tj-bglow.a { right: 14px; box-shadow: 0 0 34px 8px rgba(36, 104, 255, .85); }
+  .tj-bar { position: absolute; inset: 0; display: flex; gap: 3px; clip-path: polygon(0 100%, 1.2% 18%, 1.7% 6%, 2.4% 1.5%, 3.4% 0, 96.6% 0, 97.6% 1.5%, 98.3% 6%, 98.8% 18%, 100% 100%); }
+  .tj-bar .m { position: relative; flex: 1; overflow: hidden; }
+  .tj-bar .m.r { background: linear-gradient(180deg, #b01a34, #62091a); } .tj-bar .m.a { background: linear-gradient(180deg, #2147c0, #0c2268); }
+  .tj-bar .luz { position: absolute; inset: 0; opacity: 0; }
+  .tj-bar .m.r .luz { background: linear-gradient(180deg, #ff6c7c, #e0152f 55%, #b00c22); } .tj-bar .m.a .luz { background: linear-gradient(180deg, #6ea0ff, #2a62ff 55%, #1744c8); }
+  .tj-bar .luz i { position: absolute; top: 34%; width: 74px; height: 20px; margin-left: -37px; border-radius: 50%; background: radial-gradient(ellipse, #fff 0, #fff 22%, rgba(255,255,255,.35) 55%, transparent 72%); }
+  .tj-bar .m::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,.04) 42%, transparent 60%); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.34); }
+  .on .tj-bar .m.r .luz, .on .tj-bglow.r { animation: luzr 1s linear infinite; } .on .tj-bar .m.a .luz, .on .tj-bglow.a { animation: luzb 1s linear infinite; }
+  @keyframes luzr { 0%, 7% { opacity: 1; } 8%, 15% { opacity: .15; } 16%, 38% { opacity: 1; } 42%, 100% { opacity: 0; } }
+  @keyframes luzb { 0%, 49% { opacity: 0; } 50%, 57% { opacity: 1; } 58%, 65% { opacity: .15; } 66%, 88% { opacity: 1; } 92%, 100% { opacity: 0; } }
+  /* 25 nov · ola 4 · MINIATURA (?vista): la capa de sirenas se ve «encendida» pero QUIETA (sin .on: ninguna animación corre). Rojo prendido y azul a medias */
+  body.congelada #sir, body.congelada .tj-in, body.congelada #aviso { opacity: 1; }
+  body.congelada .lamp-r, body.congelada .lamp-a { animation: none; } body.congelada .lamp-a { opacity: .45; }
+  body.congelada .borde.rojo { opacity: .55; } body.congelada .borde.azul { opacity: .4; } body.congelada .borde.rojo2, body.congelada .borde.azul2 { opacity: 0; }
+  body.congelada .tj-bar .m.r .luz, body.congelada .tj-bglow.r { opacity: 1; } body.congelada .tj-bar .m.a .luz, body.congelada .tj-bglow.a { opacity: .4; }
+  @media (prefers-reduced-motion: reduce) { .on .rayo, .on .tj-chispa, .on .tj-bar .luz, .on .tj-bglow { animation: none; } .tj-bar .m.r .luz, .tj-bglow.r { opacity: 1; } }
+  /* ================= 16 dic 2026 · tarjeta #555 · estilos de PATRULLERO: vidrio (de fábrica), cromo, neon y minimo =================
+     Chucho: «sirena sin regalo ni la burbuja de fondo con patrullas… que tenga bastantes estilos… que la gente pueda personalizarlo».
+     Medidas calcadas de 555-sirenas-patrullero-4-estilos.png (tarjeta 971 x 284; barra de luces 759 x 54 encima, mitad azul | mitad roja). Texto centrado a todo el ancho, sin regalo.
+     Los colores (azul y rojo de las sirenas, nombre y texto) llegan por variables CSS que pone pintarColores() (sin color-mix: el navegador de OBS puede ser viejo).
+     Todo el movimiento es opacity (focos) y solo corre con la capa encendida (.on); en reposo no hay animaciones. */
+  :root { --az: #2f6bff; --az-l: #8fb0ff; --az-d: #122a73; --az-dd: #091540; --azr: 47, 107, 255; --ro: #ff2a3d; --ro-l: #ff8f9a; --ro-d: #731222; --ro-dd: #400914; --ror: 255, 42, 61; --mx: #9a3a9e;
+    --cn: #ffffff; --ct: #ff3fa8; --ct-l: #ff8cc9; }
+  .pt { display: none; position: absolute; left: 50%; top: 0; width: 971px; height: 284px; margin-left: -485.5px; transform-origin: 50% 0; font-family: 'SkxG', 'Segoe UI', system-ui, sans-serif; color: #fff; }
+  body.pat .pt { display: block; }
+  body.pat #tj, body.pat .haz, body.pat .borde, body.pat .barra, body.pat #aviso, body.pat #aviso2 { display: none; }
+  body.pat .tj { display: block; }
+  body.pat .foco { background: radial-gradient(circle var(--fr) at var(--fx) var(--fy), rgba(255, 246, 214, .34) 0, rgba(255, 246, 214, .17) 42%, rgba(255, 246, 214, .06) 70%, rgba(255, 246, 214, 0) 100%); }
+  /* los haces de las esquinas toman el azul y el rojo elegidos */
+  body.pat .rayo.ri { background: radial-gradient(circle at 0 0, rgba(var(--ror), .62), transparent 14%), conic-gradient(from 160deg at 0 0, transparent 0deg, rgba(var(--ror), .2) 3deg, rgba(var(--ror), .72) 8deg, rgba(var(--ror), .2) 13deg, transparent 17deg); }
+  body.pat .rayo.rd { background: radial-gradient(circle at 100% 0, rgba(var(--azr), .66), transparent 14%), conic-gradient(from 183deg at 100% 0, transparent 0deg, rgba(var(--azr), .2) 3deg, rgba(var(--azr), .74) 8deg, rgba(var(--azr), .2) 13deg, transparent 17deg); }
+  .pt-in { position: absolute; inset: 0; opacity: 0; }
+  /* barra de luces */
+  .pt-barra { position: absolute; left: 106px; top: -53px; width: 759px; height: 58px; --cp: polygon(0 100%, 1.2% 34%, 2% 14%, 3.2% 4%, 5.5% 0, 94.5% 0, 96.8% 4%, 98% 14%, 98.8% 34%, 100% 100%); }
+  .pt-rim { position: absolute; inset: 0; clip-path: var(--cp); background: linear-gradient(90deg, var(--az-l), #cfc6ff 50%, var(--ro-l)); }
+  .pt-bar { position: absolute; left: 3px; right: 3px; top: 3px; bottom: 0; display: flex; gap: 2px; clip-path: var(--cp); background: #05060c; }
+  .pt-bar .m { position: relative; flex: 1; overflow: hidden; }
+  .pt-bar .m.a { background: linear-gradient(180deg, var(--az-d), var(--az-dd)); } .pt-bar .m.r { background: linear-gradient(180deg, var(--ro-d), var(--ro-dd)); }
+  .pt-luz { position: absolute; inset: 0; opacity: 0; }
+  .m.a .pt-luz { background: linear-gradient(180deg, var(--az-d), var(--az) 30%, var(--az-l) 58%, var(--az) 80%, var(--az-d)); } .m.r .pt-luz { background: linear-gradient(180deg, var(--ro-d), var(--ro) 30%, var(--ro-l) 58%, var(--ro) 80%, var(--ro-d)); }
+  .pt-luz i { position: absolute; top: 36%; width: 58px; height: 22px; margin-left: -29px; border-radius: 50%; background: radial-gradient(ellipse, #fff 0, #fff 38%, rgba(255, 255, 255, .55) 62%, transparent 80%); box-shadow: 0 0 10px 3px rgba(255, 255, 255, .55); }
+  .m.a .pt-luz i { filter: drop-shadow(0 0 7px var(--az)) drop-shadow(0 0 14px var(--az)); } .m.r .pt-luz i { filter: drop-shadow(0 0 7px var(--ro)) drop-shadow(0 0 14px var(--ro)); }
+  .pt-bar .m::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .02) 34%, transparent 56%); }
+  .pt-bglow { position: absolute; top: 4px; height: 44px; width: 330px; border-radius: 14px; opacity: 0; pointer-events: none; }   /* el resplandor va DESPUÉS de la tarjeta para que se derrame sobre su borde */
+  .pt-bglow.a { left: 26px; box-shadow: 0 0 26px 10px rgba(var(--azr), .75), 0 0 70px 22px rgba(var(--azr), .45); } .pt-bglow.r { right: 26px; box-shadow: 0 0 26px 10px rgba(var(--ror), .75), 0 0 70px 22px rgba(var(--ror), .45); }
+  .on .pt-bar .m.r .pt-luz, .on .pt-bglow.r { animation: luzr 1s linear infinite; } .on .pt-bar .m.a .pt-luz, .on .pt-bglow.a { animation: luzb 1s linear infinite; }
+  /* cuerpo de cada estilo */
+  .pt-sk { position: absolute; inset: 0; display: none; --rad: 30px; }
+  body.e-vidrio .pt-sk.v, body.e-cromo .pt-sk.c, body.e-neon .pt-sk.n, body.e-minimo .pt-sk.m { display: block; }
+  .pt-anillo { position: absolute; inset: 0; border-radius: var(--rad); border: var(--bw, 4px) solid transparent; box-sizing: border-box; background: var(--grad) border-box;
+    -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .pt-gl { position: absolute; inset: -70px; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, #000 14%, transparent 62%); mask-image: linear-gradient(90deg, #000 14%, transparent 62%); }
+  .pt-gl::before { content: ''; position: absolute; inset: 70px; border-radius: var(--rad); box-sizing: border-box; border: 3px solid var(--az); box-shadow: 0 0 12px 1px rgba(var(--azr), .8), 0 0 34px 4px rgba(var(--azr), .45), inset 0 0 14px rgba(var(--azr), .45); }
+  .pt-gl.r { -webkit-mask-image: linear-gradient(90deg, transparent 38%, #000 86%); mask-image: linear-gradient(90deg, transparent 38%, #000 86%); }
+  .pt-gl.r::before { border-color: var(--ro); box-shadow: 0 0 12px 1px rgba(var(--ror), .8), 0 0 34px 4px rgba(var(--ror), .45), inset 0 0 14px rgba(var(--ror), .45); }
+  .pt-cuerpo { position: absolute; overflow: hidden; box-sizing: border-box; }
+  /* 1 · Vidrio: vidrio teñido con reflejo; azul marino a la izquierda que pasa a carmín, con brillo desde los extremos */
+  .pt-sk.v { --grad: linear-gradient(90deg, var(--az-l), var(--az) 24%, var(--mx) 50%, var(--ro) 76%, var(--ro-l)); --bw: 5px; }
+  .pt-sk.v .pt-gl::before { border-width: 4px; }
+  .pt-sk.v .pt-cuerpo { inset: 11px; border-radius: 21px; border: 2px solid rgba(255, 255, 255, .22);
+    background: radial-gradient(34% 70% at 0% 100%, rgba(var(--azr), 1), transparent 75%), radial-gradient(34% 70% at 100% 100%, rgba(var(--ror), 1), transparent 75%), radial-gradient(24% 90% at 0% 40%, rgba(var(--azr), .7), transparent 80%), radial-gradient(24% 90% at 100% 40%, rgba(var(--ror), .75), transparent 80%),
+      linear-gradient(90deg, var(--az-d), var(--az-dd) 24%, #05030d 46%, #0c030a 56%, var(--ro-dd) 78%, var(--ro-d));
+    box-shadow: inset 0 0 26px rgba(255, 255, 255, .08); }
+  .pt-sk.v .pt-anillo.ai { inset: 9px; --rad: 22px; --bw: 3px; opacity: 1; }
+  .pt-sk.v .pt-cuerpo::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 62%; background: radial-gradient(130% 150% at 0% -25%, rgba(255, 255, 255, .42) 0, rgba(255, 255, 255, .16) 52%, transparent 53%), radial-gradient(50% 24px at 50% 0, transparent 0 93%, rgba(255, 255, 255, .38) 96%, transparent 100%); }
+  .pt-sk.v .pt-cuerpo::after { content: ''; position: absolute; inset: 7px; border-radius: 15px; border: 1.5px solid rgba(255, 255, 255, .14); }
+  /* 2 · Cromo: marco de metal cepillado */
+  .pt-metal { position: absolute; inset: 0; border-radius: 30px; background: linear-gradient(180deg, #ffffff 0, #ffffff 3%, #8d93a0 11%, #1c1f26 34%, #f4f6fb 52%, #444955 72%, #bcc1cc 90%, #ffffff 100%); box-shadow: inset 0 2px 0 #fff, 0 0 0 1px rgba(255, 255, 255, .35), 0 4px 14px rgba(0, 0, 0, .6); }
+  .pt-metal::after { content: ''; position: absolute; left: 40px; right: 40px; bottom: 2px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--az-l), #fff 50%, var(--ro-l)); opacity: .55; }
+  .pt-sk.c .pt-cuerpo { inset: 14px; border-radius: 17px;
+    background: radial-gradient(16% 120% at 20% 0%, rgba(var(--azr), .85), transparent 78%), radial-gradient(16% 120% at 80% 0%, rgba(var(--ror), .9), transparent 78%), radial-gradient(34% 110% at 20% 0%, rgba(var(--azr), .28), transparent 75%), radial-gradient(34% 110% at 80% 0%, rgba(var(--ror), .3), transparent 75%), repeating-linear-gradient(90deg, rgba(255, 255, 255, .04) 0 1px, rgba(0, 0, 0, .06) 1px 3px), linear-gradient(180deg, #262a33, #0d0f14 70%, #15171d);
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .85), inset 0 0 24px rgba(0, 0, 0, .7); }
+  /* 3 · Neón: borde de neón de azul a rojo */
+  .pt-sk.n { --rad: 28px; --bw: 5px; --grad: linear-gradient(90deg, var(--az-l), var(--az) 20%, var(--mx) 55%, var(--ro) 80%, var(--ro-l)); }
+  .pt-sk.n .pt-cuerpo { inset: 5px; border-radius: 23px; background: radial-gradient(30% 16% at 13% 63%, rgba(var(--azr), .28), transparent 78%), radial-gradient(30% 16% at 87% 63%, rgba(var(--ror), .3), transparent 78%), linear-gradient(180deg, #070c28, #03051a); }
+  .pt-sk.n .pt-gl::before { border-width: 4px; box-shadow: 0 0 18px 4px rgba(var(--azr), .95), 0 0 60px 14px rgba(var(--azr), .6), inset 0 0 18px rgba(var(--azr), .5); }
+  .pt-sk.n .pt-gl.r::before { box-shadow: 0 0 18px 4px rgba(var(--ror), .95), 0 0 60px 14px rgba(var(--ror), .6), inset 0 0 18px rgba(var(--ror), .5); }
+  /* chispas laterales en cuña: anchas junto al borde y finas hacia adentro */
+  .pt-sk.n .pt-cuerpo::before, .pt-sk.n .pt-cuerpo::after { content: ''; position: absolute; inset: 0; }
+  .pt-sk.n .pt-cuerpo::before { background: conic-gradient(from 262deg at 30% 63%, transparent 0, rgba(var(--azr), .95) 7deg, transparent 14deg); -webkit-mask-image: linear-gradient(90deg, #000, transparent 30%); mask-image: linear-gradient(90deg, #000, transparent 30%); }
+  .pt-sk.n .pt-cuerpo::after { background: conic-gradient(from 82deg at 70% 63%, transparent 0, rgba(var(--ror), .95) 7deg, transparent 14deg); -webkit-mask-image: linear-gradient(270deg, #000, transparent 30%); mask-image: linear-gradient(270deg, #000, transparent 30%); }
+  /* 4 · Mínimo: tarjeta oscura plana con un borde fino en degradé */
+  .pt-sk.m { --rad: 24px; --bw: 4px; --grad: linear-gradient(90deg, var(--az), var(--mx) 50%, var(--ro)); }
+  .pt-sk.m .pt-gl { opacity: .5; }
+  .pt-sk.m .pt-cuerpo { inset: 4px; border-radius: 20px; background: linear-gradient(180deg, #101016, #09090d); }
+  /* texto: el mismo en los 4, centrado y a todo el ancho */
+  .pt-etq, .pt-nom, .pt-acc { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+  .pt-etq { top: 37px; font: 700 36.5px/1 'SkxG', sans-serif; letter-spacing: .55em; padding-left: .55em; color: var(--cn); text-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+  .pt-nom { top: 72px; font: 800 98px/1.12 'SkxG', sans-serif; letter-spacing: -.02em; padding: 0 4px; color: var(--cn); text-shadow: 0 0 1px rgba(255, 255, 255, .4), 0 3px 12px rgba(0, 0, 0, .45); }
+  .pt-acc { top: 172px; font: 800 65px/1.14 'SkxG', sans-serif; letter-spacing: -.015em; padding: 0 4px; color: var(--ct); background: linear-gradient(180deg, var(--ct-l), var(--ct)) text; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  /* miniatura quieta: los dos lados de la barra encendidos (como en el diseño) */
+  body.congelada .pt-in { opacity: 1; } body.congelada .pt-luz, body.congelada .pt-bglow { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .on .pt-luz, .on .pt-bglow { animation: none; } .pt-luz, .pt-bglow { opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="capa" id="sir">
+  <i class="haz" id="haz1"></i><i class="haz b" id="haz2"></i>
+  <i class="borde rojo"></i><i class="borde azul"></i><i class="borde rojo2"></i><i class="borde azul2"></i>
+  <div class="barra" id="barra"><svg viewBox="0 0 380 58" aria-hidden="true">
+    <defs>
+      <linearGradient id="cuerpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f4b"/><stop offset="1" stop-color="#14161c"/></linearGradient>
+      <radialGradient id="lr"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ff3355"/><stop offset="1" stop-color="#ff1a3c" stop-opacity="0"/></radialGradient>
+      <radialGradient id="la"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#3d7bff"/><stop offset="1" stop-color="#2468ff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect x="6" y="14" width="368" height="34" rx="17" fill="url(#cuerpo)" stroke="#000" stroke-opacity=".5"/>
+    <rect x="16" y="20" width="166" height="22" rx="11" fill="#5a0d1a"/><rect x="198" y="20" width="166" height="22" rx="11" fill="#0d1f5a"/>
+    <g class="lamp-r"><rect x="16" y="20" width="166" height="22" rx="11" fill="#ff2a48"/><ellipse cx="99" cy="31" rx="150" ry="46" fill="url(#lr)" opacity=".9"/></g>
+    <g class="lamp-a"><rect x="198" y="20" width="166" height="22" rx="11" fill="#3a78ff"/><ellipse cx="281" cy="31" rx="150" ry="46" fill="url(#la)" opacity=".9"/></g>
+    <rect x="16" y="21" width="348" height="5" rx="2.5" fill="#fff" opacity=".25"/>
+  </svg></div>
+  <div class="aviso" id="aviso"></div>
+  <i class="tj rayo ri" id="rayoI"></i><i class="tj rayo rd" id="rayoD"></i>
+  <div class="tj tarjeta" id="tj"><div class="tj-in" id="tjIn">
+    <div class="tj-barra">
+      <i class="tj-bglow r"></i><i class="tj-bglow a"></i>
+      <div class="tj-bar">
+        <div class="m r"><b class="luz"><i style="left:30%"></i><i style="left:64%"></i><i style="left:88%;opacity:.55"></i></b></div>
+        <div class="m a"><b class="luz"><i style="left:31%"></i><i style="left:70%"></i><i style="left:12%;opacity:.55"></i></b></div>
+      </div>
+    </div>
+    <div class="tj-brillo"></div><div class="tj-brillo rosa"></div><div class="tj-tubo"></div>
+    <div class="tj-vidrio"><img class="tj-pano" src="arte/sirenas-miami.webp" alt=""></div>
+    <div class="tj-burbuja" id="tjBur"><img id="tjImg" alt=""><span class="est">&#9733;</span></div>
+    <i class="tj-linea"></i>
+    <div class="tj-etq">SIRENAS</div><div class="tj-nom" id="tjNom"></div><div class="tj-acc" id="tjAcc"></div>
+    <i class="tj-chispa c1"></i><i class="tj-chispa c2"></i>
+  </div></div>
+  <div class="pt" id="pt"><div class="pt-in" id="ptIn">
+    <div class="pt-barra">
+      <div class="pt-rim"></div>
+      <div class="pt-bar">
+        <div class="m a"><b class="pt-luz"><i style="left:39%"></i><i style="left:72%"></i></b></div>
+        <div class="m r"><b class="pt-luz"><i style="left:28%"></i><i style="left:61%"></i></b></div>
+      </div>
+    </div>
+    <div class="pt-sk v"><div class="pt-gl"></div><div class="pt-gl r"></div><div class="pt-anillo"></div><div class="pt-cuerpo"></div><div class="pt-anillo ai"></div></div>
+    <div class="pt-sk c"><div class="pt-metal"></div><div class="pt-cuerpo"></div></div>
+    <div class="pt-sk n"><div class="pt-gl"></div><div class="pt-gl r"></div><div class="pt-anillo"></div><div class="pt-cuerpo"></div></div>
+    <div class="pt-sk m"><div class="pt-gl"></div><div class="pt-gl r"></div><div class="pt-anillo"></div><div class="pt-cuerpo"></div></div>
+    <div class="pt-barra" style="pointer-events:none"><i class="pt-bglow a"></i><i class="pt-bglow r"></i></div>
+    <div class="pt-etq" id="ptEtq">SIRENAS</div><div class="pt-nom" id="ptNom"></div><div class="pt-acc" id="ptAcc"></div>
+  </div></div>
+</div>
+<div class="capa" id="hel"><div class="foco" id="foco"></div><div class="aviso" id="aviso2"></div></div>
+<script src="_comun.js"></script>
+<script>
+// 9 dic 2026 · tarjeta 402: modo «muestra» para la galería de la app (el overlay se ve en vivo dentro de un iframe). Sin ?muestra en el link este bloque no hace nada y todo queda como siempre.
+// ?muestra=1 = ejemplo de fábrica (lo mismo que la vista de su ficha, SIN leer lo guardado) · ?muestra=guardado = ejemplo + UNA lectura de /config-overlay que pasa por el mismo camino que el postMessage {config}.
+// En muestra: sin sonido, sin motor (nada de EventSource / WebSocket / /eventos), sin bucles de lectura ni de demo. El padre pide un evento con postMessage({ skx: 'ejemplo' }) (o &ejemplo=1 al abrir) y recibe { skx: 'listo' }.
+const SKXM = (() => {
+  const q = new URLSearchParams(location.search), m = q.get('muestra'), on = m === '1' || m === 'guardado';
+  // los parámetros del link; en muestra: se apaga ?demo/?una (no hay bucles), se prende ?vista y ?estilo=X vale también con el nombre que el overlay use (alias)
+  const params = (alias) => { const p = new URLSearchParams(location.search); if (on) { p.delete('demo'); p.delete('una'); p.set('vista', ''); if (alias && q.has('estilo') && !q.has(alias)) p.set(alias, q.get('estilo')); } return p; };
+  const S = { on, guardado: m === 'guardado', ejemplo: q.get('ejemplo') === '1', reducido: false, quieto: false, params, pintado() { }, alEjemplo() { }, leerGuardado() { } };
+  if (!on) return S;
+  S.reducido = S.quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const avisar = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  // menos movimiento: sin bucles y el evento se ve sin animar (CSS a un cuadro; las animate() de JS terminan al nacer)
+  if (S.reducido) {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}';
+    (document.head || document.documentElement).appendChild(st);
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function () { const a = animar.apply(this, arguments); try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { } } return a; };
+  }
+  let lectura = Promise.resolve(), pintando = false, listoPrimero;
+  const primero = new Promise((ok) => { listoPrimero = ok; });
+  // la UNICA lectura de lo guardado (sin setInterval): la respuesta entra como si la hubiera mandado el editor por postMessage {config}
+  S.leerGuardado = (id) => {
+    lectura = fetch('/config-overlay?o=' + encodeURIComponent(id) + '&muestra=1', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null)
+      .then((c) => { if (c && typeof c === 'object') dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin })); }).catch(() => { });
+  };
+  // «listo»: ya pintó el ejemplo (fuentes y lo que se le pase, tope 3 s). Una sola vez.
+  S.pintado = (extra, tope) => {
+    if (pintando) return primero; pintando = true;
+    // el que no reacciona a eventos (no llama a alEjemplo) igual contesta el pedido de ejemplo: otro «listo» a los 1,2 s
+    addEventListener('message', (e) => { if (!S._ej && e.origin === location.origin && e.data && e.data.skx === 'ejemplo') setTimeout(avisar, S.reducido ? 80 : 1200); });
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; setTimeout(() => { avisar(); listoPrimero(); }, 80); };
+    setTimeout(fin, tope || 3000);
+    const cargado = new Promise((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
+    const letras = new Promise((ok) => setTimeout(ok, 60)).then(() => document.fonts ? document.fonts.ready : 0);
+    Promise.all([cargado, lectura, letras].concat(extra || [])).then(fin, fin);
+    return primero;
+  };
+  // un evento de ejemplo solo adentro (nunca pasa por el motor); al terminar su animación, otro «listo»
+  S.alEjemplo = (lanzar, minMs) => {
+    S._ej = true;
+    let n = 0;
+    const hacer = () => {
+      const mi = ++n, t0 = Date.now(); let quietos = 0;
+      try { lanzar(); } catch (e) { console.error(e); }
+      const vigia = setInterval(() => {
+        if (mi !== n) { clearInterval(vigia); return; }
+        let vivas = 0;
+        try { vivas = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity).length; } catch (e) { }
+        quietos = vivas ? 0 : quietos + 1;
+        const dt = Date.now() - t0;
+        // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento: no se espera a que «terminen todas» las animaciones (hay mensajes que se quedan, transiciones encadenadas)
+        if ((dt >= (S.reducido ? 400 : Math.min(5000, Math.max(1200, minMs || 1200))) && quietos >= 3) || dt > 6000) { clearInterval(vigia); avisar(); }
+      }, 250);
+    };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') hacer(); });
+    if (S.ejemplo) primero.then(() => setTimeout(hacer, 200));
+  };
+  return S;
+})();
+</script>
+<script>
+(() => {
+  const P = SKXM.params();   // 9 dic 2026 · tarjeta 402: en muestra suma ?vista y quita ?demo
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const DEMO = P.has('demo'), VISTA = P.has('vista'), ID = P.get('o') || 'sirenas';
+  const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ESTILOS = ['vidrio', 'cromo', 'neon', 'minimo', 'tarjeta', 'clasico'], PATRULLERO = ['vidrio', 'cromo', 'neon', 'minimo'];   // 16 dic 2026 · #555
+  const CFG = { efectoSirenas: P.get('efecto') || 'sirenas', minSirenas: Number(P.get('min')) || 300, conBusqueda: true, avisoSirenas: true, estiloSirenas: ESTILOS.includes(P.get('estilo')) ? P.get('estilo') : 'vidrio',   // 16 dic 2026 · #555: de fábrica 'vidrio' (antes 'tarjeta')
+    colorAzulSirenas: '#2f6bff', colorRojoSirenas: '#ff2a3d', colorNombreSirenas: '#ffffff', colorTextoSirenas: '#ff3fa8', txtEtiquetaSirenas: '', txtFraseSirenas: '', tamSirenas: 'normal' };
+  const ESTILO_URL = ESTILOS.includes(P.get('estilo'));   // el link manda sobre la config
+  const $ = (id) => document.getElementById(id);
+  const vertical = () => innerWidth < innerHeight;
+
+  // 16 dic 2026 · #555: 'tarjeta' = el de antes (con regalo); vidrio/cromo/neon/minimo = patrullero (body.pat + body.e-<estilo>); 'clasico' = sin clases. Los haces de las esquinas y el foco los usan 'tarjeta' y los 4 nuevos
+  const conTarj = () => CFG.estiloSirenas !== 'clasico';
+  const aplicarEstilo = () => { const b = document.body.classList, e = CFG.estiloSirenas; b.toggle('tarjeta', e === 'tarjeta'); b.toggle('pat', PATRULLERO.includes(e)); PATRULLERO.forEach((n) => b.toggle('e-' + n, e === n)); };
+  aplicarEstilo();
+  // colores de las sirenas, del nombre y del texto -> variables CSS (mezclas calculadas aquí: sin color-mix, por el navegador de OBS)
+  const HEX6 = /^#[0-9a-f]{6}$/i;
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
+  const mezcla = (h, o, t) => { const a = rgb(h), b = rgb(o); return 'rgb(' + a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',') + ')'; };
+  function pintarColores() {
+    const r = document.documentElement.style, ok = (h, d) => HEX6.test(h) ? h.toLowerCase() : d;
+    const az = ok(CFG.colorAzulSirenas, '#2f6bff'), ro = ok(CFG.colorRojoSirenas, '#ff2a3d'), cn = ok(CFG.colorNombreSirenas, '#ffffff'), ct = ok(CFG.colorTextoSirenas, '#ff3fa8');
+    r.setProperty('--az', az); r.setProperty('--az-l', mezcla(az, '#ffffff', .5)); r.setProperty('--az-d', mezcla(az, '#000000', .62)); r.setProperty('--az-dd', mezcla(az, '#000000', .82)); r.setProperty('--azr', rgb(az).join(', '));
+    r.setProperty('--ro', ro); r.setProperty('--ro-l', mezcla(ro, '#ffffff', .5)); r.setProperty('--ro-d', mezcla(ro, '#000000', .62)); r.setProperty('--ro-dd', mezcla(ro, '#000000', .82)); r.setProperty('--ror', rgb(ro).join(', '));
+    r.setProperty('--mx', mezcla(az, ro, .5)); r.setProperty('--cn', cn); r.setProperty('--ct', ct); r.setProperty('--ct-l', mezcla(ct, '#ffffff', .42));
+  }
+  pintarColores();
+  try { document.fonts.load("800 92px SkxG"); document.fonts.load("700 36px SkxG"); } catch { }
+  const kPat = (k) => Math.min(k * ({ chico: .8, grande: 1.2 }[CFG.tamSirenas] || 1), innerWidth * .97 / 971);
+  function ubicar() {
+    const k = Math.min(1.4, Math.max(.55, Math.min(innerWidth, innerHeight) / 1080));
+    // 25 nov · estilo tarjeta: la barra de luces arranca al 13,1 % del alto en vertical (252 de 1920) y al 3,5 % en horizontal; la tarjeta cuelga 57 px (x k) debajo
+    const topBarra = vertical() ? innerHeight * .131 : innerHeight * .035;
+    $('tj').style.top = (topBarra + 57 * k) + 'px'; $('tj').style.scale = String(k);
+    // 16 dic 2026 · #555: tarjeta de patrullero (barra de 53 px arriba); tamaño chico/normal/grande, sin pasarse del ancho de la escena
+    const kk = kPat(k); $('pt').style.top = (topBarra + 53 * kk) + 'px'; $('pt').style.scale = String(kk);
+    $('rayoI').style.scale = String(k); $('rayoD').style.scale = String(k);
+    const arriba = vertical() ? innerHeight * .12 : innerHeight * .035;   // zona segura de TikTok en vertical
+    $('barra').style.top = arriba + 'px'; $('barra').style.scale = String(k);
+    $('aviso').style.top = (arriba + 74 * k) + 'px'; $('aviso').style.scale = String(k);
+    $('aviso2').style.top = (arriba + 74 * k) + 'px'; $('aviso2').style.scale = String(k);   // 9 dic · sirenas-arreglos-9dic: sin helicóptero, el cartel del foco va donde va el de las sirenas (antes 215 · k, pensado para que el helicóptero de ~209 px no lo tapara: en Clásico quedaba bajo)
+    ['haz1', 'haz2'].forEach(h => { $(h).style.top = (arriba + 30 * k) + 'px'; });
+  }
+  addEventListener('resize', ubicar); ubicar();
+
+  // ---------- sirenas ----------
+  let finSir = 0;
+  function sirenas(ms, texto) {
+    const c = $('sir');
+    clearTimeout(finSir);
+    if (!c.classList.contains('on')) { c.classList.add('on'); c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, fill: 'forwards' }); }
+    const a = $('aviso');
+    if (texto && CFG.avisoSirenas) {
+      a.textContent = texto;
+      a.animate([{ opacity: 0, transform: 'translateX(-50%) translateY(-14px) scale(.8)' }, { opacity: 1, transform: 'translateX(-50%) scale(1.06)', offset: .6 }, { opacity: 1, transform: 'translateX(-50%)' }],
+        { duration: 520, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'forwards' });
+    } else a.animate([{ opacity: 0 }], { duration: 1, fill: 'forwards' });
+    finSir = setTimeout(() => {
+      c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).onfinish = () => c.classList.remove('on');
+      a.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+    }, ms);
+  }
+
+
+  // ---------- 25 nov · estilo «tarjeta» ----------
+  // Achica la letra (hasta un mínimo) para que entre en `max` px y, si aun así no entra, corta con «…».
+  function ajustar(el, max, base, min) {
+    el.style.maxWidth = ''; el.style.fontSize = base + 'px';
+    el.style.width = 'auto';
+    const w = el.scrollWidth;
+    if (w > max - 10) el.style.fontSize = Math.max(min, base * (max - 10) / w).toFixed(1) + 'px';   // -10: el relleno derecho de la caja
+    el.style.maxWidth = max + 'px';
+  }
+  // 25 nov · ola 4: lo que antes estaba adentro de tarjeta() (texto, regalo y ajuste de letra), sin cambios; ahora también lo usa la miniatura
+  function llenarTarjeta(p) {
+    $('tjNom').textContent = p.grande; $('tjAcc').textContent = p.rosa;
+    const bur = $('tjBur'), im = $('tjImg');
+    bur.classList.toggle('estrella', !!p.estrella);
+    if (!p.estrella && CFG.estiloSirenas === 'tarjeta') {   // 16 dic 2026 · #555: en los de patrullero no hay regalo: no se pide la imagen
+      const f = p.img || 'arte/caja-regalo.webp';   // 9 dic · sirenas-sin-helicoptero-9dic: sin foto del regalo, la caja (antes, con el foco, el helicóptero)
+      im.onerror = () => { im.onerror = null; im.src = 'arte/caja-regalo.webp'; };
+      if (im.getAttribute('src') !== f) im.src = f;
+    }
+    // 16 dic 2026 · #555: el texto del patrullero (centrado, a todo el ancho; etiqueta y frase propias si se escribieron)
+    $('ptNom').textContent = p.grande; $('ptAcc').textContent = (!p.estrella && CFG.txtFraseSirenas) ? CFG.txtFraseSirenas : p.rosa; $('ptEtq').textContent = CFG.txtEtiquetaSirenas || 'SIRENAS';
+    ajustar($('ptEtq'), 900, 36.5, 14); ajustar($('ptNom'), 900, 98, 38); ajustar($('ptAcc'), 900, 65, 28);
+    $('ptEtq').style.top = (37 + (36.5 - parseFloat($('ptEtq').style.fontSize)) * .5) + 'px'; $('ptNom').style.top = (72 + (98 - parseFloat($('ptNom').style.fontSize)) * .5) + 'px'; $('ptAcc').style.top = (172 + (65 - parseFloat($('ptAcc').style.fontSize)) * .5) + 'px';
+    ajustar($('tjNom'), 605, 92, 40); ajustar($('tjAcc'), 605, 68, 34);
+    $('tjNom').style.top = (72 + (92 - parseFloat($('tjNom').style.fontSize)) * .5) + 'px'; $('tjAcc').style.top = (171 + (68 - parseFloat($('tjAcc').style.fontSize)) * .5) + 'px';   // con letra chica, centrada en su renglón
+  }
+  let finTj = 0;
+  function tarjeta(ms, p, rayos) {
+    const c = $('sir'), t = PATRULLERO.includes(CFG.estiloSirenas) ? $('ptIn') : $('tjIn');   // 16 dic 2026 · #555
+    clearTimeout(finTj);
+    c.getAnimations().forEach(a => a.cancel()); $('tjIn').getAnimations().forEach(a => a.cancel()); $('ptIn').getAnimations().forEach(a => a.cancel());
+    c.classList.toggle('sinrayos', !rayos);
+    if (p && CFG.avisoSirenas) {
+      llenarTarjeta(p);
+      t.style.visibility = 'visible';
+      t.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 560, easing: 'cubic-bezier(.2,1,.3,1)', fill: 'forwards' });
+    } else t.style.visibility = 'hidden';
+    c.classList.add('on');
+    c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, fill: 'forwards' });
+    finTj = setTimeout(() => {
+      c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, fill: 'forwards' }).onfinish = () => { c.classList.remove('on'); c.getAnimations().forEach(a => a.cancel()); t.getAnimations().forEach(a => a.cancel()); };
+    }, ms);
+  }
+
+  // ---------- foco del helicóptero ----------
+  let enFoco = false;
+  function foco(texto) {
+    const tj = conTarj();   // 16 dic 2026 · #555: tarjeta y los 4 estilos de patrullero
+    if (enFoco || (QUIETO && !tj)) return; enFoco = true;
+    const c = $('hel'), f = $('foco'), W = innerWidth, H = innerHeight;
+    // 9 dic · sirenas-arreglos-9dic: en Tarjeta el foco es un resplandor suave que termina DETRÁS de la tarjeta (centro de la tarjeta = 210 · k bajo la barra de luces; k igual que ubicar())
+    const ke = Math.min(1.4, Math.max(.55, Math.min(W, H) / 1080)), yT = (vertical() ? H * .131 : H * .035) + (PATRULLERO.includes(CFG.estiloSirenas) ? 195 * kPat(ke) : 210 * ke);
+    const fr0 = tj ? 44 : 26, fr1 = tj ? 36 : 21;   // radio del foco (vmin): el de Tarjeta es más ancho para abrazar la tarjeta
+    f.style.setProperty('--fr', fr0 + 'vmin');
+    const limpiar = () => { enFoco = false; f.style.removeProperty('--fr'); f.style.removeProperty('--fx'); f.style.removeProperty('--fy'); c.style.opacity = ''; };
+    if (QUIETO) {   // «menos movimiento» (solo Tarjeta): el foco queda quieto detrás de la tarjeta, sin recorrido ni latido
+      f.style.setProperty('--fx', '50%'); f.style.setProperty('--fy', (yT / H * 100).toFixed(1) + '%'); c.style.opacity = '1';
+      setTimeout(limpiar, 4200);
+      return;
+    }
+    c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'forwards' });
+    // recorrido: entra por un costado, busca por la pantalla (tres paradas) y termina en el medio (en Tarjeta: detrás de la tarjeta)
+    const pts = [[-.45, -.25], [.3, -.15], [-.2, .2], [.25, .12], [0, tj ? yT / H - .5 : 0]];
+    const kf = pts.map(([x, y], i) => ({ offset: i / (pts.length - 1), '--fx': (50 + x * 100).toFixed(1) + '%', '--fy': (50 + y * 100).toFixed(1) + '%' }));
+    f.animate(kf, { duration: 4200, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
+    // al encontrar: el foco «late» y aparece el cartel
+    setTimeout(() => {
+      f.animate([{ '--fr': fr0 + 'vmin' }, { '--fr': fr1 + 'vmin' }, { '--fr': fr0 + 'vmin' }], { duration: 420, easing: 'ease-out' });
+      if (texto && CFG.avisoSirenas) {
+        const a = $('aviso2'); a.textContent = texto;
+        a.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.8)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)' }], { duration: 420, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'forwards' });
+      }
+    }, 4250);
+    setTimeout(() => {
+      c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }).onfinish = () => { limpiar(); c.getAnimations().forEach(x => x.cancel()); f.getAnimations().forEach(x => x.cancel()); $('aviso2').getAnimations().forEach(x => x.cancel()); };
+    }, 6600);
+  }
+
+  // ---------- disparadores ----------
+  const quien = (u) => String((u && (u.nombre || u.arroba)) || 'Alguien').slice(0, 22);
+  function disparar(intensidad, texto, partes) {
+    despertar();   // 25 nov · ola 4: la miniatura quieta se apaga y funciona como siempre
+    const e = CFG.efectoSirenas;
+    if (conTarj()) {   // 25 nov: la tarjeta (16 dic · #555: y los de patrullero) lleva el texto; el foco (helicóptero) solo pasa volando
+      if (e === 'foco') { tarjeta(6200, partes, false); return foco(null); }
+      tarjeta(intensidad >= 3 ? 6500 : intensidad === 2 ? 5000 : 3800, partes, true);
+      if (e === 'ambos' || intensidad >= 3) setTimeout(() => foco(null), 900);
+      return;
+    }
+    if (e === 'foco') return foco(texto);
+    sirenas(intensidad >= 3 ? 6500 : intensidad === 2 ? 5000 : 3800, texto);
+    if (e === 'ambos' || intensidad >= 3) setTimeout(() => foco(null), 900);   // el cartel ya lo muestran las sirenas
+  }
+  function alEvento(ev) {
+    if (!ev || ev.tipo !== 'regalo') return;
+    const min = Math.max(1, Number(CFG.minSirenas) || 300);
+    // 9 dic · sirenas-arreglos-9dic: «Probar» manda un regalo al azar (Rosa 5, Perfume 20, Corgi 299, León 29.999) y casi nunca llegaba al mínimo: no se veía nada. Un regalo de PRUEBA (usuario.id = 'prueba') cuenta como mínimo el umbral configurado (300 de fábrica).
+    const m = Math.max(Number(ev.monedas) || 0, ev.usuario && ev.usuario.id === 'prueba' ? min : 0);
+    if (m < min) return;
+    const nom = quien(ev.usuario), heli = CFG.efectoSirenas === 'foco', acc = heli ? 'encendió el foco' : 'activó las sirenas';   // 9 dic · sirenas-arreglos-9dic: ahora el foco también se dibuja en Tarjeta, así que dice «encendió el foco» en los dos estilos (con «Los dos» y con Sirenas sigue «activó las sirenas»)
+    disparar(m >= min * 10 ? 3 : m >= min * 3 ? 2 : 1, '¡' + nom + ' ' + acc + '!', { grande: nom, rosa: acc, img: (ev.regalo && ev.regalo.imagen) || '', heli });
+  }
+  try {
+    new BroadcastChannel('skalix-neon').onmessage = (e) => {
+      const d = e.data || {};
+      if (!CFG.conBusqueda || d.tipo !== 'estrellas') return;
+      if (d.n >= 5) disparar(3, '¡PERSECUCIÓN!', { grande: '¡PERSECUCIÓN!', rosa: '★★★★★', estrella: true });
+      else if (d.n >= 3) disparar(1, 'Nivel de búsqueda ' + '★'.repeat(d.n), { grande: 'Nivel de búsqueda', rosa: '★'.repeat(d.n), estrella: true });
+    };
+  } catch { }
+
+  function tomarConfig(c) {
+    const m = c && c[ID]; if (!m || typeof m !== 'object') return;
+    if (typeof m.efectoSirenas === 'string') CFG.efectoSirenas = m.efectoSirenas;
+    if (m.minSirenas != null && isFinite(m.minSirenas)) CFG.minSirenas = Number(m.minSirenas);
+    if (typeof m.conBusqueda === 'boolean') CFG.conBusqueda = m.conBusqueda;
+    if (typeof m.avisoSirenas === 'boolean') CFG.avisoSirenas = m.avisoSirenas;
+    if (!ESTILO_URL && ESTILOS.includes(m.estiloSirenas)) { CFG.estiloSirenas = m.estiloSirenas; aplicarEstilo(); }
+    // 16 dic 2026 · #555: colores, textos (hasta 30, sin <>) y tamaño
+    ['colorAzulSirenas', 'colorRojoSirenas', 'colorNombreSirenas', 'colorTextoSirenas'].forEach((k) => { if (typeof m[k] === 'string' && HEX6.test(m[k])) CFG[k] = m[k]; });
+    ['txtEtiquetaSirenas', 'txtFraseSirenas'].forEach((k) => { if (typeof m[k] === 'string') CFG[k] = m[k].replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); });
+    if (m.tamSirenas === 'chico' || m.tamSirenas === 'grande' || m.tamSirenas === 'normal') CFG.tamSirenas = m.tamSirenas;
+    pintarColores(); ubicar();
+    if (congelada) llenarTarjeta({ grande: 'sofi.plays', rosa: 'activó las sirenas', img: ejemploEvento().regalo.imagen });   // la miniatura quieta se rellena con los textos nuevos
+  }
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.config) tomarConfig(e.data.config);
+    if (e.data.regalo) alEvento(Object.assign({ tipo: 'regalo' }, e.data.regalo));
+    if (e.data.evento) alEvento(e.data.evento);
+    if (e.data.tipo === 'demo') alEvento(ejemploEvento());   // 25 nov · ola 4: la app pide una alerta de ejemplo
+  });
+  // 25 nov · ola 4 · alerta de ejemplo (?demo&una al cargar y postMessage({tipo:'demo'})): regalo real del CDN de TikTok (Fireworks, 1.088 monedas;
+  // siempre por encima del mínimo configurado para que no quede sin disparar)
+  const ejemploEvento = () => ({ tipo: 'regalo', usuario: { nombre: 'sofi.plays' }, cantidad: 1,
+    regalo: { nombre: 'Fireworks', imagen: 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/9494c8a0bc5c03521ef65368e59cc2b8~tplv-obj.png' },
+    monedas: Math.max(1088, (Number(CFG.minSirenas) || 300) * 3) });
+  // 25 nov · ola 4 · MINIATURA (?vista[&estilo=tarjeta|clasico]): carga QUIETA y LLENA: la tarjeta con «sofi.plays · activó las sirenas» y su regalo real
+  // (o, en el clásico, el cartel y la barra de luces), todo encendido pero sin animaciones ni rAF (la capa se ve por CSS con body.congelada,
+  // sin la clase .on que arranca los giros y parpadeos). Se llenan los dos estilos para que cambiar de estilo desde la app no la deje vacía.
+  // Con el primer disparo real o por postMessage se apaga y funciona como siempre; {config} no la despierta.
+  let congelada = false;
+  function despertar() { if (congelada) { congelada = false; document.body.classList.remove('congelada'); } }
+  function vistaLlena() {
+    const poner = () => {
+      llenarTarjeta({ grande: 'sofi.plays', rosa: 'activó las sirenas', img: ejemploEvento().regalo.imagen });
+      $('aviso').textContent = '¡sofi.plays activó las sirenas!';
+      congelada = true; document.body.classList.add('congelada');
+    };
+    // la letra (Geist) se espera como mucho 1,5 s para que el ajuste del nombre se mida con la fuente real
+    Promise.race([Promise.all([document.fonts.load('800 92px SkxG'), document.fonts.load('700 36px SkxG'), document.fonts.load('34px Anton')]), new Promise(r => setTimeout(r, 1500))]).catch(() => { }).then(poner);
+  }
+  if (DEMO && P.has('una')) setTimeout(() => alEvento(ejemploEvento()), 600);   // 25 nov · ola 4: ?demo&una = UNA alerta al cargar (sin repetir)
+  else if (DEMO) {
+    const gente = ['sofi.plays', 'el_tano22', 'mili.costa', 'kira.ttv'];
+    let i = 0;
+    const tirar = () => { alEvento({ tipo: 'regalo', usuario: { nombre: gente[i % 4] }, regalo: { nombre: 'León' }, cantidad: 1, monedas: i % 2 ? 29999 : 500 }); i++; };
+    setTimeout(tirar, 800); setInterval(tirar, 11000);
+  } else if (!VISTA) {
+    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    leer(); setInterval(leer, 5000);
+    conectar({ alEvento });
+  } else vistaLlena();
+  // 9 dic 2026 · tarjeta 402: muestra (galería): ya entra por vistaLlena (quieta y llena, sin red). El ejemplo es la alerta de {tipo:'demo'}.
+  if (SKXM.on) {
+    if (SKXM.guardado) SKXM.leerGuardado(ID);
+    SKXM.alEjemplo(() => alEvento(ejemploEvento()), 7000);
+    SKXM.pintado(new Promise((ok) => setTimeout(ok, 1600)));   // vistaLlena espera la letra hasta 1,5 s
+  }
+})();
+</script>
+</body>
+</html>

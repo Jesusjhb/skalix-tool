@@ -1,0 +1,230 @@
+/* animaciones.css · Skalix Tool · tarjeta 593 · 9 dic 2026
+   Catálogo común de animaciones (entrada, mientras se ve y salida) para los overlays y para el editor:
+   la miniatura del editor y el overlay usan este mismo archivo, así nunca se separan.
+   Calcado de la maqueta «Editor de overlays v2» que Chucho aprobó el 9 dic (mismos ids, curvas y duraciones).
+
+   CÓMO SE USA
+   - Clase .anim-<id> en el elemento. El texto partido (letra por letra, palabra por palabra, onda, onda de color,
+     foco) y el texto del brillo los prepara animaciones-texto.js (SkxAnim.preparar / SkxAnim.correr).
+   - Cargar este archivo DESPUÉS del CSS propio del overlay (si el overlay ya anima ese elemento, gana el último).
+   - Variables (todas opcionales):
+       --anim-vel       velocidad: 0.5 · 0.75 · 1 · 1.5 · 2 (divide las duraciones)
+       --anim-retraso   ms antes de empezar (ej. 300ms)
+       --anim-ease      curva de las entradas y salidas
+       --anim-color     color de la Onda de color (si falta, --acento-clic; si falta, #B144FF)
+       --anim-brillo    color del Brillo (blanco)
+       --anim-blur      tope del desenfoque de Enfocar/Desenfocar (10px)
+   - «Menos movimiento»: clase .anim-menos en un contenedor (o en el mismo elemento), o el sistema con
+     prefers-reduced-motion. Toda entrada pasa a Aparecer, toda salida a Desaparecer y no hay bucles.
+   - body.quieto y body.liviano (ver _comun.js) pausan los bucles, igual que .anim-reposo.
+
+   REGLAS
+   - Solo se anima transform y opacity. Excepciones: Enfocar y Desenfocar (filter, una sola vez, ≤ 500 ms,
+     topado en 10 px) y Brillo (background-position de una capa chica; sobre texto, esa capa lleva un halo fijo
+     con drop-shadow para que se vea también sobre letras blancas). Sin WebGL ni backdrop-filter.
+   - No se usa [class*="anim-"]: ya existe .anim-reposo en los overlays y se le pisaría la duración. */
+
+/* ---------- keyframes (kb-*) ---------- */
+@keyframes kb-aparecer { from{opacity:0} to{opacity:1} }
+@keyframes kb-subir { from{opacity:0;transform:translateY(60%)} to{opacity:1;transform:none} }
+@keyframes kb-bajar { from{opacity:0;transform:translateY(-60%)} to{opacity:1;transform:none} }
+@keyframes kb-desde-izq { from{opacity:0;transform:translateX(-70%)} to{opacity:1;transform:none} }
+@keyframes kb-desde-der { from{opacity:0;transform:translateX(70%)} to{opacity:1;transform:none} }
+@keyframes kb-pop { 0%{opacity:0;transform:scale(.3)} 55%{opacity:1;transform:scale(1.14)} 78%{transform:scale(.95)} 100%{opacity:1;transform:none} }
+@keyframes kb-zoom { from{opacity:0;transform:scale(.6)} to{opacity:1;transform:none} }
+@keyframes kb-voltear { from{opacity:0;transform:perspective(40em) rotateY(-90deg)} to{opacity:1;transform:perspective(40em) rotateY(0)} }
+@keyframes kb-enfocar { from{opacity:0;filter:blur(var(--anim-blur, 10px))} to{opacity:1;filter:none} }
+@keyframes kb-caer { 0%{opacity:0;transform:translateY(-260%)} 45%{opacity:1;transform:translateY(0)} 60%{transform:translateY(-22%)} 75%{transform:translateY(0)} 87%{transform:translateY(-7%)} 100%{opacity:1;transform:none} }
+@keyframes kb-letra { from{opacity:0;transform:translateY(min(.45em, 24px))} to{opacity:1;transform:none} }
+@keyframes kb-maquina { from{opacity:0} to{opacity:1} }
+@keyframes kb-palabra { from{opacity:0;transform:translateY(min(.4em, 24px))} to{opacity:1;transform:none} }
+@keyframes kb-brillo { 0%{background-position:100% 0} 55%,100%{background-position:0 0} }
+@keyframes kb-onda-color { 0%,100%{opacity:0} 30%,50%{opacity:1} }
+@keyframes kb-onda { 0%,60%,100%{transform:none} 30%{transform:translateY(max(-.28em, -14px))} }   /* tope 14 px: en un número de 190 px saltaba 54 px y tapaba el título */
+@keyframes kb-foco { 0%,100%{opacity:.3} 40%,60%{opacity:1} }
+@keyframes kb-latir { 0%,100%{transform:scale(1)} 30%{transform:scale(1.07)} 60%{transform:scale(.99)} }
+@keyframes kb-flotar { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-9%)} }
+@keyframes kb-balanceo { 0%,100%{transform:rotate(-5deg)} 50%{transform:rotate(5deg)} }
+@keyframes kb-girar { to{transform:rotate(360deg)} }
+/* 16 dic 2026 · 593 y 581: entradas con desenfoque y efectos de texto nuevos. Todo CSS (sin requestAnimationFrame ni WebGL). */
+@keyframes kb-letra-borrosa { from{opacity:0;filter:blur(var(--anim-blur, 8px));transform:translateY(min(.12em, 8px))} to{opacity:1;filter:none;transform:none} }
+@keyframes kb-aparecer-desenfoque { from{opacity:0;filter:blur(var(--anim-blur, 14px));transform:scale(1.04)} to{opacity:1;filter:none;transform:none} }
+@keyframes kb-brillo-estrella { 0%{background-position:100% 0} 48%,100%{background-position:0 0} }
+@keyframes kb-estrella { 0%,50%{opacity:0;transform:scale(0) rotate(0deg)} 62%{opacity:1;transform:scale(1.15) rotate(50deg)} 74%{opacity:1;transform:scale(.8) rotate(100deg)} 86%{opacity:.9;transform:scale(1.05) rotate(150deg)} 97%,100%{opacity:0;transform:scale(0) rotate(200deg)} }
+@keyframes kb-fluir { from{background-position:0 0} to{background-position:100% 0} }
+@keyframes kb-aurora { from{background-position:0 0, 0 0} to{background-position:0 100%, 100% 0} }
+@keyframes kb-neon {
+  0%,19%,22%,62%,64%,100% { opacity:1; text-shadow:0 0 .04em #fff, 0 0 .12em var(--nc), 0 0 .3em var(--nc), 0 0 .6em var(--nc), var(--anim-extra, 0 0 0 transparent); }
+  20%,63% { opacity:.6; text-shadow:0 0 .02em #fff, 0 0 .06em var(--nc), 0 0 .12em var(--nc), 0 0 .2em var(--nc), 0 0 0 transparent; }
+  45% { opacity:1; text-shadow:0 0 .05em #fff, 0 0 .16em var(--nc), 0 0 .4em var(--nc), 0 0 .8em var(--nc), var(--anim-extra, 0 0 0 transparent); }
+}
+@keyframes kb-feria {
+  0%,40%,100% { opacity:.35; text-shadow:0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+  8%,22% { opacity:1; text-shadow:0 0 .05em #fff, 0 0 .22em var(--lz), 0 0 .5em var(--lz), var(--anim-extra, 0 0 0 transparent); }
+}
+@keyframes kb-desaparecer { to{opacity:0} }
+@keyframes kb-salir-arriba { to{opacity:0;transform:translateY(-60%)} }
+@keyframes kb-salir-abajo { to{opacity:0;transform:translateY(60%)} }
+@keyframes kb-salir-izq { to{opacity:0;transform:translateX(-70%)} }
+@keyframes kb-salir-der { to{opacity:0;transform:translateX(70%)} }
+@keyframes kb-encoger { to{opacity:0;transform:scale(.4)} }
+@keyframes kb-desenfocar { to{opacity:0;filter:blur(var(--anim-blur, 10px))} }
+
+/* ---------- base común (lista explícita) ---------- */
+:is(.anim-aparecer, .anim-aparecer-desenfoque, .anim-subir, .anim-bajar, .anim-desde-izq, .anim-desde-der, .anim-pop, .anim-zoom, .anim-voltear, .anim-enfocar, .anim-caer,
+    .anim-latir, .anim-flotar, .anim-balanceo, .anim-girar,
+    .anim-desaparecer, .anim-salir-arriba, .anim-salir-abajo, .anim-salir-izq, .anim-salir-der, .anim-encoger, .anim-desenfocar) {
+  animation-duration:calc(var(--anim-dur, 450ms) / var(--anim-vel, 1));
+  animation-delay:var(--anim-retraso, 0ms);
+  animation-timing-function:var(--anim-ease, cubic-bezier(.16,1,.3,1));
+  animation-fill-mode:both;
+}
+/* transform no se aplica a un span «inline»: si el overlay no le dio display, pasa a inline-block (peso 0, gana cualquier regla del overlay) */
+:where(span, b, strong, em, small, label):where(.anim-aparecer-desenfoque, .anim-subir, .anim-bajar, .anim-desde-izq, .anim-desde-der, .anim-pop, .anim-zoom, .anim-voltear, .anim-caer,
+    .anim-latir, .anim-flotar, .anim-balanceo, .anim-girar, .anim-salir-arriba, .anim-salir-abajo, .anim-salir-izq, .anim-salir-der, .anim-encoger) { display:inline-block; }
+
+/* ---------- entradas ---------- */
+.anim-aparecer { --anim-dur:400ms; animation-name:kb-aparecer; }
+.anim-subir { --anim-dur:450ms; animation-name:kb-subir; }
+.anim-bajar { --anim-dur:450ms; animation-name:kb-bajar; }
+.anim-desde-izq { --anim-dur:450ms; animation-name:kb-desde-izq; }
+.anim-desde-der { --anim-dur:450ms; animation-name:kb-desde-der; }
+.anim-pop { --anim-dur:500ms; animation-name:kb-pop; }
+.anim-zoom { --anim-dur:450ms; animation-name:kb-zoom; }
+.anim-voltear { --anim-dur:600ms; animation-name:kb-voltear; }
+.anim-enfocar { --anim-dur:500ms; animation-name:kb-enfocar; }
+.anim-aparecer-desenfoque { --anim-dur:700ms; animation-name:kb-aparecer-desenfoque; }   /* 16 dic (593): «Blur Fade» */
+.anim-caer { --anim-dur:700ms; animation-name:kb-caer; }
+
+/* texto partido por SkxAnim: cada letra (.skx-l) o palabra (.skx-p) lleva --i; las palabras van en .skx-w para no cortarse a la mitad */
+:is(.anim-letra-por-letra, .anim-letra-desenfoque, .anim-luces-feria, .anim-maquina, .anim-onda, .anim-foco, .anim-onda-color) :is(.skx-l, .skx-w),
+.anim-palabra-por-palabra .skx-p { display:inline-block; white-space:pre; }
+.anim-letra-por-letra { --anim-dur:350ms; }
+.anim-letra-por-letra .skx-l { animation:kb-letra calc(var(--anim-dur) / var(--anim-vel, 1)) var(--anim-ease, cubic-bezier(.16,1,.3,1)) both; animation-delay:calc(var(--i) * 35ms / var(--anim-vel, 1) + var(--anim-retraso, 0ms)); }
+.anim-letra-desenfoque { --anim-dur:500ms; }
+.anim-letra-desenfoque .skx-l { animation:kb-letra-borrosa calc(var(--anim-dur) / var(--anim-vel, 1)) var(--anim-ease, cubic-bezier(.16,1,.3,1)) both; animation-delay:calc(var(--i) * 40ms / var(--anim-vel, 1) + var(--anim-retraso, 0ms)); }
+.anim-maquina { --anim-dur:1ms; }
+.anim-maquina .skx-l { animation:kb-maquina 1ms steps(1, start) both; animation-delay:calc(var(--i) * 45ms / var(--anim-vel, 1) + var(--anim-retraso, 0ms)); }
+.anim-palabra-por-palabra { --anim-dur:400ms; }
+.anim-palabra-por-palabra .skx-p { animation:kb-palabra calc(var(--anim-dur) / var(--anim-vel, 1)) var(--anim-ease, cubic-bezier(.16,1,.3,1)) both; animation-delay:calc(var(--i) * 120ms / var(--anim-vel, 1) + var(--anim-retraso, 0ms)); }
+
+/* ---------- mientras se ve (en bucle) ---------- */
+.anim-ninguno { animation-name:none; }
+
+/* Brillo: SIN overflow:hidden (no recorta sombras ni el brillo neón). La capa no sale nunca de la caja:
+   se mueve el degradé por dentro (background-position), no la capa. */
+.anim-brillo { --anim-dur:2400ms; }
+:where(.anim-brillo) { position:relative; } /* peso 0: si el overlay ya lo posiciona (absolute, fixed), queda como está */
+.anim-brillo::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  /* 10 dic 2026 · 581: más fuerte (Chucho: «el brillo casi no se ve sobre colores oscuros»). Antes: hombros .4, centro .75, banda 44-56 %.
+     Ahora: hombros .62, centro .96, banda 41-59 % y una cola tenue a cada lado (.16) que da cuerpo sin volverlo un bloque blanco plano. */
+  background:linear-gradient(105deg, transparent 38%, rgba(255,255,255,.16) 43%, rgba(255,255,255,.62) 47%, var(--anim-brillo, rgba(255,255,255,.96)) 50%, rgba(255,255,255,.62) 53%, rgba(255,255,255,.16) 57%, transparent 62%) 100% 0 / 300% 100% no-repeat;
+  animation:kb-brillo calc(var(--anim-dur) / var(--anim-vel, 1)) linear var(--anim-retraso, 0ms) infinite;
+}
+/* Brillo sobre las letras (texto puro): SkxAnim.preparar(el, 'brillo') guarda el texto en data-skx-brillo.
+   La capa repite el texto con el degradé recortado a las letras: brilla la letra, no un rectángulo. Más fuerte (pedido de Chucho, 581). */
+.anim-brillo[data-skx-brillo]::after {
+  content:attr(data-skx-brillo); padding:inherit; box-sizing:border-box; border-radius:0;
+  color:transparent; -webkit-text-fill-color:transparent; text-shadow:none; -webkit-text-stroke:0;
+  /* 10 dic 2026 · 581: hombros .85 → 1 con una cola tenue (.3) más ancha: la franja de luz pasa de 14 a 22 % del texto y se nota también sobre letras oscuras */
+  background-image:linear-gradient(105deg, transparent 38%, rgba(255,255,255,.3) 42.5%, rgba(255,255,255,1) 47%, var(--anim-brillo, #fff) 50%, rgba(255,255,255,1) 53%, rgba(255,255,255,.3) 57.5%, transparent 62%);
+  -webkit-background-clip:text; background-clip:text;
+  /* halo: sin esto, sobre texto BLANCO (lo más común) el brillo blanco no se ve. Solo dibuja alrededor de lo que brilla. */
+  /* 10 dic 2026 · 581: halo más grande y más opaco (.06em → .09em; .22em → .3em; .7 → .95) */
+  filter:drop-shadow(0 0 .09em var(--anim-brillo, #fff)) drop-shadow(0 0 .3em var(--anim-brillo-halo, rgba(255,255,255,.95)));
+}
+
+.anim-onda-color { --anim-dur:2000ms; }
+.anim-onda-color .skx-l { position:relative; }
+.anim-onda-color .skx-l::after { content:attr(data-c); position:absolute; left:0; top:0; white-space:pre; color:var(--anim-color, var(--acento-clic, #B144FF)); -webkit-text-fill-color:currentColor; opacity:0; animation:kb-onda-color calc(var(--anim-dur) / var(--anim-vel, 1)) ease-in-out infinite; animation-delay:calc(var(--i) * 90ms / var(--anim-vel, 1) + var(--anim-retraso, 0ms)); }
+.anim-onda { --anim-dur:1600ms; }
+.anim-onda .skx-l { animation:kb-onda calc(var(--anim-dur) / var(--anim-vel, 1)) ease-in-out infinite; animation-delay:calc(var(--i) * 80ms / var(--anim-vel, 1) + var(--anim-retraso, 0ms)); }
+.anim-foco { --anim-dur:2800ms; }
+.anim-foco .skx-l { animation:kb-foco calc(var(--anim-dur) / var(--anim-vel, 1)) ease-in-out infinite; animation-delay:calc(var(--i) * 140ms / var(--anim-vel, 1) + var(--anim-retraso, 0ms)); }
+/* ---- 16 dic 2026 · 581: efectos de texto (mientras se ve) ----
+   Brillo con estrella: la franja de luz cruza el texto (más fuerte que «Brillo») y al final destella una estrella de cuatro puntas
+   en el extremo derecho del elemento (::before). Mismo recurso que el Brillo: con texto puro (data-skx-brillo) la luz recorta las letras. */
+.anim-brillo-estrella { --anim-dur:3200ms; }
+:where(.anim-brillo-estrella) { position:relative; }
+.anim-brillo-estrella::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:linear-gradient(105deg, transparent 34%, rgba(255,255,255,.25) 41%, rgba(255,255,255,.8) 46%, var(--anim-brillo, #fff) 50%, rgba(255,255,255,.8) 54%, rgba(255,255,255,.25) 59%, transparent 66%) 100% 0 / 300% 100% no-repeat;
+  animation:kb-brillo-estrella calc(var(--anim-dur) / var(--anim-vel, 1)) linear var(--anim-retraso, 0ms) infinite;
+}
+.anim-brillo-estrella[data-skx-brillo]::after {
+  content:attr(data-skx-brillo); padding:inherit; box-sizing:border-box; border-radius:0;
+  color:transparent; -webkit-text-fill-color:transparent; text-shadow:none; -webkit-text-stroke:0;
+  background-image:linear-gradient(105deg, transparent 34%, rgba(255,255,255,.3) 40%, #fff 46%, var(--anim-brillo, #fff) 50%, #fff 54%, rgba(255,255,255,.3) 60%, transparent 66%);
+  -webkit-background-clip:text; background-clip:text;
+  filter:drop-shadow(0 0 .08em var(--anim-brillo, #fff)) drop-shadow(0 0 .22em var(--anim-brillo, #fff)) drop-shadow(0 0 .45em var(--anim-brillo-halo, rgba(255,255,255,.9)));
+}
+.anim-brillo-estrella::before {
+  content:""; position:absolute; right:-.14em; top:-.3em; width:.7em; height:.7em; pointer-events:none; z-index:1; opacity:0;
+  background:radial-gradient(circle, #fff 0 14%, rgba(255,255,255,0) 46%), linear-gradient(90deg, transparent, var(--anim-brillo, #fff) 50%, transparent) center / 100% 9% no-repeat, linear-gradient(0deg, transparent, var(--anim-brillo, #fff) 50%, transparent) center / 9% 100% no-repeat;
+  filter:drop-shadow(0 0 .1em var(--anim-brillo, #fff));
+  animation:kb-estrella calc(var(--anim-dur) / var(--anim-vel, 1)) ease-out var(--anim-retraso, 0ms) infinite;
+}
+.anim-reforzado.anim-brillo-estrella::after { filter:drop-shadow(0 0 .1em var(--anim-brillo, #fff)) drop-shadow(0 0 .3em var(--anim-brillo, #fff)) drop-shadow(0 0 .7em var(--anim-brillo-halo, rgba(255,255,255,1))); }
+.anim-reforzado.anim-brillo-estrella::before { width:.95em; height:.95em; top:-.42em; filter:drop-shadow(0 0 .15em var(--anim-brillo, #fff)) drop-shadow(0 0 .4em var(--anim-brillo-halo, rgba(255,255,255,.9))); }
+
+/* Arcoíris y Aurora: el color corre DENTRO de las letras (degradé recortado al texto, se mueve solo background-position). Para texto sin fondo propio. */
+.anim-arcoiris { --anim-dur:4000ms; -webkit-text-fill-color:transparent; -webkit-background-clip:text; background-clip:text; background-size:200% 100%; background-repeat:repeat-x;
+  background-image:repeating-linear-gradient(90deg, #ff4d6d 0%, #ffb02e 8.33%, #f4e43a 16.66%, #3ddc84 25%, #2ec8ff 33.33%, #7a5cff 41.66%, #ff4d6d 50%);
+  animation:kb-fluir calc(var(--anim-dur) / var(--anim-vel, 1)) linear var(--anim-retraso, 0ms) infinite; }
+.anim-aurora { --anim-dur:6000ms; -webkit-text-fill-color:transparent; -webkit-background-clip:text; background-clip:text; background-size:100% 200%, 200% 100%; background-repeat:repeat;
+  background-image:repeating-linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.5) 25%, rgba(255,255,255,0) 50%),
+    repeating-linear-gradient(90deg, #5eead4 0%, #34d399 10%, #38bdf8 20%, #818cf8 30%, #c084fc 40%, #5eead4 50%);
+  animation:kb-aurora calc(var(--anim-dur) / var(--anim-vel, 1)) linear var(--anim-retraso, 0ms) infinite; }
+.anim-reforzado:is(.anim-arcoiris, .anim-aurora) { filter:drop-shadow(0 0 .1em rgba(255,255,255,.6)) drop-shadow(0 0 .32em var(--anim-resplandor, rgba(255,255,255,.5))); }
+
+/* Neón: el texto conserva su color; el resplandor usa --anim-color (si falta, el color del propio texto) y titila como un tubo */
+.anim-neon { --anim-dur:2600ms; --nc:var(--anim-color, currentColor); animation:kb-neon calc(var(--anim-dur) / var(--anim-vel, 1)) linear var(--anim-retraso, 0ms) infinite; }
+.anim-reforzado.anim-neon { --anim-extra:0 0 1em var(--nc), 0 0 1.6em var(--nc); }
+
+/* Luces de feria: cada letra (.skx-l, la parte SkxAnim) se enciende como un foco, en secuencia de izquierda a derecha */
+.anim-luces-feria { --anim-dur:2400ms; --lz:var(--anim-color, #ffc247); }
+.anim-luces-feria .skx-l { animation:kb-feria calc(var(--anim-dur) / var(--anim-vel, 1)) ease-in-out infinite; animation-delay:calc(var(--i) * 110ms / var(--anim-vel, 1) + var(--anim-retraso, 0ms)); }
+.anim-reforzado.anim-luces-feria { --anim-extra:0 0 .9em var(--lz), 0 0 1.4em var(--lz); }
+
+.anim-latir { --anim-dur:1200ms; animation-name:kb-latir; animation-iteration-count:infinite; animation-timing-function:ease-in-out; }
+.anim-flotar { --anim-dur:3000ms; animation-name:kb-flotar; animation-iteration-count:infinite; animation-timing-function:ease-in-out; }
+.anim-balanceo { --anim-dur:2400ms; animation-name:kb-balanceo; animation-iteration-count:infinite; animation-timing-function:ease-in-out; transform-origin:50% 12%; }
+.anim-girar { --anim-dur:6000ms; animation-name:kb-girar; animation-iteration-count:infinite; animation-timing-function:linear; }
+
+/* ---------- salidas ---------- */
+.anim-desaparecer { --anim-dur:350ms; animation-name:kb-desaparecer; }
+.anim-salir-arriba { --anim-dur:400ms; animation-name:kb-salir-arriba; }
+.anim-salir-abajo { --anim-dur:400ms; animation-name:kb-salir-abajo; }
+.anim-salir-izq { --anim-dur:400ms; animation-name:kb-salir-izq; }
+.anim-salir-der { --anim-dur:400ms; animation-name:kb-salir-der; }
+.anim-encoger { --anim-dur:350ms; animation-name:kb-encoger; }
+.anim-desenfocar { --anim-dur:400ms; animation-name:kb-desenfocar; }
+
+/* ---------- «Menos movimiento» (.anim-menos en un contenedor o en el mismo elemento) ---------- */
+:where(.anim-menos, .anim-menos *):is(.anim-aparecer-desenfoque, .anim-letra-desenfoque, .anim-subir, .anim-bajar, .anim-desde-izq, .anim-desde-der, .anim-pop, .anim-zoom, .anim-voltear, .anim-enfocar, .anim-caer, .anim-letra-por-letra, .anim-maquina, .anim-palabra-por-palabra) {
+  animation-name:kb-aparecer; --anim-dur:400ms; animation-duration:calc(400ms / var(--anim-vel, 1)); animation-delay:var(--anim-retraso, 0ms); animation-timing-function:var(--anim-ease, cubic-bezier(.16,1,.3,1)); animation-fill-mode:both;
+}
+:where(.anim-menos, .anim-menos *):is(.anim-salir-arriba, .anim-salir-abajo, .anim-salir-izq, .anim-salir-der, .anim-encoger, .anim-desenfocar) { animation-name:kb-desaparecer; --anim-dur:350ms; }
+:where(.anim-menos, .anim-menos *):is(.anim-brillo, .anim-brillo-estrella, .anim-arcoiris, .anim-aurora, .anim-neon, .anim-onda-color, .anim-onda, .anim-foco, .anim-latir, .anim-flotar, .anim-balanceo, .anim-girar) { animation:none; }
+:where(.anim-menos, .anim-menos *):is(.anim-brillo, .anim-brillo-estrella, .anim-onda-color)::after, :where(.anim-menos, .anim-menos *):is(.anim-brillo-estrella)::before, .anim-menos .anim-onda-color .skx-l::after, .anim-menos.anim-onda-color .skx-l::after { animation:none; display:none; }
+.anim-menos :is(.skx-l, .skx-p) { animation:none !important; opacity:1; transform:none; text-shadow:none; }
+/* 16 dic (581): Arcoíris y Aurora pintan con el degradé estático: con menos movimiento el texto vuelve a su color */
+:where(.anim-menos, .anim-menos *):is(.anim-arcoiris, .anim-aurora) { background-image:none !important; -webkit-text-fill-color:currentColor !important; filter:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  :is(.anim-aparecer-desenfoque, .anim-letra-desenfoque, .anim-subir, .anim-bajar, .anim-desde-izq, .anim-desde-der, .anim-pop, .anim-zoom, .anim-voltear, .anim-enfocar, .anim-caer, .anim-letra-por-letra, .anim-maquina, .anim-palabra-por-palabra) {
+    animation-name:kb-aparecer; --anim-dur:400ms; animation-duration:calc(400ms / var(--anim-vel, 1)); animation-delay:var(--anim-retraso, 0ms); animation-timing-function:var(--anim-ease, cubic-bezier(.16,1,.3,1)); animation-fill-mode:both;
+  }
+  :is(.anim-salir-arriba, .anim-salir-abajo, .anim-salir-izq, .anim-salir-der, .anim-encoger, .anim-desenfocar) { animation-name:kb-desaparecer; --anim-dur:350ms; }
+  :is(.anim-brillo, .anim-brillo-estrella, .anim-arcoiris, .anim-aurora, .anim-neon, .anim-onda-color, .anim-onda, .anim-foco, .anim-latir, .anim-flotar, .anim-balanceo, .anim-girar) { animation:none; }
+  :is(.anim-brillo, .anim-brillo-estrella, .anim-onda-color)::after, .anim-brillo-estrella::before, .anim-onda-color .skx-l::after { animation:none; display:none; }
+  :is(.skx-l, .skx-p) { animation:none !important; opacity:1; transform:none; text-shadow:none; }
+  :is(.anim-arcoiris, .anim-aurora) { background-image:none !important; -webkit-text-fill-color:currentColor !important; filter:none !important; }
+}
+
+/* ---------- body.quieto / body.liviano: los bucles quedan en pausa (como .anim-reposo) ---------- */
+:is(body.quieto, body.liviano) :is(.anim-brillo, .anim-arcoiris, .anim-aurora, .anim-neon, .anim-latir, .anim-flotar, .anim-balanceo, .anim-girar),
+:is(body.quieto, body.liviano) :is(.anim-brillo, .anim-brillo-estrella)::after, :is(body.quieto, body.liviano) .anim-brillo-estrella::before,
+:is(body.quieto, body.liviano) .anim-luces-feria .skx-l,
+:is(body.quieto, body.liviano) :is(.anim-onda, .anim-foco, .anim-onda-color) .skx-l,
+:is(body.quieto, body.liviano) .anim-onda-color .skx-l::after { animation-play-state:paused !important; }

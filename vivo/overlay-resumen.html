@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// 9 dic 2026 · tarjeta 527: en la web (skalix.com.ar / tool.skalix.com.ar) /config-overlay no existe (solo la app local lo responde) y cada overlay lo pedía cada 5 s
+// para recibir 404: ~2.600 pedidos en 3 h y media contra el cupo de Vercel. Este envoltorio de fetch va PRIMERO en el <head> y solo mira /config-overlay:
+// si la respuesta es 404 o no es JSON, se calla 5 min y devuelve de inmediato un 404 vacío (lo mismo que el código ya recibía). Un error de red no pausa.
+(function () {
+  try {
+    var orig = window.fetch;
+    if (typeof orig !== 'function' || window.__skxPausaCfg) return;
+    window.__skxPausaCfg = 1;
+    var hasta = 0;
+    var esCfg = function (u) { try { return /\/config-overlay$/.test(new URL((u && typeof u === 'object' && u.url) ? u.url : String(u), location.href).pathname); } catch (e) { return false; } };
+    window.fetch = function (u) {
+      if (!esCfg(u)) return orig.apply(window, arguments);
+      if (Date.now() < hasta) return Promise.resolve(new Response('', { status: 404 }));
+      return orig.apply(window, arguments).then(function (r) {
+        try { if (r.status === 404 || !/json/i.test(r.headers.get('content-type') || '')) hasta = Date.now() + 300000; } catch (e) { }
+        return r;
+      });
+    };
+  } catch (e) { }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skalix · Resumen del directo</title>
+<!-- 25 nov 2026 · Resumen del directo (Chucho aprobó resumen-directo-v1.png): pantalla de cierre 1920 × 1080 con «¡Gracias por el directo!», el podio del top 3
+     (el 1 en dorado, al centro y más alto) y 3 tarjetas: seguidores nuevos, vistas y duración. Paisaje Miami de fondo (arte/resumen-fondo.webp, sin textos).
+     Medidas: todo se dibuja en píxeles de la imagen aprobada (1672 × 941) dentro de un escenario que se escala a la ventana (transform); así el calco se verifica
+     superponiendo la captura. Entrada al abrir: título, podio y tarjetas en cascada (~0,9 s, transform/opacity) y después queda quieto.
+     Datos: GET /resumen-directo → { top:[{nombre, foto, monedas}] (hasta 3), seguidoresNuevos, vistas, likes, monedas, duracionMin, fecha } del último directo terminado,
+       o { vacio:true } (→ «Todavía no hay datos de este directo»). Foto https o null (null → iniciales). Se recarga cada 30 s y al llegar { tipo:'resumen' } por
+       EventSource('/acciones/eventos?avisos=1') (⛔ nunca sin ?avisos=1). Si el servidor no está, no se muestra ningún error: queda lo último que había.
+     Dos formas de recibir los datos: LOCAL (GET + config cada 5 s, como los demás overlays) y ONLINE (app online / o.html): postMessage {resumen: datos} y {config: {...}}.
+       Con ?vista no se pide nada a la red (solo postMessage). Si llega un {resumen} en cualquier modo, se deja de pedir por GET.
+     PIELES (pieles.css, mismo directorio): ?piel= o config `piel` = skalix (neutra, de fábrica; fondo oscuro con resplandor, sin paisaje) | ciudad (la Miami de siempre: arte/resumen-fondo.webp)
+       | battle | bloques | shooter (fondo = var(--p-arte), img/pieles/<id>.webp, 1536×1024: cover a pantalla completa + velo oscuro; mientras no exista queda el fondo oscuro con luz de su acento).
+       Cambian fondo y colores, nunca el diseño ni las medidas. Plata y bronce del 2.º y 3.º son metales fijos.
+     Ajustes (config-overlays.js → 'resumen'): piel · tituloResumen (de fábrica «¡Gracias por el directo!»; vacío = sin título) · subResumen (de fábrica «Nos vemos en el próximo directo»;
+       vacío = sin subtítulo; se muestra en mayúsculas).
+     URL: ?piel= · ?demo (3 personas ficticias, 34 seguidores, 1.240 vistas, 3 h 12 min; sin red) · ?vista (quieto, sin entrada; con datos demo hasta que llegue un postMessage) · ?fondo=verde.
+     Números con punto de miles y siempre completos (si no entran, la letra se achica). Nombres largos: letra más chica y después «…».
+     Rendimiento: _comun.js (opcional) da SKX.liviano / SKX.oculto; en liviano / reduced-motion no hay entrada (aparece todo quieto). Sin filtros animados.
+     Letra: Poppins local 800/600 (fuentes/poppins-*.woff2). Nada de Google Fonts. -->
+<link rel="stylesheet" href="pieles.css">
+<style>
+  /* 25 nov · PIELES: los colores salen de los tokens --p-* de pieles.css (skalix | ciudad | battle | bloques | shooter). Esta copia mínima es la piel skalix:
+     si pieles.css no está, el overlay se ve neutro. Una piel cambia fondo y colores, nunca el diseño ni las medidas. Sin mezcla nativa de colores (el CEF de OBS es viejo).
+     Plata y bronce del podio (2.º y 3.º) son metales fijos: no dependen de la piel. */
+  :root { --p-acento: #9500ff; --p-acento-rgb: 149, 0, 255; --p-acento-claro: #c08cff; --p-acento-osc: #5a00a0; --p-acento-2: #b144ff; --p-acento-2-rgb: 177, 68, 255;
+    --p-panel-1: #1a1328; --p-panel-2: #0b0814; --p-panel-rgb: 21, 18, 31; --p-fila: rgba(255, 255, 255, .05); --p-borde: #9500ff; --p-borde-rgb: 149, 0, 255;
+    --p-texto: #ffffff; --p-texto-2: rgba(255, 255, 255, .72); --p-oro: #ffc53d; --p-oro-claro: #ffe08a; --p-oro-rgb: 255, 197, 61;
+    --p-arte: none; --p-arte-opacidad: 0; --p-resplandor: radial-gradient(120% 90% at 85% 0%, rgba(149, 0, 255, .32), transparent 60%); }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fuentes/poppins-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: var(--p-panel-2); overflow: hidden; }
+  body.verde { background: #00b140; }
+  body { font-family: "Poppins", "Segoe UI", system-ui, sans-serif; color: var(--p-texto); }
+  #esc { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; overflow: hidden; pointer-events: none; }
+  /* Fondo: skalix = oscuro con los tokens del panel + resplandor, SIN paisaje. battle / bloques / shooter = var(--p-arte) a pantalla completa (cover) con un velo oscuro
+     para que el texto se lea; mientras el arte no exista queda el fondo oscuro con luz de su acento. ciudad = el arte de siempre (arte/resumen-fondo.webp). */
+  #esc .fondo { position: absolute; inset: 0; width: 100%; height: 100%;
+    background-image: radial-gradient(90% 70% at 85% 0%, rgba(var(--p-acento-rgb), .3), transparent 60%), radial-gradient(80% 60% at 8% 100%, rgba(var(--p-acento-2-rgb), .2), transparent 60%),
+      var(--p-resplandor), linear-gradient(rgba(var(--p-panel-rgb), .5), rgba(var(--p-panel-rgb), .7)), var(--p-arte), linear-gradient(180deg, var(--p-panel-1) 0%, var(--p-panel-2) 100%);
+    background-size: auto, auto, auto, auto, cover, auto; background-position: 0 0, 0 0, 0 0, 0 0, center, 0 0; background-repeat: no-repeat; }
+  html[data-piel="ciudad"] #esc .fondo { background: url("arte/resumen-fondo.webp") center / 100% 100% no-repeat; }
+  #esc .sombra { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 38%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .42) 100%); }
+  .grp { position: absolute; }
+  .grp > *, #esc > .t { position: absolute; box-sizing: border-box; }
+  .t { white-space: nowrap; line-height: 1; font-family: "Poppins", sans-serif; }
+  .t span { display: inline-block; }
+  .c { text-align: center; } .l { text-align: left; }
+
+  .titulo { font-weight: 800; color: var(--p-texto); text-shadow: 0 0 22px rgba(var(--p-acento-2-rgb), .55), 0 4px 14px rgba(0, 0, 0, .5); }
+  .sub { font-weight: 600; text-transform: uppercase; color: var(--p-texto-2); text-shadow: 0 0 10px rgba(var(--p-acento-2-rgb), .7), 0 2px 6px rgba(0, 0, 0, .55); }
+  .raya { position: absolute; height: 2px; border-radius: 1px; box-shadow: 0 0 8px rgba(var(--p-acento-rgb), .9); }
+
+  /* losas del podio: vidrio con esquinas biseladas, borde de neón y labio claro arriba */
+  .halo { border-radius: 16px; box-shadow: 0 0 34px 2px rgba(var(--p-acento-2-rgb), .45), 0 0 80px 6px rgba(var(--p-acento-rgb), .18); }
+  .halo.oro { box-shadow: 0 0 36px 4px rgba(var(--p-oro-rgb), .5), 0 0 90px 8px rgba(var(--p-oro-rgb), .2); }
+  .losa { --c: 26px; clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, 0 100%, 0 var(--c));
+    background: linear-gradient(180deg, var(--p-acento-claro), var(--p-acento-2) 40%, var(--p-acento)); }
+  .losa.oro { background: linear-gradient(180deg, var(--p-oro-claro), var(--p-oro) 40%, var(--p-oro)); }
+  .losa .in { position: absolute; inset: 3px; clip-path: polygon(calc(var(--c) - 2px) 0, calc(100% - var(--c) + 2px) 0, 100% calc(var(--c) - 2px), 100% 100%, 0 100%, 0 calc(var(--c) - 2px));
+    background: linear-gradient(180deg, var(--p-panel-1) 0%, var(--p-panel-2) 100%); }
+  .losa .in::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 30%; background: linear-gradient(180deg, rgba(var(--p-acento-2-rgb), .32), rgba(var(--p-acento-2-rgb), 0)); }
+  .losa.oro .in::before { background: linear-gradient(180deg, rgba(var(--p-oro-rgb), .34), rgba(var(--p-oro-rgb), 0)); }
+  .losa .in::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: linear-gradient(0deg, rgba(var(--p-acento-rgb), .28), rgba(var(--p-acento-rgb), 0)); }
+  .losa.oro .in::after { background: linear-gradient(0deg, rgba(var(--p-oro-rgb), .3), rgba(var(--p-oro-rgb), 0)); }
+  .refl { border-radius: 50%; background: radial-gradient(ellipse at 50% 0, rgba(var(--p-acento-rgb), .38), rgba(var(--p-acento-rgb), 0) 70%); }
+  .refl.oro { background: radial-gradient(ellipse at 50% 0, rgba(var(--p-oro-rgb), .4), rgba(var(--p-oro-rgb), 0) 70%); }
+
+  /* foto redonda con aro */
+  .foto { border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 40% 30%, var(--p-acento-osc), var(--p-panel-2)); border: 5px solid var(--p-acento-claro); box-shadow: 0 0 22px rgba(var(--p-acento-2-rgb), .6), inset 0 0 0 2px rgba(255, 255, 255, .35); }
+  .foto.oro { border: 6px solid var(--p-oro); box-shadow: 0 0 30px rgba(var(--p-oro-rgb), .75), inset 0 0 0 2px rgba(255, 255, 255, .5); }
+  .foto.bronce { border-color: #f0b090; box-shadow: 0 0 22px rgba(240, 150, 110, .55), inset 0 0 0 2px rgba(255, 255, 255, .3); }
+  .foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .foto .ini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--p-texto); }
+
+  .num { font-weight: 800; text-align: center; background: linear-gradient(180deg, #fff 0%, #d9d6f2 45%, #8f93b8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+  .num.p1 { background-image: linear-gradient(180deg, var(--p-oro-claro) 0%, var(--p-oro) 55%, var(--p-oro) 100%); }
+  .num.p3 { background-image: linear-gradient(180deg, #ffd9b8 0%, #e89a6a 50%, #b56436 100%); }
+  .nom { font-weight: 600; color: var(--p-texto); text-shadow: 0 2px 8px rgba(0, 0, 0, .55); }
+  .moneda { border-radius: 50%; background: radial-gradient(circle at 36% 30%, var(--p-oro-claro) 0, var(--p-oro) 55%, var(--p-oro) 100%);
+    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .28), inset -4px -4px 7px rgba(0, 0, 0, .3), 0 2px 6px rgba(0, 0, 0, .55); }
+  .rosa { font-weight: 800; background: linear-gradient(180deg, var(--p-acento-claro) 0%, var(--p-acento) 55%, var(--p-acento) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(var(--p-acento-rgb), .45)); }
+
+  /* tarjetas */
+  .tarj { --c: 24px; clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+    background: linear-gradient(135deg, var(--p-acento-claro), var(--p-acento-2) 45%, var(--p-acento)); }
+  .tarj .in { position: absolute; inset: 3px; clip-path: polygon(calc(var(--c) - 2px) 0, calc(100% - var(--c) + 2px) 0, 100% calc(var(--c) - 2px), 100% calc(100% - var(--c) + 2px), calc(100% - var(--c) + 2px) 100%, calc(var(--c) - 2px) 100%, 0 calc(100% - var(--c) + 2px), 0 calc(var(--c) - 2px));
+    background: linear-gradient(180deg, var(--p-panel-1) 0%, var(--p-panel-2) 60%, var(--p-panel-1) 100%); }
+  .tarj .in::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 36%; background: linear-gradient(180deg, rgba(var(--p-acento-2-rgb), .22), rgba(var(--p-acento-2-rgb), 0)); }
+  .tarj .in::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(0deg, rgba(var(--p-acento-rgb), .2), rgba(var(--p-acento-rgb), 0)); }
+  .ico { filter: drop-shadow(0 0 7px rgba(var(--p-acento-rgb), .55)); }
+  .ico svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--p-acento); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .sepv { width: 2px; background: linear-gradient(180deg, rgba(var(--p-acento-rgb), .3), var(--p-acento) 25%, var(--p-acento) 75%, rgba(var(--p-acento-rgb), .3)); box-shadow: 0 0 6px rgba(var(--p-acento-rgb), .8); }
+  .lab { font-weight: 600; text-transform: uppercase; color: var(--p-texto); }
+  .val { font-weight: 800; }
+
+  .vacio-card { --c: 30px; }
+  .vacio-t { font-weight: 600; color: var(--p-texto); text-align: center; text-shadow: 0 2px 10px rgba(0, 0, 0, .55); }
+
+  /* entrada (solo transform/opacity) */
+  .entra { animation: entra .42s cubic-bezier(.2, .8, .25, 1) both; animation-delay: var(--d, 0s); }
+  @keyframes entra { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+  body.oculto .entra { animation-play-state: paused; }
+</style>
+</head>
+<body>
+<div id="esc"></div>
+<script>
+(function () {
+  'use strict';
+  const ID = 'resumen';
+  const P = new URLSearchParams(location.search);
+  // 9 dic 2026 · tarjeta 402 · modo «muestra» (la galería de la app abre cada overlay en un iframe). ?muestra=1 = el ejemplo de ?vista sin leer lo guardado; ?muestra=guardado = ese ejemplo con /config-overlay leído UNA sola vez.
+  // En los dos: sin sonido, sin conectarse al motor (SSE/WebSocket) y sin bucles. postMessage {skx:'ejemplo'} (mismo origen) dispara UN evento de ejemplo adentro; se avisa {skx:'listo'} al pintar y al terminar cada uno. Sin ?muestra no cambia nada.
+  const SKX_MU = new URLSearchParams(location.search).get('muestra') || '';
+  const SKX_QUIETO = !!SKX_MU && !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;   // «menos movimiento»: el ejemplo queda quieto y el evento sin animación
+  const skxListo = () => { try { if (parent !== window) parent.postMessage({ skx: 'listo' }, location.origin); } catch (e) { } };
+  function skxMuestra(o) {   // o = { guardado: [id, aplicar(config)], pintar: fn, ejemplo: fn(fin), conFin: true si ejemplo llama a fin() al terminar, ms: lo que dura su animación }
+    if (!SKX_MU) return;
+    if (SKX_QUIETO) document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; transition-delay: 0s !important; }</style>');
+    // el segundo «listo» llega siempre entre 1,2 y 6 s después del evento (con «menos movimiento»: enseguida): o.ms es la duración propia de cada overlay y, con conFin, el overlay avisa antes por fin(); nunca se espera a que «termine todo» (hay mensajes que se quedan, transiciones encadenadas, cintas)
+    const ev = () => { let ya = 0; const t0 = Date.now(); const fin = () => { if (!ya) { ya = 1; setTimeout(skxListo, SKX_QUIETO ? 0 : Math.max(0, 1200 - (Date.now() - t0))); } }; try { o.ejemplo && o.ejemplo(fin); } catch (e) { } setTimeout(fin, SKX_QUIETO ? 80 : Math.min(6000, Math.max(1200, o.conFin ? 6000 : (o.ms || 900)))); };
+    addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.skx === 'ejemplo') ev(); });
+    let abierto = 0;
+    const abrir = () => {
+      if (abierto) return; abierto = 1;
+      try { o.pintar && o.pintar(); if (new URLSearchParams(location.search).get('ejemplo') === '1' && o.ejemplo) o.ejemplo(() => { }); } catch (e) { }
+      let ya = 0; const ir = () => { if (!ya) { ya = 1; requestAnimationFrame(() => requestAnimationFrame(skxListo)); } };
+      setTimeout(ir, 3000);   // tope: 3 s
+      Promise.all([document.fonts ? document.fonts.ready : 0].concat([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; })))).then(ir, ir);
+    };
+    if (SKX_MU === 'guardado' && o.guardado) {
+      setTimeout(abrir, 3000);
+      fetch('/config-overlay?o=' + o.guardado[0] + '&muestra=1', { cache: 'no-store' }).then((r) => r.json()).then((c) => { try { o.guardado[1](c); } catch (e) { } }).catch(() => { }).then(abrir);
+    } else abrir();
+  }
+  const DEMO = P.has('demo') && !SKX_MU, VISTA = P.has('vista') || !!SKX_MU;   // 9 dic 2026 · tarjeta 402: ?muestra = el ejemplo de ?vista
+  if (P.get('fondo') === 'verde') document.body.classList.add('verde');
+  const liviano = () => (typeof SKX !== 'undefined' ? SKX.liviano : (P.get('liviano') === '1'));
+  const sinMov = matchMedia('(prefers-reduced-motion: reduce)');
+  const esc = document.getElementById('esc');
+
+  const CFG = { tituloResumen: '¡Gracias por el directo!', subResumen: 'Nos vemos en el próximo directo', piel: 'skalix' };
+  // 25 nov · PIELES: ?piel= manda; si no, la clave `piel` de la config (también por postMessage {config}); si tampoco, skalix. Va en <html data-piel>.
+  const PIELES = ['skalix', 'ciudad', 'battle', 'bloques', 'shooter'];
+  const aplicarPiel = () => { const u = P.get('piel'); const v = PIELES.includes(u) ? u : (PIELES.includes(CFG.piel) ? CFG.piel : 'skalix'); if (document.documentElement.getAttribute('data-piel') !== v) document.documentElement.setAttribute('data-piel', v); };
+  aplicarPiel();
+  const DEMO_DATOS = { top: [
+    { nombre: 'sofi.plays', foto: 'arte/persona-1.webp', monedas: 12450 },
+    { nombre: 'el_tano22', foto: 'arte/persona-2.webp', monedas: 8300 },
+    { nombre: 'mili.costa', foto: 'arte/persona-3.webp', monedas: 5120 } ],
+    seguidoresNuevos: 34, vistas: 1240, likes: 0, monedas: 25870, duracionMin: 192, fecha: 0 };
+  let datos = null, pintado = '', recibido = false, tGet = 0, yaEntro = false;
+
+  const miles = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const duracion = (m) => { m = Math.max(0, Math.round(Number(m) || 0)); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? h + ' h ' + r + ' min' : h + ' h') : r + ' min'; };
+  const limpio = (t, n) => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, n).trim();
+  const fotoOk = (f) => (typeof f === 'string' && /^(https:\/\/|arte\/)/.test(f) ? f : '');
+  const iniciales = (n) => { const l = String(n || '').replace(/[^\p{L}\p{N} ._-]/gu, '').split(/[ ._-]+/).filter(Boolean); return ((l[0] || '?')[0] + (l.length > 1 ? l[1][0] : (l[0] || '')[1] || '')).toUpperCase(); };
+
+  // ---- construcción (todo en px de la imagen) ----
+  let cur = null, GX = 0, GY = 0, nGrupo = 0;
+  const div = (cls) => { const e = document.createElement('div'); e.className = cls; return e; };
+  function grupo(x, y, w, h, cls) {
+    const g = div('grp ' + (cls || '')); g.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px';
+    g.style.setProperty('--d', (nGrupo++ * 0.08 + 0.04).toFixed(2) + 's');   // cascada: 80 ms entre grupos
+    esc.appendChild(g); cur = g; GX = x; GY = y; return g;
+  }
+  function pon(e, x, y, w, h) { e.style.left = (x - GX) + 'px'; e.style.top = (y - GY) + 'px'; if (w != null) e.style.width = w + 'px'; if (h != null) e.style.height = h + 'px'; cur.appendChild(e); return e; }
+  // texto: «base» = línea base; «cx» = centro (alin c) o borde izquierdo (alin l); «max» = ancho disponible
+  function txt(cls, t, cx, base, fs, max, o) {
+    o = o || {};
+    const e = div('t ' + (o.l ? 'l' : 'c')); const sp = document.createElement('span'); sp.className = cls; sp.textContent = t; e.appendChild(sp);
+    e.style.fontSize = fs + 'px'; if (o.ls) e.style.letterSpacing = o.ls + 'px';
+    e.style.width = max + 'px'; e.dataset.fs = fs; e.dataset.base = base; e.dataset.ls = o.ls || 0; e.dataset.min = o.min || 0.6; e.dataset.corta = o.corta ? 1 : '';
+    const x = o.l ? cx : cx - max / 2;
+    e.style.top = (base - 0.85 * fs - GY) + 'px'; e.style.left = (x - GX) + 'px'; cur ? cur.appendChild(e) : esc.appendChild(e);
+    e._fit = true; return e;
+  }
+  // se achica la letra hasta «min»; los nombres además se cortan con «…», los números nunca
+  function encajar(e) {
+    const sp = e.firstChild, fs = +e.dataset.fs, max = parseFloat(e.style.width);
+    e.style.fontSize = fs + 'px'; e.style.letterSpacing = (+e.dataset.ls) + 'px'; sp.style.maxWidth = ''; sp.style.overflow = ''; sp.style.textOverflow = ''; sp.style.paddingBottom = '';
+    let w = sp.offsetWidth; if (w <= max) return;
+    const f = Math.max(+e.dataset.min, max / w), nf = fs * f;
+    e.style.fontSize = nf + 'px'; e.style.letterSpacing = (+e.dataset.ls * f) + 'px'; e.style.top = (parseFloat(e.style.top) + 0.85 * (fs - nf)) + 'px';
+    if (e.dataset.corta && sp.offsetWidth > max) { sp.style.maxWidth = max + 'px'; sp.style.overflow = 'hidden'; sp.style.textOverflow = 'ellipsis'; sp.style.verticalAlign = 'top'; sp.style.paddingBottom = '.3em'; }
+  }
+  function encajarTodo() { esc.querySelectorAll('.t').forEach((e) => { if (e._fit) encajar(e); }); }
+
+  const IC = {
+    persona: '<svg viewBox="0 0 76 76"><circle cx="28" cy="22" r="13"/><path d="M5 66 C5 48 15 40 28 40 C41 40 50 48 50 66 Z"/><path d="M58 22 V44 M47 33 H69"/></svg>',
+    ojo: '<svg viewBox="0 0 84 64"><path d="M4 32 C16 12 30 5 42 5 C54 5 68 12 80 32 C68 52 54 59 42 59 C30 59 16 52 4 32 Z"/><circle cx="42" cy="32" r="12"/></svg>',
+    reloj: '<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="32"/><path d="M38 18 V38 L52 47"/></svg>',
+  };
+
+  function foto(it, cx, cy, d, tipo) {
+    const f = div('foto ' + (tipo || '')); const ini = div('ini'); ini.textContent = iniciales(it.nombre); ini.style.fontSize = (d * 0.36) + 'px'; f.appendChild(ini);
+    const u = fotoOk(it.foto);
+    if (u) { const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.draggable = false; im.onerror = () => im.remove(); im.src = u; f.appendChild(im); }
+    return pon(f, cx - d / 2, cy - d / 2, d, d);
+  }
+
+  function podio(it, k) {
+    // k: 1 | 2 | 3. Geometría medida en resumen-directo-v1.png. 25 nov (revisor UX/UI): la foto ya no pisa el número; foto 6 px más arriba y cifra más chica (aire ≥ 14 px entre el pie de la foto y lo alto del número).
+    const G = { 1: { x: 610, y: 332, w: 445, h: 325, cx: 834, cy: 300, d: 252, nx: 830, nb: 490, nfs: 66, nombreCx: 832, nombreB: 540, nombreFs: 58.4, mfs: 75, mb: 622, moneda: 62, mx: 835, tipo: 'oro', mcy: 592, inner: 420 },
+                2: { x: 260, y: 400, w: 348, h: 255, cx: 456, cy: 342, d: 206, nx: 445, nb: 510, nfs: 62, nombreCx: 443, nombreB: 553, nombreFs: 44, mfs: 56, mb: 620, moneda: 50, mx: 441, tipo: 'plata', mcy: 598, inner: 320 },
+                3: { x: 1057, y: 418, w: 351, h: 237, cx: 1206, cy: 359, d: 186, nx: 1224, nb: 512, nfs: 58, nombreCx: 1227, nombreB: 554, nombreFs: 44, mfs: 60, mb: 620, moneda: 50, mx: 1232, tipo: 'bronce', mcy: 598, inner: 320 } }[k];
+    const gx = G.x - 10, gy = G.cy - G.d / 2 - 12, gw = G.w + 20, gh = G.y + G.h + 70 - gy;
+    grupo(gx, gy, gw, gh, 'entra');
+    const oro = k === 1 ? ' oro' : '';
+    pon(div('refl' + oro), G.x + 20, G.y + G.h + 4, G.w - 40, 60);
+    pon(div('halo' + oro), G.x + 6, G.y + 8, G.w - 12, G.h - 12);
+    const l = div('losa' + oro); l.innerHTML = '<div class="in"></div>'; pon(l, G.x, G.y, G.w, G.h);
+    foto(it, G.cx, G.cy, G.d, k === 1 ? 'oro' : (k === 3 ? 'bronce' : ''));
+    const n = txt('num' + (k === 1 ? ' p1' : (k === 3 ? ' p3' : '')), String(k), G.nx, G.nb, G.nfs, 90); pon(n, G.nx - 45, G.nb - 0.85 * G.nfs, 90);
+    n.style.top = (G.nb - 0.85 * G.nfs - GY) + 'px'; n.style.left = (G.nx - 45 - GX) + 'px'; n._fit = false;
+    txt('nom', it.nombre, G.nombreCx, G.nombreB, G.nombreFs, G.inner, { corta: 1, min: 0.5 });
+    // fila de monedas: moneda + cifra, centrada en la losa
+    const cifra = miles(it.monedas), fila = div('t c'); const iw = k === 1 ? 385 : 290; fila.style.cssText += ';left:' + (G.mx - iw / 2 - GX) + 'px;top:' + (G.mb - 0.85 * G.mfs - GY) + 'px;width:' + iw + 'px;font-size:' + G.mfs + 'px';
+    fila.style.display = 'flex'; fila.style.justifyContent = 'center'; fila.dataset.fs = G.mfs; fila.dataset.base = G.mb; fila.dataset.ls = 0; fila.dataset.min = 0.4;
+    const sp = document.createElement('span'); sp.style.cssText = 'display:inline-flex;align-items:center;gap:' + Math.round(G.moneda * 0.2) + 'px;vertical-align:top;height:1em';
+    const mo = div('moneda'); mo.style.cssText = 'flex:none;width:' + G.moneda + 'px;height:' + G.moneda + 'px;transform:translateY(' + (G.mcy - (G.mb - 0.35 * G.mfs)) + 'px)'; mo.dataset.dy = G.mcy - (G.mb - 0.35 * G.mfs);
+    const ci = document.createElement('span'); ci.className = 'rosa'; ci.textContent = cifra; ci.style.cssText = 'font-size:1em;line-height:1;font-weight:800';
+    sp.appendChild(mo); sp.appendChild(ci); fila.appendChild(sp); cur.appendChild(fila); fila._fila = true;
+  }
+
+  function tarjeta(x, tipo, v1, l1, k) {
+    const w = 505, y = 702, h = 178;
+    grupo(x - 6, y - 6, w + 12, h + 80, 'entra');
+    pon(div('refl'), x + 30, y + h + 4, w - 60, 56);
+    const t = div('tarj'); t.innerHTML = '<div class="in"></div>'; pon(t, x, y, w, h);
+    const ic = { persona: [100, 750, 76, 76], ojo: [617, 757, 84, 64], reloj: [1157, 750, 76, 76] }[tipo];
+    const e = div('ico'); e.innerHTML = IC[tipo]; pon(e, ic[0], ic[1], ic[2], ic[3]);
+    pon(div('sepv'), x + (tipo === 'reloj' ? 145 : 142), y + 38, 2, 105);
+    const tx = x + (tipo === 'reloj' ? 178 : 168), mx = w - (tipo === 'reloj' ? 178 : 168) - 28;
+    if (tipo === 'reloj') {
+      txt('lab', 'Duración', tx, 757, 28, mx, { l: 1, ls: 4.3 });
+      txt('val rosa', v1, tx - 8, 835, 62, mx + 8, { l: 1, min: 0.4 });
+    } else {
+      txt('val rosa', v1, tx, 806, 90, mx, { l: 1, min: 0.35 });
+      txt('lab', l1, tx, 841, 28, mx, { l: 1, ls: 0.8, min: 0.6, corta: 1 });
+    }
+  }
+
+  function dibujar(d, animar) {
+    esc.textContent = ''; cur = null; GX = GY = 0; nGrupo = 0;
+    const fondo = div('fondo'); esc.appendChild(fondo);
+    esc.appendChild(div('sombra'));
+    const top = (d && Array.isArray(d.top) ? d.top : []).filter((x) => x && limpio(x.nombre, 60)).slice(0, 3).map((x) => ({ nombre: limpio(x.nombre, 60), foto: x.foto, monedas: x.monedas }));
+    const sin = !d || d.vacio === true || (!top.length && !(+d.seguidoresNuevos) && !(+d.vistas) && !(+d.duracionMin));
+    // título y subtítulo
+    grupo(0, 20, 1672, 160, 'entra');
+    const tt = limpio(CFG.tituloResumen, 40), st = limpio(CFG.subResumen, 50);
+    if (tt) txt('titulo', tt, 840, 108, 96.7, 1500, { min: 0.55, ls: -0.2 });
+    if (st) {
+      txt('sub', st, 830, 165, 28, 1000, { min: 0.6, ls: 9 });
+      const a = div('raya'); a.style.background = 'linear-gradient(90deg, rgba(255,80,225,0), #ff5ae0)'; pon(a, 305, 157, 108, 2);
+      const b = div('raya'); b.style.background = 'linear-gradient(270deg, rgba(255,80,225,0), #ff5ae0)'; pon(b, 1256, 157, 116, 2);
+    }
+    if (sin) {
+      grupo(380, 360, 912, 220, 'entra');
+      const c = div('tarj vacio-card'); c.innerHTML = '<div class="in"></div>'; pon(c, 380, 360, 912, 220);
+      const m = div('vacio-t t c'); m.textContent = 'Todavía no hay datos de este directo'; m.style.cssText = 'font-size:52px;width:860px;left:26px;top:58px;white-space:normal;line-height:1.2'; cur.appendChild(m);
+    } else {
+      // el 1 va primero en el DOM pero entra al final (la cascada sigue el orden: 2, 3, 1)
+      const orden = [2, 3, 1];
+      for (const k of orden) if (top[k - 1]) podio(top[k - 1], k);
+      tarjeta(52, 'persona', miles(d.seguidoresNuevos), (+d.seguidoresNuevos === 1 ? 'Seguidor nuevo' : 'Seguidores nuevos'));
+      tarjeta(583, 'ojo', miles(d.vistas), (+d.vistas === 1 ? 'Vista' : 'Vistas'));
+      tarjeta(1115, 'reloj', duracion(d.duracionMin), '');
+    }
+    encajarTodo();
+    // las filas de monedas se encajan escalando la fila entera (moneda + cifra) desde su centro: el número va siempre completo
+    esc.querySelectorAll('.t').forEach((e) => { if (e._fila) { const sp = e.firstChild, max = parseFloat(e.style.width); sp.style.transform = ''; sp.style.transformOrigin = '50% 50%'; const w = sp.offsetWidth; if (w > max) sp.style.transform = 'scale(' + Math.max(+e.dataset.min, max / w) + ')'; } });
+    if (animar && !liviano() && !sinMov.matches) {
+      esc.querySelectorAll('.entra').forEach((g) => g.addEventListener('animationend', () => g.classList.remove('entra'), { once: true }));
+    } else esc.querySelectorAll('.entra').forEach((g) => g.classList.remove('entra'));
+  }
+
+  function ajustar() {
+    const s = Math.min(innerWidth / 1672, innerHeight / 941);
+    esc.style.transform = 'translate(' + ((innerWidth - 1672 * s) / 2) + 'px,' + ((innerHeight - 941 * s) / 2) + 'px) scale(' + s + ')';
+  }
+
+  function poner(d) {
+    const clave = JSON.stringify([d, CFG.tituloResumen, CFG.subResumen]);
+    if (clave === pintado) return; pintado = clave; datos = d;
+    const primera = !yaEntro; yaEntro = true;
+    dibujar(d, primera && !VISTA);
+  }
+
+  function tomarConfig(c) {
+    const m = c && (c[ID] && typeof c[ID] === 'object' ? c[ID] : null); if (!m) return;
+    if (typeof SKX !== 'undefined' && SKX.aplicarConfig) SKX.aplicarConfig(c, ID);
+    let cambio = false;
+    if (typeof m.piel === 'string') { CFG.piel = m.piel; aplicarPiel(); }   // solo cambia el atributo: el CSS hace el resto, no hace falta redibujar
+    if (typeof m.tituloResumen === 'string' && m.tituloResumen !== CFG.tituloResumen) { CFG.tituloResumen = m.tituloResumen; cambio = true; }
+    if (typeof m.subResumen === 'string' && m.subResumen !== CFG.subResumen) { CFG.subResumen = m.subResumen; cambio = true; }
+    if (cambio && datos) poner(datos);
+  }
+
+  function recargar() {
+    if (recibido) return;
+    fetch('/resumen-directo', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (!recibido && j && typeof j === 'object') poner(j); }).catch(() => { });
+  }
+  function avisos() {
+    // ⛔ SOLO ?avisos=1: sin eso la app lo contaría como una fuente de OBS de Acciones
+    let es; try { es = new EventSource('/acciones/eventos?avisos=1'); } catch { return; }
+    es.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch { return; } if (d && d.tipo === 'resumen') recargar(); };
+    es.onerror = () => { if (es.readyState === 2) es.close(); };   // sin canal: no insistir (el GET cada 30 s alcanza)
+  }
+
+  const arrancar = () => {
+    ajustar();
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data) return;
+      if (e.data.config) tomarConfig(e.data.config);
+      if (e.data.resumen && typeof e.data.resumen === 'object') { recibido = true; clearInterval(tGet); poner(e.data.resumen); }
+    });
+    if (DEMO || VISTA) poner(DEMO_DATOS);
+    skxMuestra({ guardado: [ID, tomarConfig], ms: 60 });   // 9 dic 2026 · tarjeta 402: no reacciona a eventos: el pedido de ejemplo solo avisa «listo»
+    if (!DEMO && !VISTA) {
+      recargar(); tGet = setInterval(recargar, 30000); avisos();
+      const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { });
+      cfg(); setInterval(cfg, 5000);
+    }
+  };
+  addEventListener('resize', ajustar);
+  addEventListener('skx-liviano', () => { if (datos) { pintado = ''; poner(datos); } });
+
+  const fin = () => { const l = document.fonts ? Promise.race([document.fonts.load('800 80px "Poppins"').then(() => document.fonts.load('600 30px "Poppins"')), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); l.then(arrancar); };
+  const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = () => {
+    if (!window.__skxOculto) document.addEventListener('visibilitychange', () => document.body.classList.toggle('oculto', document.hidden));
+    fin();
+  };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

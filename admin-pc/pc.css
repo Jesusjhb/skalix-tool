@@ -1,0 +1,72 @@
+/* 23 dic 2026 · admin-pc · hoja de estilos de la vista de PC del Admin (se suma a /admin/admin.css, no la reemplaza).
+   Misma paleta y mismos componentes. Sin estilos en línea (CSP: style-src 'self'). En el celular (menos de 900 px) casi no cambia nada: solo el buscador de arriba y la lista de Diagnósticos. */
+.solo-lector { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.cab { flex-wrap: wrap; gap: 8px; }
+.busc { order: 3; width: 100%; margin: 2px 0 6px; position: relative; }
+.busc input { padding-right: 44px; }
+.busc .atajo { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--txt2); border: 1px solid var(--linea); border-radius: 6px; padding: 0 6px; line-height: 20px; display: none; }
+.etq.amb { background: #33260d; color: #ffb454; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; color: var(--txt2); }
+.kv b { color: var(--txt); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 4px; }
+.datos div { background: var(--campo); border: 1px solid var(--linea); border-radius: 11px; padding: 9px 12px; min-width: 0; }
+.datos small { display: block; color: var(--txt2); font-size: 11px; }
+.datos b { font-size: 14px; overflow-wrap: anywhere; }
+.cab-panel { display: grid; gap: 2px; }
+.cab-panel .nom { font-size: 18px; overflow-wrap: anywhere; }
+.peds { display: grid; gap: 0; }
+.ped { padding: 8px 0; border-top: 1px solid var(--linea); display: grid; gap: 3px; justify-items: start; }
+.ped:first-child { border-top: 0; }
+.ped .a { font-size: 12px; color: var(--txt2); }
+.ped .t { overflow-wrap: anywhere; }
+.pie-panel { margin-top: 12px; }
+.panel-diag h3:first-of-type { margin-top: 14px; }
+
+@media (min-width: 900px) {
+  body.pc { max-width: none; margin: 0; padding: 0 0 40px 252px; }
+  body.pc .cab { position: sticky; top: 0; z-index: 5; background: var(--fondo); padding: 14px 32px; flex-wrap: nowrap; gap: 16px; border-bottom: 1px solid var(--linea); }
+  body.pc .cab h1 { display: none; }
+  body.pc .busc { order: 0; flex: 1; max-width: 640px; margin: 0; }
+  body.pc .busc .atajo { display: block; }
+  body.pc #salir { min-height: 44px; margin-left: auto; }
+  body.pc .aviso { padding: 0 32px; }
+  body.pc main { padding: 8px 32px 0; max-width: 1360px; }
+  body.pc #entrada { max-width: 480px; margin: 40px auto; }
+  /* menú de la izquierda */
+  body.pc .nav { left: 0; top: 0; bottom: 0; transform: none; width: 252px; max-width: none; display: block; overflow-y: auto; border-top: 0; border-right: 1px solid var(--linea); padding: 16px 12px 24px; }
+  body.pc .nav .marca { padding: 4px 10px 14px; display: grid; gap: 2px; }
+  body.pc .nav .marca b { font-size: 18px; }
+  body.pc .nav .marca small { color: var(--txt2); font-size: 12px; }
+  body.pc .nav .grupo { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--txt2); padding: 16px 12px 6px; }
+  body.pc .nav button { width: 100%; min-height: 40px; justify-content: flex-start; flex-direction: row; gap: 10px; padding: 8px 12px; margin: 1px 0; border-radius: 10px; border: 0; background: none; color: var(--txt2); font-size: 14.5px; font-weight: 600; text-align: left; }
+  body.pc .nav button:hover { background: var(--tarjeta); color: var(--txt); }
+  body.pc .nav button.on { background: var(--elev); color: var(--txt); box-shadow: inset 3px 0 0 var(--acento); }
+  /* contenido ancho */
+  body.pc #vista > h2 { font-size: 26px; margin: 8px 0 12px; }
+  body.pc #vista[data-pant="hilo"] .cuerpo, body.pc #vista[data-pant="mas"] .cuerpo { display: block; max-width: 720px; }
+  body.pc .cuerpo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+  body.pc .cuerpo > *:not(.tarjeta):not(.fila):not(.cont) { grid-column: 1 / -1; }
+  body.pc .cuerpo > .tarjeta, body.pc .cuerpo > .fila { min-width: 0; }
+  body.pc .cuerpo .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 0 16px; align-items: start; }
+  body.pc .malla { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.pc .malla.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.pc .dos-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  body.pc .dos-col .col { min-width: 0; }
+  body.pc .dos-col .col > h3:first-child { margin-top: 4px; }
+  body.pc .cont { min-height: 96px; justify-content: start; }
+  body.pc .cont:not(:has(.n)):not(:has(.p)) { min-height: 0; }
+  /* Diagnósticos */
+  .diag-pc { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); gap: 16px; align-items: start; }
+  .tabla-diag { padding: 0; overflow: hidden; margin: 0; }
+  .tabla { width: 100%; border-collapse: collapse; }
+  .tabla th { text-align: left; font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--txt2); padding: 12px 14px; border-bottom: 1px solid var(--linea); }
+  .tabla td { padding: 10px 14px; border-top: 1px solid var(--linea); font-size: 14px; vertical-align: middle; }
+  .tabla tbody tr { cursor: pointer; }
+  .tabla tbody tr:hover { background: #1b1b27; }
+  .tabla tbody tr.sel { background: #1e1430; box-shadow: inset 3px 0 0 var(--acento); }
+  .celda-pers { background: none; border: 0; min-height: 0; padding: 0; text-align: left; display: grid; gap: 1px; justify-items: start; color: var(--txt); font-weight: 400; }
+  .celda-pers b { font-size: 15px; }
+  .celda-pers small { color: var(--txt2); font-size: 12px; }
+  .panel-diag { margin: 0; position: sticky; top: 84px; max-height: calc(100vh - 108px); overflow-y: auto; }
+  body.pc .hoja { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); max-width: 560px; border-radius: 20px; max-height: 86vh; }
+}

@@ -1,0 +1,15 @@
+/* Videos cortos de la app dentro de las páginas (22 dic 2026). Sin sonido, en bucle, solo andan mientras se ven. */
+.vweb { margin: 30px auto 0; width: min(100%, 720px); }
+.vweb-marco { position: relative; aspect-ratio: 720 / 450; border-radius: 18px; overflow: hidden; background: #05030a; border: 1px solid rgba(190, 150, 255, .28); box-shadow: 0 24px 60px -26px rgba(149, 0, 255, .55); }
+.vweb-marco video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.vweb-b { all: unset; box-sizing: border-box; cursor: pointer; position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgba(8, 6, 15, .72); border: 1px solid var(--line-200, rgba(255, 255, 255, .18)); color: #fff; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background-color .2s, opacity .2s; }
+.vweb-b:hover { background: rgba(149, 0, 255, .85); }
+.vweb-b:focus-visible { outline: 3px solid var(--focus, #c08cff); outline-offset: 3px; }
+.vweb-b svg { width: 20px; height: 20px; fill: currentColor; }
+.vweb-b .i-play { display: none; margin-left: 2px; }
+.vweb[data-estado="quieto"] .vweb-b .i-play { display: block; }
+.vweb[data-estado="quieto"] .vweb-b .i-pausa { display: none; }
+.vweb[data-estado="quieto"] .vweb-b { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: 76px; height: 76px; background: rgba(149, 0, 255, .92); box-shadow: 0 0 0 8px rgba(149, 0, 255, .22); }
+.vweb[data-estado="quieto"] .vweb-b .i-play { width: 30px; height: 30px; }
+@media (max-width: 760px) { .vweb { margin-top: 22px; } .vweb-marco { border-radius: 14px; } .vweb[data-estado="quieto"] .vweb-b { width: 64px; height: 64px; } }
+@media (prefers-reduced-motion: reduce) { .vweb-b { transition: none; } }

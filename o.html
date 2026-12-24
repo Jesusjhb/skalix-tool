@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Overlay · Skalix</title>
+<meta name="robots" content="noindex">
+<style>
+  /* Envoltorio de los overlays online: https://skalix-tool.vercel.app/o/<id>/<overlay>
+     Adentro va el MISMO overlay que sirve la app en la PC (en un iframe), y
+     esta pagina le pasa los eventos que llegan por Supabase Realtime. Asi hay
+     un solo diseño por overlay, y cambiarlo aca le llega a todos al instante. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  /* 1.9.4: en un panel (dock) de OBS lo transparente sale blanco */
+  html.panel, html.panel body { background: #121016; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+  .aviso { position: fixed; left: 12px; bottom: 12px; font: 600 13px "Segoe UI", system-ui, sans-serif; color: #fff;
+    background: rgba(20, 10, 30, .85); padding: 8px 12px; border-radius: 10px; display: none; }
+  /* Skalix Pro: tarjeta para un overlay Pro sin plan. Dice cuál es y qué hacer, y a los
+     15 s se va (el overlay queda transparente): el streamer la ve al armar la escena y
+     sus viewers, como mucho, esos 15 s. En un panel (dock) de OBS queda fija. */
+  .pro-tarjeta { position: fixed; left: 24px; bottom: 24px; display: flex; align-items: center; gap: 16px; max-width: calc(100% - 48px);
+    padding: 16px 22px 18px 16px; background: rgba(14, 10, 22, .92); border: 2px solid rgba(196, 139, 255, .45); border-radius: 20px;
+    box-shadow: 0 18px 48px -12px rgba(0, 0, 0, .6); font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #fff;
+    overflow: hidden; transition: opacity .6s cubic-bezier(.2, 0, 0, 1), transform .6s cubic-bezier(.2, 0, 0, 1); }
+  .pro-tarjeta.fuera { opacity: 0; transform: translateY(12px); }
+  .pro-tarjeta .candado { width: 56px; height: 56px; flex: none; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(160deg, #a32bff, #6b00c2); }
+  .pro-tarjeta .candado svg { width: 28px; height: 28px; }
+  .pro-tarjeta b { display: block; font-size: 23px; font-weight: 700; line-height: 1.2; }
+  .pro-tarjeta b em { font-style: normal; color: #FFC53D; }
+  .pro-tarjeta small { display: block; font-size: 17px; color: rgba(255, 255, 255, .74); line-height: 1.35; margin-top: 2px; }
+  .pro-tarjeta i { position: absolute; left: 16px; right: 16px; bottom: 7px; height: 4px; border-radius: 99px; background: #c48bff; transform-origin: left;
+    animation: pro-vaciar 14.4s linear forwards; }
+  html.panel .pro-tarjeta i { display: none; }
+  @keyframes pro-vaciar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .pro-tarjeta { transition: none; } .pro-tarjeta i { animation: none; display: none; } }
+  /* Skalix Pro: marca chica en los overlays Free (solo con el cobro prendido) */
+  .marca { position: fixed; right: 8px; bottom: 6px; font: 600 11px "Segoe UI", system-ui, sans-serif; letter-spacing: .02em;
+    color: rgba(255, 255, 255, .78); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); pointer-events: none; }
+  /* 1.9.44: firma "Hecho con Skalix Tool" (overlays/firma.html) en los overlays Free. En los chicos
+     toma el turno del overlay (este se desvanece mientras ella está); en el chat va arriba. */
+  #o { transition: opacity .45s cubic-bezier(.2, 0, 0, 1); }
+  #o.cede { opacity: 0; }
+  iframe.firma { inset: auto; z-index: 3; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { #o { transition: none; } }
+</style>
+</head>
+<body>
+<script>if (/[?&]panel(=|&|$)/.test(location.search)) document.documentElement.classList.add('panel');</script>
+<iframe id="o" title="overlay" allowtransparency="true"></iframe>
+<div class="aviso" id="aviso"></div>
+<div class="marca" id="marca" hidden>Skalix Tool</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.min.js"></script>
+<script>
+  // Datos publicos del proyecto de Supabase (la clave publishable es publica por diseño)
+  const SUPABASE_URL = 'https://folnoskwowtrwuvnggng.supabase.co';
+  const SUPABASE_ANON = 'sb_publishable_LhHN2fpaF1icmFjVpOWiVg_31NYxHgI';
+
+  const partes = location.pathname.split('/').filter(Boolean);       // ['o', id, overlay]
+  const id = partes[1] || '', cual = partes[2] || '';
+  const extra = location.search ? '&' + location.search.slice(1) : '';
+  const PAGINAS = {
+    'seguidor-twitch': '/overlays/seguidor.html?vista',
+    'seguidor-tiktok': '/overlays/seguidor.html?vista',
+    'alertas':         '/overlays/alertas.html?vista',
+    'se-busca':        '/overlays/se-busca.html?vista',
+    'cofres':          '/cofres/cofres.html?vista',
+    'festejos':        '/cofres/festejos.html?vista',
+    'cofres-tiktok':   '/cofres/cofres.html?vista',
+    'ranking':         '/overlays/ranking.html?remoto',
+    'chat':            '/vivo/overlay-chat.html?remoto',
+    'subathon':        '/vivo/overlay-subathon.html?remoto',
+    'meta':            '/vivo/overlay-meta.html?remoto',
+    'festejos-tiktok': '/cofres/festejos.html?vista',
+    'recompensas':     '/overlays/recompensas.html?vista',
+    'top-regalo':      '/overlays/top-regalo.html?vista',
+    'top-racha':       '/overlays/top-regalo.html?vista&modo=racha',
+    'torneo':          '/torneo/torneo.html?vista',
+    // 13 nov 2026 (OK de Chucho, de Overlays): cofre de regalos (Pro) y marco de cámara (Free)
+    'cofre-regalos':   '/overlays/cofre-regalos.html?vista',
+    'marco-camara':    '/overlays/marco-camara.html?vista',
+    // 16 nov · paquete Neón (Pro): lluvia de billetes, nivel de búsqueda y último momento (Escenas va solo con link de la PC)
+    'lluvia':          '/overlays/lluvia.html?vista',
+    'busqueda':        '/overlays/busqueda.html?vista',
+    'noticias':        '/overlays/noticias.html?vista',
+    // 18 nov · Miami: barra de últimas donaciones (como el chat) y divisor vertical de TikTok
+    'ultimos':         '/vivo/overlay-ultimos.html?remoto',
+    // 18 nov (3): tarjetas de esquina (mismo overlay; el &o=<id> lo agrega el cargador)
+    'ultima-donacion': '/vivo/overlay-ultimos.html?remoto',
+    'ultimo-sub':      '/vivo/overlay-ultimos.html?remoto',
+    'divisor':         '/overlays/divisor.html?vista',
+    // 16 dic 2026 · fuegos y asoma (gratis); estadisticas va con ?remoto (todo llega por postMessage), junto a los demás de app/
+    'fuegos':          '/overlays/fuegos.html?vista',
+    'asoma':           '/overlays/asoma.html?vista',
+    'estadisticas':    '/vivo/overlay-estadisticas.html?remoto',
+    // 25 nov 2026 (1.9.144) · overlays nuevos de app/ (copiar-overlays.js los deja en /vivo/). Con ?remoto no hay red ni ejemplo: todo llega por
+    // postMessage; los que no tienen ?remoto van con ?vista (igual aceptan el mensaje y cortan su red).
+    'juega':           '/vivo/overlay-juega.html?vista',
+    'encuesta':        '/vivo/overlay-encuesta.html?vista',
+    'redes':           '/vivo/overlay-redes.html?vista',
+    'resumen':         '/vivo/overlay-resumen.html?vista',
+    'ruleta':          '/vivo/overlay-ruleta.html?vista',
+    'sorteo':          '/vivo/overlay-sorteo.html?remoto',
+    'duelo':           '/vivo/overlay-duelo.html?vista',
+    'subasta':         '/vivo/overlay-subasta.html?vista',
+    'rotador':         '/vivo/overlay-rotador.html?remoto',
+    'pantalla':        '/vivo/overlay-pantalla.html?remoto',   // la pantalla va en el link: ...&pantalla=empezando|vuelvo|pausa|fin|offline
+    'panel':           '/vivo/overlay-panel.html?vista',
+    'sigueme':         '/vivo/overlay-sigueme.html?vista',
+    'nombre':          '/vivo/overlay-nombre.html?vista',
+    'contador':        '/vivo/overlay-contador.html?remoto',
+    'perfil':          '/vivo/overlay-perfil.html?remoto',
+    'vertical':        '/vivo/overlay-vertical.html?vista',
+    'extensible-banner': '/vivo/overlay-extensible-banner.html?remoto',
+  };
+  // 14 nov 2026 · v2: el canal de cada overlay (igual que GRUPOS de api/publicar.js)
+  // 28 nov 2026: ⚠️ y igual que CONFIG_DE_GRUPO de api/publicar.js (la config se recorta por grupo): si agregas aquí un overlay a un grupo, agrégalo allá.
+  const GRUPO = {
+    'seguidor-twitch': 'seg', 'seguidor-tiktok': 'seg',
+    'alertas': 'reg', 'cofre-regalos': 'reg', 'se-busca': 'reg', 'top-regalo': 'reg', 'top-racha': 'reg',
+    'cofres': 'cof', 'festejos': 'cof', 'cofres-tiktok': 'cof', 'festejos-tiktok': 'cof',
+    'torneo': 'tor', 'chat': 'chat', 'subathon': 'viv', 'meta': 'viv', 'ranking': 'viv',
+    'recompensas': 'cfg', 'marco-camara': 'cfg',
+    // 16 nov: lluvia solo regalos; búsqueda y noticias reaccionan a follows y regalos (dos canales)
+    'lluvia': 'reg', 'busqueda': ['seg', 'reg'], 'noticias': ['seg', 'reg'],
+    // 18 nov: la barra de últimas donaciones escucha lo mismo que el chat; el divisor, los regalos
+    'ultimos': 'chat', 'divisor': 'reg', 'ultima-donacion': 'chat', 'ultimo-sub': 'chat',   // 18 nov (3)
+    // 25 nov (1.9.144): el contador y el perfil reciben {seguidores}/{perfil} por el canal 'seg' (ver GRUPOS de api/publicar.js); el banner del
+    // Extensible recibe el subathon por 'viv' (igual que el Extensible). El resto de los nuevos solo necesitan la config ('cfg', por defecto).
+    'contador': 'seg', 'perfil': 'seg', 'extensible-banner': 'viv',
+    // 16 dic 2026: fuegos solo regalos; asoma follows y regalos; estadisticas recibe el estado por 'viv' (⚠️ y en CONFIG_DE_GRUPO de api/publicar.js)
+    'fuegos': 'reg', 'asoma': ['seg', 'reg'], 'estadisticas': 'viv',
+  };
+  let avisoFijo = false;
+  const aviso = (t) => { if (avisoFijo) return; const a = document.getElementById('aviso'); a.textContent = t; a.style.display = t ? 'block' : 'none'; };
+
+  // Skalix Pro (cobro manual por transferencia). La lista vive aca, en la web:
+  // la app solo pide, el plan lo dice Supabase (skalix_plan, ver skalix-admin/pro.sql).
+  // ⛔ Si no se puede saber el plan, el overlay se muestra COMPLETO: nunca se
+  // corta un stream por la licencia. Y un plan que vence no bloquea en medio
+  // de una sesion: el bloqueo se decide solo al cargar.
+  const NOMBRES = { 'seguidor-twitch': 'Nuevo seguidor', 'seguidor-tiktok': 'Nuevo seguidor', 'subathon': 'Subathon', 'ranking': 'Ranking de puntos', 'se-busca': 'Se busca', 'alertas': 'Alertas',
+    'top-regalo': 'Top regalo', 'top-racha': 'Top racha', 'festejos': 'Festejos', 'festejos-tiktok': 'Festejos de TikTok', 'recompensas': 'Recompensas',
+    'cofre-regalos': 'Cofre de regalos', 'marco-camara': 'Marco de cámara',
+    'lluvia': 'Lluvia de billetes', 'busqueda': 'Nivel de búsqueda', 'noticias': 'Último momento',
+    'ultimos': 'Últimas donaciones', 'divisor': 'Divisor', 'ultima-donacion': 'Última donación', 'ultimo-sub': 'Último sub',
+    'extensible-banner': 'Banner del Extensible',
+    'fuegos': 'Fuegos artificiales', 'asoma': 'Papoi que se asoma', 'estadisticas': 'Estadísticas en pantalla' };
+  function tarjetaPro() {
+    const t = document.createElement('div');
+    t.className = 'pro-tarjeta'; t.setAttribute('role', 'status');
+    t.innerHTML = '<span class="candado"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">'
+      + '<rect x="5" y="11" width="14" height="10" rx="2.5" fill="#fff" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>'
+      + '<span><b></b><small>Pídeselo a Skalix con tu usuario de Twitch</small></span><i></i>';
+    t.querySelector('b').innerHTML = '<span></span> es <em>Skalix Pro</em>';
+    t.querySelector('b span').textContent = NOMBRES[cual] || 'Este overlay';
+    document.body.appendChild(t);
+    if (!ES_PANEL) setTimeout(() => { t.classList.add('fuera'); setTimeout(() => t.remove(), 700); }, 15000);
+  }
+  // 25 nov 2026 (1.9.144): igual a SOLO_PRO_OV de skalix-tool/servidor.js (solo los que tienen link online): + extensible-banner (Pro entero).
+  // Los 7 de la ola 6 (pantalla, panel, sigueme, nombre, contador, perfil, vertical) son FREE con 3 estilos gratis: sus estilos Pro se filtran abajo.
+  // 10 dic 2026 (tarjeta 12, paquete gratis de la 1.9.165): salen 'alertas', 'ultimos', 'divisor', 'ultima-donacion' y 'ultimo-sub'. Free los ve sin candado.
+  // 12 dic 2026 (1.9.165, tarjeta 331): sale 'top-racha' (gratis solo con Clásico y foto; ver sinEstilosPro y cargar).
+  const SOLO_PRO = new Set(['subathon', 'extensible-banner', 'ranking', 'se-busca', 'festejos', 'festejos-tiktok', 'recompensas', 'cofre-regalos', 'lluvia', 'busqueda', 'noticias']);
+  // 25 nov 2026 (1.9.144): estilos Pro de overlays Free. La app los descarta al GUARDAR sin Pro (POST /api/overlays/config), pero una config vieja o
+  // guardada con Pro puede seguir viajando online: sin Pro, aquí se quitan al recibirla y el overlay dibuja el de fábrica. IGUAL a PRO_OLA6 y a los
+  // filtros de marco-camara / encuesta / meta de servidor.js. Lo guardado en la app no se toca.
+  const PRO_ESTILOS = {
+    pantalla: ['estiloPantalla', ['tecno', 'energia', 'fantasia', 'neon', 'comic']], panel: ['estiloPanel', ['tecno', 'energia', 'fantasia', 'neon', 'comic']],   // 22 dic 2026 (#241): 'comic' es Pro
+    sigueme: ['estiloSigueme', ['tarjeta', 'pastilla', 'cinta']], nombre: ['estiloNombre', ['vidrio', 'central', 'neon']],
+    contador: ['estiloContador', ['barra', 'tarjeta', 'cifra', 'arco', 'aro', 'arco-fila']], perfil: ['estiloPerfil', ['carta', 'horizontal', 'duo']],
+    vertical: ['estiloVertical', ['nebulosa', 'tecno', 'energia']],
+    'top-likes': ['estiloTopLikes', ['podio', 'franja', 'tabla', 'hexagonos', 'negro', 'negro-podio', 'vidrio', 'vidrio-franja']], 'papoi-sonido': ['estiloPapoiSonido', ['grande', 'pestana']],
+    'marco-camara': ['estiloMarco', ['d', 'e', 'f', 'tecno', 'energia', 'fantasia', 'neon', 'comic']],
+    encuesta: ['estiloEncuesta', ['linea', 'franja']], meta: ['temaMeta', ['linea', 'franja']],
+    'alertas-tema': ['temaAlertas', ['collage']],   // 22 dic 2026 · Alertas con tema: Collage punk es Pro (igual a PRO_273B de la app); sin Pro el overlay dibuja Carta
+    chat: ['estiloChat', ['collage']],   // 22 dic 2026 (#768): el tema Collage del chat es Pro; sin Pro se quita estiloChat y el chat queda en su estilo de fábrica (Conejito sigue gratis)
+    'top-regalo': ['estiloTop', ['vitrina', 'neon', 'botin', 'escenario', 'limpio']],   // 3 dic 2026: gratis con Clásico y Básico · 9 dic (Ola 8, 1.9.164): + Escenario y Limpio, igual que servidor.js
+  };
+  // 10 dic 2026 (tarjeta 12, 1.9.165): sin Pro, estos 5 se FUERZAN a su diseño gratis (no se borra la clave: el de fábrica de las Últimas es
+  // 'premium', que es Pro). Copia de GRATIS_25N de servidor.js de la 1.9.165 (paquete gratis-25nov-9dic), dato de Pro y cobro.
+  const GRATIS_25N = { alertas: ['estilo', 'tarjeta'], ultimos: ['estiloUltimos', 'compacta'], 'ultima-donacion': ['estiloUltimos', 'compacta'], 'ultimo-sub': ['estiloUltimos', 'compacta'], divisor: ['estiloDivisor', 'premium'] };
+  let SIN_PLAN = false;   // lo fija cargar(): true solo si se SABE que no hay Pro (si no se sabe, nada se filtra: nunca se corta un stream por la licencia)
+  function sinEstilosPro(cfg) {
+    if (!SIN_PLAN || !cfg || typeof cfg !== 'object') return cfg;
+    const out = { ...cfg };
+    for (const [o, [clave, malos]] of Object.entries(PRO_ESTILOS)) {
+      if (!out[o] || typeof out[o] !== 'object') continue;
+      const c = { ...out[o] };
+      if (c[clave] === 'collage-animado' && (o === 'pantalla' || o === 'panel' || o === 'marco-camara')) c[clave] = 'collage';   // 22 dic 2026 (#768): sin Pro, Collage animado se entrega quieto (Collage, gratis)
+      if (malos.includes(c[clave])) delete c[clave];
+      if (o === 'marco-camara') delete c.logo;
+      out[o] = c;
+    }
+    for (const [o, [clave, libre]] of Object.entries(GRATIS_25N)) out[o] = { ...((out[o] && typeof out[o] === 'object') ? out[o] : {}), [clave]: libre };
+    // 12 dic 2026 (1.9.165, tarjeta 331): sin Pro, Mejor racha va SOLO en Clásico y con la foto encendida (Básico NO es gratis en la racha).
+    out['top-racha'] = { ...((out['top-racha'] && typeof out['top-racha'] === 'object') ? out['top-racha'] : {}), estiloTop: 'clasico', fotoTop: true };
+    return out;
+  }
+  // 22 dic 2026 (1.9.170, pack Collage #768 y #241; pedido de Overlays): los parámetros del link pasan tal cual al overlay y, con ?remoto, el overlay no lee el plan:
+  // un Free podría abrir Collage o Cómic con ?estilo=. Sin Pro se sacan del link los valores que PRO_ESTILOS marca como Pro (el overlay cae a la config, que ya viene
+  // filtrada, o a su estilo de fábrica) y 'collage-animado' pasa a 'collage' (Gratis) en pantalla, panel y marco de cámara. Solo los overlays de este mapa: ese es su parámetro de estilo.
+  const PARAM_LINK = { chat: 'estilo', pantalla: 'estilo', panel: 'estilo', 'marco-camara': 'estilo', 'alertas-tema': 'tema' };
+  function linkSinPro(cual, txt) {
+    const par = PARAM_LINK[cual], reg = PRO_ESTILOS[cual];
+    if (!par || !reg) return txt;
+    const q = new URLSearchParams(txt);
+    if (!q.has(par)) return txt;
+    const animado = cual === 'pantalla' || cual === 'panel' || cual === 'marco-camara';
+    const vals = q.getAll(par).map((v) => {
+      const l = String(v).trim().toLowerCase();
+      if (animado && l === 'collage-animado') return 'collage';
+      return reg[1].includes(l) ? null : v;
+    }).filter((v) => v !== null);
+    q.delete(par);
+    vals.forEach((v) => q.append(par, v));
+    return '&' + q;
+  }
+  const ES_PANEL = /[?&]panel(=|&|$)/.test(location.search);
+  const ES_PREVIA = /[?&](vista|demo)(=|&|$)/.test(location.search);   // 1.9.44: vistas previas: sin firma
+  async function bloqueado(sb) {
+    try {
+      const r = await Promise.race([
+        sb.rpc('skalix_plan', { p_id: id }),
+        new Promise((ok) => setTimeout(() => ok(null), 2500)),
+      ]);
+      const p = r && !r.error ? r.data : null;
+      return !!(p && p.cobro === true && p.pro === false);
+    } catch { return false; }
+  }
+
+  if (!/^[a-f0-9]{24}$/.test(id) || !PAGINAS[cual]) {
+    aviso('Este link de Skalix no es válido. Cópialo de nuevo desde la app (Overlays → Links online).');
+  } else {
+    const frame = document.getElementById('o');
+    // Devuelve false si el overlay no se carga (es Pro y no hay plan)
+    function cargar(sinPro) {
+      SIN_PLAN = !!sinPro;   // 25 nov (1.9.144): para filtrar estilos Pro en la config (ver sinEstilosPro)
+      if (sinPro && SOLO_PRO.has(cual)) {
+        tarjetaPro();
+        avisoFijo = true;
+        return false;
+      }
+      let extraFinal = extra;
+      if (sinPro && cual === 'torneo') extraFinal = extra.replace(/&tema=[^&]*/g, '') + '&tema=clasico';
+      // 2.0: el contador de cofres sin plan es la versión Free (una pastilla)
+      if (sinPro && (cual === 'cofres' || cual === 'cofres-tiktok')) extraFinal = extra.replace(/&plan=[^&]*/g, '') + '&plan=free';
+      // 3 dic 2026: Mejor regalo es gratis con Clásico o Básico; el elegido llega en la config, ya sin los estilos Pro (sinEstilosPro). Sin Pro se sacan del link
+      // estilo, modo y basico: si no, &estilo=neon abriría un estilo Pro y &modo=racha, Mejor racha. Con URLSearchParams, igual que los lee el overlay (también con %).
+      if (sinPro && cual === 'top-regalo') { const q = new URLSearchParams(extra); ['estilo', 'modo', 'basico'].forEach((k) => q.delete(k)); extraFinal = '&' + q; }
+      // 10 dic 2026 (tarjeta 12, 1.9.165): los 5 del paquete gratis leen &estilo= del link (las Últimas y el divisor abren en 'premium' si no viene).
+      // Sin Pro se abre con su diseño gratis desde el primer cuadro; después la config llega forzada igual (GRATIS_25N en sinEstilosPro).
+      // 12 dic 2026 (1.9.165, tarjeta 331): Mejor racha sin Pro abre en Clásico y con foto aunque el link diga otra cosa.
+      if (sinPro && cual === 'top-racha') { const q = new URLSearchParams(extraFinal); q.set('estilo', 'clasico'); q.set('foto', '1'); q.delete('basico'); extraFinal = '&' + q; }
+      if (sinPro && GRATIS_25N[cual]) { const q = new URLSearchParams(extraFinal); q.set('estilo', GRATIS_25N[cual][1]); extraFinal = '&' + q; }
+      if (sinPro) extraFinal = linkSinPro(cual, extraFinal);   // 22 dic 2026 (1.9.170): sin Pro, fuera Collage/Cómic del link (ver linkSinPro)
+      // 1.9.40: el panel de chat modera hablándole a la app de esa PC con el id de los links
+      frame.src = PAGINAS[cual] + '&o=' + cual + (cual === 'chat' ? '&oid=' + id : '') + extraFinal;
+      if (sinPro && !ES_PANEL) document.getElementById('marca').hidden = false;
+      // 13 nov 2026: el marco de cámara no lleva firma aunque sea Free (decisión de Chucho, «Sin firma en el marco»):
+      // va encima de la cara del streamer y la firma en 'turno' la taparía 11 s cada 15 min.
+      if (sinPro && !ES_PANEL && !ES_PREVIA && cual !== 'marco-camara') setTimeout(cicloFirma, FIRMA_PRIMERA);
+      return true;
+    }
+
+    // 1.9.44: firma "Hecho con Skalix Tool", sola en los overlays de quien no tiene Pro.
+    // ⛔ Nunca en un panel de OBS, en una vista previa ni si no se supo el plan (ahí sinPro es false).
+    // Se arma un iframe nuevo en cada aparición y se saca al terminar: entre una y otra no cuesta nada.
+    const FIRMA_PRIMERA = 90e3, FIRMA_CADA = 15 * 60e3, FIRMA_DURA = 11e3;
+    // 'turno' = ocupa el lugar del overlay (que se desvanece); 'pastilla' = igual, pero chica y arriba a la
+    // izquierda, donde está la pastilla del contador Free; 'arriba' = encima, sin taparlo (chat, mensajes abajo)
+    const FIRMA_MODO = { 'cofres': 'pastilla', 'cofres-tiktok': 'pastilla', 'torneo': 'turno', 'meta': 'turno', 'chat': 'arriba' };
+    let ultimoEvento = 0;
+    const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    async function mostrarFirma() {
+      const W = innerWidth, H = innerHeight;
+      const lienzoGrande = (W >= 1600 && H >= 900) || (H >= 1600 && W >= 900);   // 3 dic 2026: Mejor regalo llena su fuente; en la esquina, la firma tapaba la cifra
+      const modo = FIRMA_MODO[cual] || (H <= 420 || (cual === 'top-regalo' && !lienzoGrande) ? 'turno' : 'esquina');
+      // si el overlay acaba de recibir algo (un cofre, un cambio del torneo), se espera a que se vea
+      const cede = modo === 'turno' || modo === 'pastilla';
+      for (let i = 0; i < 3 && cede && Date.now() - ultimoEvento < 6000; i++) await esperar(20e3);
+      let s, x, y;
+      if (modo === 'turno') { s = Math.min(W / 460, H / 172, 1.25); x = (W - 460 * s) / 2; y = (H - 172 * s) / 2; }
+      else if (modo === 'pastilla') { s = Math.min(.6, W / 460, H / 172); x = 4; y = 2; }
+      else if (modo === 'arriba') { s = Math.min(1, (W - 16) / 460); x = (W - 460 * s) / 2; y = 6; }
+      else { s = Math.min(1, W * .3 / 460); x = 24; y = H - 172 * s - 24; }
+      s = Math.max(.5, s);
+      const f = document.createElement('iframe');
+      f.className = 'firma'; f.title = 'Hecho con Skalix Tool'; f.setAttribute('allowtransparency', 'true');
+      f.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${Math.ceil(460 * s)}px;height:${Math.ceil(172 * s)}px`;
+      // 10 dic (tarjeta 105): en Mejor regalo la firma es la corta de 3 s; en los demás, la de siempre.
+      f.src = '/overlays/firma.html?manual' + (cual === 'top-regalo' ? '&dura=3' : '') + '&escala=' + s.toFixed(3);
+      const marca = document.getElementById('marca'), marcaVisible = !marca.hidden;
+      // 9 dic (tarjeta 254): mientras la firma tapa Mejor regalo, el récord espera en cola y se festeja al volver.
+      // Solo a top-regalo: los demás overlays no esperan este aviso. Un solo { firma: false } por firma.
+      let enCola = false;
+      const soltarCola = () => { if (enCola) { enCola = false; mandar({ firma: false }); } };
+      document.body.appendChild(f);
+      try {
+        await new Promise((ok, mal) => { f.onload = ok; setTimeout(mal, 10e3); });
+        const F = f.contentWindow.FIRMA;
+        await F.listo;
+        marca.hidden = true;
+        if (cede) {
+          frame.classList.add('cede');
+          if (cual === 'top-regalo') { enCola = true; mandar({ firma: true }); }
+        }
+        const t0 = Date.now();
+        await F.aparecer();
+        await esperar(cual === 'top-regalo' && F.corta ? Math.max(0, F.DURA - F.ENTRA - F.SALE - 100) : Math.max(1000, FIRMA_DURA - (Date.now() - t0) - 1400));
+        const sale = F.desaparecer();
+        if (cede) setTimeout(() => { frame.classList.remove('cede'); soltarCola(); }, 350);   // vuelve mientras la placa se pliega
+        await sale;
+      } catch { /* si la firma no carga, el overlay sigue como siempre */ }
+      frame.classList.remove('cede'); soltarCola(); f.remove(); marca.hidden = !marcaVisible;
+    }
+    async function cicloFirma() { await mostrarFirma(); setTimeout(cicloFirma, FIRMA_CADA); }
+    const mandar = (m) => {
+      if (m && m.config && SIN_PLAN) m = { ...m, config: sinEstilosPro(m.config) };   // 25 nov (1.9.144): sin Pro, sin estilos Pro
+      if (frame.contentWindow) frame.contentWindow.postMessage(m, location.origin);
+    };
+    // 24 nov (auditoría 1.9.143, F1c): OBS avisa a ESTA página, no al overlay de adentro, cuando la fuente se oculta o su escena
+    // sale del aire. Se reenvía al iframe (mismo origen) para que el overlay se pause solo, igual que con el link directo.
+    for (const tipoObs of ['obsSourceVisibleChanged', 'obsSourceActiveChanged']) {
+      addEventListener(tipoObs, (e) => {
+        try { const w = frame.contentWindow; if (w) w.dispatchEvent(new w.CustomEvent(tipoObs, { detail: e.detail })); } catch { }
+      });
+    }
+
+    // Cada evento que llega se traduce al mensaje que entiende el overlay
+    const vistos = new Set();   // v2: el mismo evento puede llegar por los dos canales (ver api/publicar.js, `l`)
+    // 28 nov 2026 (egress de Supabase): 'vivo-estado' puede llegar PARCIAL (p:1: solo las partes que cambiaron). A la página se le entrega lo que trae
+    // el evento (en un parcial, solo esa parte). ⛔ NO se reentrega lo guardado de las otras partes: el reloj del subathon cuenta desde que LLEGA el
+    // mensaje con su faltaMs, así que reentregar un subathon viejo lo atrasaría (se comprobó en el arnés). Antes ese reanclaje salía solo, cada 2 s,
+    // junto con las metas; ahora no. Por eso la foto corrige el reloj por su edad (relojDeFoto).
+    // `vivoVisto`: partes que ya llegaron EN VIVO; una foto atrasada (la lectura de la base tarda hasta 5 s) no las pisa. Al reconectar se limpia
+    // (ahí la foto manda: lo vivo se perdió mientras tanto).
+    const PARTES_VIVO = ['subathon', 'metas', 'ranking'];
+    const vivoVisto = {};
+    function alReconectar() { for (const c of PARTES_VIVO) vivoVisto[c] = false; }
+    // La foto trae el subathon como estaba cuando se armó (`ahora` = hora de la PC en ese momento) y puede tener ~20 s (en una transmisión quieta, minutos).
+    // Si corre, se le resta esa edad a faltaMs; si la edad es absurda (reloj de otra PC desfasado, > 10 min) se deja como venía.
+    function relojDeFoto(s) {
+      if (!s || s.estado !== 'corriendo' || !(s.ahora > 0)) return s;
+      const edad = Date.now() - s.ahora;
+      return edad > 0 && edad <= 600e3 ? { ...s, faltaMs: Math.max(0, (Number(s.faltaMs) || 0) - edad) } : s;
+    }
+    function alEvento(ev) {
+      if (!ev || !ev.tipo) return;
+      if (ev.k) { if (vistos.has(ev.k)) return; vistos.add(ev.k); if (vistos.size > 600) vistos.delete(vistos.values().next().value); }
+      if (ev.tipo !== 'estado-vivo' && ev.tipo !== 'config') ultimoEvento = Date.now();   // la firma espera a que se vea
+      if (ev.tipo === 'seguidor') {
+        if (cual === 'seguidor-twitch' && ev.plataforma === 'twitch') mandar({ seguidor: { nombre: ev.nombre, foto: ev.foto } });
+        if (cual === 'seguidor-tiktok' && ev.plataforma === 'tiktok') mandar({ seguidor: { nombre: ev.nombre, foto: ev.foto } });
+      }
+      if (ev.tipo === 'regalo' && (cual === 'alertas' || cual === 'cofre-regalos' || cual === 'lluvia' || cual === 'divisor')) mandar({ regalo: ev });   // 18 nov: + divisor
+      // 16 dic 2026: fuegos (regalos) y asoma (regalos y seguidores de TikTok) entienden {regalo} / {seguidor}, igual que alertas y el seguidor
+      if (ev.tipo === 'regalo' && (cual === 'fuegos' || cual === 'asoma')) mandar({ regalo: ev });
+      if (ev.tipo === 'seguidor' && cual === 'asoma' && ev.plataforma === 'tiktok') mandar({ seguidor: { nombre: ev.nombre, foto: ev.foto } });
+      // 16 nov · Neón: búsqueda y noticias entienden { evento } (como los eventos de TikTok de la PC)
+      if ((cual === 'busqueda' || cual === 'noticias') && ev.tipo === 'regalo') mandar({ evento: ev });
+      if ((cual === 'busqueda' || cual === 'noticias') && ev.tipo === 'seguidor' && ev.plataforma === 'tiktok') mandar({ evento: { tipo: 'seguidor', usuario: { nombre: ev.nombre, foto: ev.foto } } });
+      if (ev.tipo === 'top-regalador' && cual === 'se-busca' && ev.cambio) mandar({ top: ev.dato });
+      // 25 nov (1.9.144): Alertas con Twitch (subs, bits y raids): el overlay las espera como {twitchAlerta}
+      if (ev.tipo === 'twitch-alerta' && cual === 'alertas') mandar({ twitchAlerta: ev });
+      // 25 nov (1.9.144): contador de seguidores y tarjeta de perfil: el puente manda { tipo, estado } y el overlay espera {seguidores}/{perfil}
+      if (ev.tipo === 'seguidores' && cual === 'contador' && ev.estado) mandar({ seguidores: ev.estado });
+      if (ev.tipo === 'perfil' && cual === 'perfil' && ev.estado) mandar({ perfil: ev.estado });
+      // 16 dic 2026: Estadísticas en pantalla: la Principal manda { tipo, dato:{enVivo, viendo, likes, comentarios, regalos} }
+      if (ev.tipo === 'estadisticas' && cual === 'estadisticas' && ev.dato) mandar({ estadisticas: ev.dato });
+      // {mejor} viejo: SOLO el tipo propio (overlays viejos en caché), igual que antes.
+      if (ev.tipo === 'mejor-regalo' && cual === 'top-regalo') mandar({ mejor: ev.dato });
+      if (ev.tipo === 'mejor-racha' && cual === 'top-racha') mandar({ mejor: ev.dato });
+      // 25 nov (1.9.144): y se SUMA {mejorDe:{tipo,dato}} con los 4 tipos (directo y semana) a top-regalo Y a top-racha (nota mejor-semana/o-html-cambio-pendiente.md)
+      if (/^mejor-(regalo|racha)(-semana)?$/.test(ev.tipo) && (cual === 'top-regalo' || cual === 'top-racha')) mandar({ mejorDe: { tipo: ev.tipo, dato: ev.dato || null } });
+      if (ev.tipo === 'cofres' && /^(cofres|festejos)(-tiktok)?$/.test(cual)) mandar({ cofres: ev.estado });
+      if (ev.tipo === 'torneo' && cual === 'torneo') mandar({ torneo: ev.estado });
+      // 1.9.3: En vivo y el ranking
+      if (ev.tipo === 'vivo' && (cual === 'chat' || cual === 'ultimos' || cual === 'ultima-donacion' || cual === 'ultimo-sub') && ev.item) mandar({ vivo: ev.item });   // 18 nov: ultimos recibe lo mismo que el chat
+      // 14 nov 2026 · v2: la barra de espectadores del chat y el subathon/metas/ranking viajan aparte y livianos
+      if (ev.tipo === 'audiencia' && cual === 'chat' && ev.audiencia) mandar({ audiencia: ev.audiencia });
+      if (ev.tipo === 'vivo-estado') {
+        for (const c of PARTES_VIVO) if (c in ev) vivoVisto[c] = true;   // 28 nov: parcial o completo, lo que trae es lo más fresco
+        if ((cual === 'subathon' || cual === 'extensible-banner') && ev.subathon) mandar({ subathon: ev.subathon });   // 25 nov (1.9.144): + banner del Extensible
+        if (cual === 'meta' && ev.metas) mandar({ metas: ev.metas });
+        if (cual === 'ranking' && ev.ranking) mandar({ ranking: ev.ranking });
+      }
+      if (ev.tipo === 'estado-vivo') {
+        if ((cual === 'chat' || cual === 'ultimos' || cual === 'ultima-donacion' || cual === 'ultimo-sub') && Array.isArray(ev.chat)) mandar({ vivoLote: ev.chat });
+        if (cual === 'chat' && ev.audiencia) mandar({ audiencia: ev.audiencia });
+        if (ev.config) mandar({ config: ev.config });
+        if (ev.cofres && /^(cofres|festejos)(-tiktok)?$/.test(cual)) mandar({ cofres: ev.cofres });
+        // 28 nov: la foto solo llena lo que todavía no llegó en vivo (una lectura lenta no pisa un parcial más fresco)
+        if ((cual === 'subathon' || cual === 'extensible-banner') && ev.subathon && !vivoVisto.subathon) mandar({ subathon: relojDeFoto(ev.subathon) });
+        if (cual === 'meta' && ev.metas && !vivoVisto.metas) mandar({ metas: ev.metas });
+        if (cual === 'torneo' && ev.torneo) mandar({ torneo: ev.torneo });
+        if (cual === 'ranking' && ev.ranking && !vivoVisto.ranking) mandar({ ranking: ev.ranking });
+        // 23 nov: la foto trae el mejor regalo / racha (antes el overlay abría en «Todavía nadie»): mismo mensaje que en vivo
+        // 25 nov (1.9.144): se conserva {mejor} (el viejo, solo el tipo propio) y se SUMA {mejores:{regalo, racha, regaloSemana, rachaSemana}} para los dos
+        if (cual === 'top-regalo' || cual === 'top-racha') {
+          const propio = cual === 'top-regalo' ? ev.mejorRegalo : ev.mejorRacha;
+          const mejores = { regalo: ev.mejorRegalo || null, racha: ev.mejorRacha || null, regaloSemana: ev.mejorRegaloSemana || null, rachaSemana: ev.mejorRachaSemana || null };
+          if (propio) mandar({ mejor: propio });
+          if (mejores.regalo || mejores.racha || mejores.regaloSemana || mejores.rachaSemana) mandar({ mejores });
+        }
+      }
+      // Ajustes elegidos en la app (duracion, posicion, tamaño...)
+      if (ev.tipo === 'config' && ev.config) mandar({ config: ev.config });
+    }
+
+    if (SUPABASE_URL.startsWith('__')) {
+      cargar(false);
+      aviso('Los overlays online todavía no están configurados.');
+    } else {
+      const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: false } });
+      bloqueado(sb).then((sinPro) => {
+        // Si se bloqueo algo, cada 10 min se vuelve a preguntar: cuando paga (o se
+        // apaga el cobro) el overlay se recarga solo. Al reves nunca.
+        if (sinPro) setInterval(() => bloqueado(sb).then((sigue) => { if (!sigue) location.reload(); }), 10 * 60e3);
+        if (!cargar(sinPro)) return;          // overlay Pro sin plan: ni siquiera se conecta
+        // 14 nov 2026 · v2 (bajar el egress de Supabase): el estado completo se lee UNA vez de la base al abrir
+        // (y al reconectar), y por Realtime llegan solo los cambios de ESTE tipo de overlay ("o-<id>-<grupo>").
+        // 23 dic 2026 (registros de Supabase): ya NO se escucha "o-<id>" (ahí mandaban solo las apps de antes de la 1.9.99, de hace más de un mes) y se
+        // sacó la segunda lectura de la foto a los 7 s: la web guarda la foto como mucho cada 30 s (api/publicar.js), así que una segunda lectura casi
+        // siempre trae la misma. Cada overlay al abrirse: −1 lectura y −1 canal. Lo vivo (chat, regalos, metas…) llega igual de rápido por Realtime.
+        // 28 nov (egress de Supabase): soloVivo = lectura solo de subathon, metas y ranking (hoy ya sin uso; se deja por si se vuelve a pedir)
+        const foto = (soloVivo) => Promise.race([sb.rpc('skalix_estado_de', { p_id: id }), new Promise((ok) => setTimeout(() => ok(null), 5000))])
+          .then((r) => { const d = r && !r.error ? r.data : null; if (d && typeof d === 'object') alEvento(Object.assign({}, soloVivo === true ? { subathon: d.subathon, metas: d.metas, ranking: d.ranking } : d, { tipo: 'estado-vivo' })); })
+          .catch(() => { });
+        let fotoLista = false;
+        // 28 nov: había una SEGUNDA lectura a los 7 s (subathon, metas, ranking). Se sacó el 23 dic (ver arriba): con la foto cada 30 s no aporta.
+        // Lo que ya llegó en vivo no se pisa (vivoVisto) y el reloj del subathon se corrige por la edad de la foto (relojDeFoto).
+        const fotoAlCargar = () => { if (fotoLista) return; fotoLista = true; setTimeout(foto, 300); };
+        frame.addEventListener('load', fotoAlCargar);
+        try { if (frame.contentDocument && frame.contentDocument.readyState === 'complete' && frame.contentWindow.location.href !== 'about:blank') fotoAlCargar(); } catch { }
+        let cortado = false;
+        const avisoCanal = (estado) => {
+          // Solo se avisa si se corta: en pantalla no tiene que verse nada cuando anda bien
+          if (estado === 'CHANNEL_ERROR' || estado === 'TIMED_OUT') { cortado = true; aviso('Skalix: reconectando…'); }
+          if (estado === 'SUBSCRIBED') { aviso(''); if (cortado) { cortado = false; alReconectar(); foto(); } }   // volvió: lo que cambió mientras tanto
+        };
+        for (const topico of [].concat(GRUPO[cual] || 'cfg').map(g => 'o-' + id + '-' + g)) {
+          const canal = sb.channel(topico, { config: { private: true } });
+          canal.on('broadcast', { event: 'ev' }, (m) => alEvento(m.payload));
+          canal.subscribe(avisoCanal);
+        }
+        // 23 dic 2026 (1.9.171, pedido de la Principal; SQL 74): cada overlay se anota en la «presencia» de su canal privado «o-<id>-pres» y NO manda ni
+        // recibe nada más por ahí. Así la app sabe si hay algún overlay abierto y, si no hay ninguno, deja de reenviar (registros de Supabase).
+        // Tiene que fallar EN SILENCIO: sin la SQL 74 el track se rechaza y no pasa nada; nunca se muestra «reconectando» por este canal (no usa avisoCanal)
+        // y, si falla, se suelta el canal y se vuelve a probar a los 30 s, a los 2 min y de ahí cada 10 min (si no, la librería reintentaría cada pocos segundos y
+        // sumaría registros). Un solo «timed out» no deja al overlay fuera de la presencia 10 min (la app lo daría por cerrado y le dejaría de mandar chat y regalos);
+        // con un track que funciona se vuelve a empezar de 30 s.
+        // Al volver de un corte (SUBSCRIBED otra vez) se anota de nuevo.
+        const ESPERAS_PRES = [30e3, 120e3, 600e3];   // 30 s, 2 min y después cada 10 min
+        let fallosPres = 0;
+        const claveAlAzar = () => { try { return crypto.randomUUID(); } catch { return Array.from({ length: 4 }, () => Math.random().toString(16).slice(2, 10)).join('-'); } };
+        const unirPresencia = () => {
+          try {
+            // Lo único que identifica a esta pestaña es una clave AL AZAR hecha aquí (no sale de nada del usuario: ni IP, ni navegador, ni ids, ni nombres) y track() va sin datos.
+            const cp = sb.channel('o-' + id + '-pres', { config: { private: true, presence: { key: claveAlAzar() } } });
+            let caido = false;
+            const cae = () => { if (caido) return; caido = true; try { sb.removeChannel(cp); } catch { } reintentarPres(); };
+            cp.subscribe((estado) => {
+              if (estado === 'SUBSCRIBED') { try { Promise.resolve(cp.track({})).then((r) => { if (r !== 'ok') cae(); else fallosPres = 0; }, cae); } catch { cae(); } }
+              else if (estado === 'CHANNEL_ERROR' || estado === 'TIMED_OUT') cae();
+            });
+          } catch { reintentarPres(); }
+        };
+        const reintentarPres = () => { setTimeout(unirPresencia, ESPERAS_PRES[Math.min(fallosPres++, ESPERAS_PRES.length - 1)]); };
+        unirPresencia();
+      });
+    }
+  }
+</script>
+</body>
+</html>
