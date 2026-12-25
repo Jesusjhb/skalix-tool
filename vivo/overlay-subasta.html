@@ -557,6 +557,9 @@
   });
   addEventListener('resize', () => { if (estado && refs) ajustar(); });
   addEventListener('skx-liviano', () => { if (estado) pintar(); });
+  addEventListener('skx-oculto', (e) => { if (e.detail) cerrarRed(); else avisos(); });
+  addEventListener('pagehide', cerrarRed);
+  addEventListener('pageshow', avisos);
   addEventListener('skx-oculto', () => { if (estado && refs) reloj(estado); });
   document.addEventListener('visibilitychange', () => { if (estado && refs) { if (!document.hidden && estado.terminaEn != null && estado.activa) refs.reloj.v.textContent = fmtReloj(Math.ceil((estado.terminaEn - ahora()) / 1000)); reloj(estado); } });
 
@@ -571,7 +574,7 @@
     }
     if (DEMO) { bucleDemo(); return; }
     recargar(); avisos();
-    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { }); };
     cfg(); cfgTimer = setInterval(cfg, 5000);
   };
   const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };

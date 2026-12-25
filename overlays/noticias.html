@@ -428,8 +428,8 @@ const SKXM = (() => {
     };
     setTimeout(tirar, 2500);
   } else if (!VISTA) {
-    fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
-    setInterval(() => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { }), 5000);
+    const leer = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { }); };
+    leer(); setInterval(leer, 5000);
     conectar({ alEvento });
   }
   // 9 dic 2026 · tarjeta 402: muestra (galería): ya entra QUIETA y LLENA (titular de ejemplo, teletipo detenido). El ejemplo es un regalo que despierta el titular, como el {evento} de la vista previa.

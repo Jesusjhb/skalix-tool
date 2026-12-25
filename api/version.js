@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
     return res.status(405).json({ ok: false });
   }
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   res.setHeader('Access-Control-Allow-Origin', '*');
   if (!URL || !SERVICIO) {
     return res.status(502).json({ ok: false, error: 'servicio no configurado' });

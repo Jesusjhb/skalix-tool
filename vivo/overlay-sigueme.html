@@ -456,10 +456,10 @@
     cadaVisto = CFG.cadaMinSigueme;
   }
   function tomarYo(y) { if (y && typeof y === 'object') YO = y; }
-  const leerPlan = () => ((VISTA || DEMO || enLinea) ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+  const leerPlan = () => { if (SKX.oculto || document.hidden) return; return ((VISTA || DEMO || enLinea) ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (enLinea || !d || typeof d.pro !== 'boolean') return;
     SIN_PRO = d.pro === false;   // lo que se dibuja cambia en la próxima aparición (el lienzo está vacío entre apariciones)
-  }).catch(() => { }));
+  }).catch(() => { })); };
   function pedirYo() { fetch('/yo/estado', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(tomarYo).catch(() => { }); }
 
   let vistaLista = false;   // 9 dic · sigueme-estilos-9dic: ?vista quieta ya dibujada (antes de eso, lo que llega solo se anota)
@@ -476,7 +476,7 @@
     const paso = P.get('paso');
     if (VISTA) { if (DEMO) { programar(300); } else { cuadro(paso); vistaLista = true; } skxMuestra({ guardado: [ID, (c) => dispatchEvent(new MessageEvent('message', { data: { config: c }, origin: location.origin }))], conFin: true, ejemplo: (fin) => { if (SKX_QUIETO) { cuadro('siguiendo'); fin(); } else aparecer(() => { cuadro(paso); fin(); }); } }); return; }   // 9 dic · sigueme-estilos-9dic: + vistaLista · 9 dic 2026 · tarjeta 402: el evento de ejemplo = una aparición completa (cursor y «¡SIGUIENDO!») y vuelve al cuadro quieto
     pedirYo();
-    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(tomarConfig).catch(() => { });
+    const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(tomarConfig).catch(() => { }); };
     cfgTimer = setInterval(cfg, 5000);
     const c1 = cfg(), p1 = leerPlan();
     planTimer = setInterval(leerPlan, 60000);

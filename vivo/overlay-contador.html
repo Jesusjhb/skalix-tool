@@ -819,6 +819,9 @@
   });
   addEventListener('resize', () => { if (estado) ajustar(); });
   addEventListener('skx-liviano', () => { if (estado) dibujar(); });
+  addEventListener('skx-oculto', (e) => { if (e.detail) cerrarRed(); else avisos(); });
+  addEventListener('pagehide', cerrarRed);
+  addEventListener('pageshow', avisos);
 
   const arrancar = () => {
     if (DEMO) { VISTA_ON(); bucle(); return; }
@@ -830,7 +833,7 @@
     }
     if (VISTA || REMOTO) return;                       // miniatura / online: sin red (el estado llega por postMessage)
     recargar(); avisos(); pedirYo();
-    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { }); };
     const c1 = cfg(), p1 = leerPlan(); cfgTimer = setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
     Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { entrada = true; if (estado) dibujar(); });
     yoTimer = setInterval(pedirYo, 60000);              // si todavía no hay nombre, reintenta cada minuto (corta solo al conseguirlo)

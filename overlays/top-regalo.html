@@ -1332,7 +1332,7 @@ const SKXM = (() => {
     }
   }
   function leerConfigTop() {
-    const leer = () => fetch('/config-overlay?o=' + ID_CFG_TOP, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    const leer = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID_CFG_TOP, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { }); };
     leer(); setInterval(leer, 5000);
   }
   async function pintarNuevo(d, animar) {

@@ -368,7 +368,7 @@
   }
 
   // 25 nov · plan: sin Pro (pro === false) los estilos de arte se dibujan como «oscuro». Sin dato (404, error, null) se respeta lo elegido.
-  const leerPlan = () => fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
+  const leerPlan = () => { if (SKX.oculto || document.hidden) return; return fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
     if (!d || typeof d.pro !== 'boolean') return;
     SIN_PRO = d.pro === false; usar();
   }).catch(() => { });
@@ -379,10 +379,10 @@
     if (!VISTA && !DEMO) {
       // fuera de ?vista: la config propia y la de Tus redes (cada 5 s; si no cambió, no se repinta)
       const pedir = (o) => fetch('/config-overlay?o=' + o, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-      const cfg = () => Promise.all([pedir(ID), pedir('redes')]).then(([a, b]) => {
+      const cfg = () => { if (SKX.oculto || document.hidden) return; return Promise.all([pedir(ID), pedir('redes')]).then(([a, b]) => {
         const c = {}; if (a) c[ID] = a[ID] && typeof a[ID] === 'object' ? a[ID] : a; if (b) c.redes = b.redes && !Array.isArray(b.redes) ? b.redes : b;
         tomarConfig(c);
-      });
+      }); };
       const c1 = cfg(), p1 = leerPlan();
       setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
       Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { entrada = true; usar(); });

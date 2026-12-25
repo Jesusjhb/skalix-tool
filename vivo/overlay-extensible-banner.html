@@ -519,7 +519,7 @@
       return;
     }
     if (VISTA || REMOTO) return;                       // miniatura / online: sin red (el estado llega por postMessage)
-    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { }); };
     cfg().then(leer); cfgTimer = setInterval(cfg, 5000);
   };
   const fin = () => { const listo = document.fonts ? Promise.race([document.fonts.load('800 25px "Poppins"'), document.fonts.load('600 25px "Geist"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); listo.then(arrancar); };

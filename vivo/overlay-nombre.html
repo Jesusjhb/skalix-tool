@@ -338,11 +338,11 @@
     if (redesMsg && !ejemplo) REDES = redesMsg;
     if (listo) { pintar(primera); primera = false; }
   }
-  const leerPlan = () => ((VISTA || DEMO || enLinea) ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+  const leerPlan = () => { if (SKX.oculto || document.hidden) return; return ((VISTA || DEMO || enLinea) ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (enLinea || !d || typeof d.pro !== 'boolean') return;
     const antes = estiloActual(); SIN_PRO = d.pro === false;
     if (listo && estiloActual() !== antes) pintar(false);   // cambió lo que se dibuja: se repinta sin repetir la entrada
-  }).catch(() => { }));
+  }).catch(() => { })); };
 
   const DEMO_REDES = [{ red: 'tiktok', usuario: '@sofi.plays' }, { red: 'youtube', usuario: '@sofiplays' }, { red: 'instagram', usuario: '@sofi.plays' }, { red: 'twitch', usuario: 'sofiplays' }, { red: 'x', usuario: '@sofi_plays' }, { red: 'tiktok', usuario: '@otra.cuenta' }];
   function vista() {
@@ -366,7 +366,7 @@
       skxMuestra({ guardado: [ID, (c) => { enLinea = true; listo = true; tomarConfig(c); }], ms: 60 });   // 9 dic 2026 · tarjeta 402: no reacciona a eventos: el pedido de ejemplo solo avisa «listo»
       return;
     }
-    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(tomarConfig).catch(() => { });
+    const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(tomarConfig).catch(() => { }); };
     const c1 = cfg(), p1 = leerPlan(); cfgTimer = setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
     Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { if (!listo) { listo = true; pintar(primera); primera = false; } });
   };

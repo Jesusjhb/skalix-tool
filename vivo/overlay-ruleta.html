@@ -971,7 +971,7 @@
     if (cola.length) procesar();   // había giros esperando a que llegaran los segmentos
   }
 
-  let pidiendo = null;
+  let pidiendo = null, es = null;
   function refrescar() {
     if (VISTA) return Promise.resolve();
     if (pidiendo) return pidiendo;
@@ -1004,7 +1004,7 @@
   function avisos() {
     // ⛔ SOLO ?avisos=1 (ver el comentario de arriba)
     let antes = false;
-    const es = new EventSource('/ruleta/eventos?avisos=1');
+    es = new EventSource('/ruleta/eventos?avisos=1');
     es.onmessage = (e) => {
       let d; try { d = JSON.parse(e.data); } catch { return; }
       if (d && d.tipo === 'giro') encolar(d);
@@ -1015,6 +1015,7 @@
     };
     es.onopen = () => { if (antes) refrescar(); antes = true; };   // al volver de un corte: lo que pasó mientras tanto
   }
+  function cerrarRed() { if (es) { try { es.close(); } catch { } es = null; } if (ac) { try { ac.close(); } catch { } ac = null; } }
 
   // ---------- config y mensajes de afuera ----------
   function tomarConfig(c) {
@@ -1030,6 +1031,9 @@
     if (e.data.giro) { if (muestra) { muestra = false; primero = false; vistos.clear(); } encolar(e.data.giro); }
     if (e.data.espera && e.data.espera.proximo !== undefined) { proximo = e.data.espera.proximo == null ? null : Number(e.data.espera.proximo) || null; pintarReloj(); }   // online: {espera:{esperaSeg, proximo}}
   });
+  addEventListener('skx-oculto', (e) => { if (e.detail) cerrarRed(); else { if (!es) avisos(); } });
+  addEventListener('pagehide', cerrarRed);
+  addEventListener('pageshow', () => { if (!es) avisos(); });
 
   // ---------- modos ----------
   const DEF = ['X2 puntos', 'Baile', 'Sin construir', 'Sentadillas', 'Canta', 'Solo pico', 'Mi skin', 'Grita GG'];
@@ -1059,7 +1063,7 @@
     }
     if (P.get('estilo')) ponerEstilo(P.get('estilo'));
     refrescar().then(avisos);   // sin motor todavía: se reintenta cada 5 s con la config, hasta que conteste
-    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { });
+    const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { }); };
     cfg(); setInterval(() => { cfg(); if (primero) refrescar(); }, 5000);
   };
   // _comun.js: opcional. Se pide como script; si no existe (404) no pasa nada.

@@ -435,7 +435,7 @@
     if (listo && [estiloActual(), CFG.texto, CFG.minutos].join('|') !== antes) dibujar(antes.split('|')[0] !== estiloActual());
   }
   let listo = false;
-  const leerCfg = () => fetch('/config-overlay?o=pantalla', { cache: 'no-store' }).then(r => r.json()).then((c) => { if (PANTALLA === 'pausa') ptConfig(c && c.pantalla && c.pantalla.paraTiktok); tomarConfig(c); }).catch(() => { });   // 9 dic · + para-tiktok-config-9dic
+  const leerCfg = () => { if (SKX.oculto || document.hidden) return; return fetch('/config-overlay?o=pantalla', { cache: 'no-store' }).then(r => r.json()).then((c) => { if (PANTALLA === 'pausa') ptConfig(c && c.pantalla && c.pantalla.paraTiktok); tomarConfig(c); }).catch(() => { }); };   // 9 dic · + para-tiktok-config-9dic
   // plan: GET /pro/estado → {pro}. Sin Pro los 4 estilos con arte se dibujan como «oscuro»; cambió lo que se dibuja → se redibuja
   const leerPlan = () => fetch(RUTA_PLAN, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
     if (!d || typeof d.pro !== 'boolean') return;
@@ -499,8 +499,8 @@
       // app (127.0.0.1): config cada 5 s; en pausa, lo del directo al abrir y después el sondeo de /api/vivo (igual que overlay-ultimos.html)
       setInterval(leerCfg, 5000); planTimer = setInterval(leerPlan, 60000);
       if (PANTALLA === 'pausa') {   // nombre del marco neon: config del marco y, si no hay, /yo/estado (404 tolerado)
-        const nm = () => fetch('/config-overlay?o=marco-camara', { cache: 'no-store' }).then(r => r.json()).then(tomarMarco).catch(() => { });
-        const yo = () => fetch('/yo/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j) tomarYo(j); }).catch(() => { });
+        const nm = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=marco-camara', { cache: 'no-store' }).then(r => r.json()).then(tomarMarco).catch(() => { }); };
+        const yo = () => { if (SKX.oculto || document.hidden) return; fetch('/yo/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j) tomarYo(j); }).catch(() => { }); };
         nm(); yo(); setInterval(() => { nm(); if (!NOM.cfg) yo(); }, 5000);
       }
       if (PANTALLA === 'pausa') {

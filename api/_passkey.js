@@ -118,7 +118,7 @@ function leerCookie(req) {   // si llegan DOS cookies con ese nombre no se usa n
   if (v.length !== 1) return null; const t = v[0].slice(COOKIE.length + 1);
   return /^[A-Za-z0-9_-]{43}$/.test(t) ? t : null;
 }
-const cookieSet = (token) => COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=' + (30 * 86400);
+const cookieSet = (token) => COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=' + (7 * 86400);
 const cookieBorrar = () => COOKIE + '=; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=0';
 // ---- CSRF para todo lo que va con cookie: SameSite=Strict no alcanza (tool. y p.skalix.com.ar son del mismo sitio)
 function origenOk(req) {

@@ -176,7 +176,7 @@
     { nombre: 'el_tano22', foto: 'arte/persona-2.webp', monedas: 8300 },
     { nombre: 'mili.costa', foto: 'arte/persona-3.webp', monedas: 5120 } ],
     seguidoresNuevos: 34, vistas: 1240, likes: 0, monedas: 25870, duracionMin: 192, fecha: 0 };
-  let datos = null, pintado = '', recibido = false, tGet = 0, yaEntro = false;
+  let datos = null, pintado = '', recibido = false, tGet = 0, yaEntro = false, es = null;
 
   const miles = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const duracion = (m) => { m = Math.max(0, Math.round(Number(m) || 0)); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? h + ' h ' + r + ' min' : h + ' h') : r + ' min'; };
@@ -332,10 +332,12 @@
   }
   function avisos() {
     // ⛔ SOLO ?avisos=1: sin eso la app lo contaría como una fuente de OBS de Acciones
-    let es; try { es = new EventSource('/acciones/eventos?avisos=1'); } catch { return; }
+    if (es) return;
+    try { es = new EventSource('/acciones/eventos?avisos=1'); } catch { return; }
     es.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch { return; } if (d && d.tipo === 'resumen') recargar(); };
     es.onerror = () => { if (es.readyState === 2) es.close(); };   // sin canal: no insistir (el GET cada 30 s alcanza)
   }
+  function cerrarRed() { if (es) { try { es.close(); } catch { } es = null; } clearInterval(tGet); tGet = 0; }
 
   const arrancar = () => {
     ajustar();
@@ -348,12 +350,15 @@
     skxMuestra({ guardado: [ID, tomarConfig], ms: 60 });   // 9 dic 2026 · tarjeta 402: no reacciona a eventos: el pedido de ejemplo solo avisa «listo»
     if (!DEMO && !VISTA) {
       recargar(); tGet = setInterval(recargar, 30000); avisos();
-      const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { });
+      const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { }); };
       cfg(); setInterval(cfg, 5000);
     }
   };
   addEventListener('resize', ajustar);
   addEventListener('skx-liviano', () => { if (datos) { pintado = ''; poner(datos); } });
+  addEventListener('skx-oculto', (e) => { if (e.detail) cerrarRed(); else { if (!tGet) tGet = setInterval(recargar, 30000); if (!es) avisos(); } });
+  addEventListener('pagehide', cerrarRed);
+  addEventListener('pageshow', () => { if (!tGet) tGet = setInterval(recargar, 30000); if (!es) avisos(); });
 
   const fin = () => { const l = document.fonts ? Promise.race([document.fonts.load('800 80px "Poppins"').then(() => document.fonts.load('600 30px "Poppins"')), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve(); l.then(arrancar); };
   const s = document.createElement('script'); s.src = '_comun.js'; s.onload = s.onerror = () => {

@@ -632,6 +632,9 @@
   });
   addEventListener('resize', () => { if (estado && refs) ajustar(); });
   addEventListener('skx-liviano', () => { if (estado) pintar(); });
+  addEventListener('skx-oculto', (e) => { if (e.detail) cerrarRed(); else avisos(); });
+  addEventListener('pagehide', cerrarRed);
+  addEventListener('pageshow', avisos);
   addEventListener('skx-oculto', () => { if (estado && refs) reloj(estado); });
   document.addEventListener('visibilitychange', () => { if (estado && refs) { if (!document.hidden && estado.terminaEn != null && estado.activa) refs.pi.textContent = fmtReloj(Math.ceil((estado.terminaEn - ahora()) / 1000)); reloj(estado); } });
 
@@ -641,7 +644,7 @@
     skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { const e = demoEstado(); kEj++; e.opciones[1].votos += 30 * kEj; e.total += 30 * kEj; if (!SKX_QUIETO) document.body.classList.remove('vista'); poner(e); }, ms: 1600 });
     if (VISTA || DEMO) return;
     recargar(); avisos();
-    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { }); };
     const c1 = cfg(), p1 = leerPlan();
     cfgTimer = setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
     Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { entrada = true; if (estado) pintar(); });

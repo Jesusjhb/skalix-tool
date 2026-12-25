@@ -780,12 +780,13 @@
       skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => uno(kEj++), ms: 1500 });
     } else {
       // app (127.0.0.1): lo del directo actual al abrir y después lo que va llegando (incluye «Probar», que no queda guardado)
-      const cfg = () => fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then((c) => { ptConfig(c && c[ID] && c[ID].paraTiktok); tomarConfig(c); }).catch(() => { });   // 9 dic · + para-tiktok-config-9dic
+      const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then((c) => { ptConfig(c && c[ID] && c[ID].paraTiktok); tomarConfig(c); }).catch(() => { }); };   // 9 dic · + para-tiktok-config-9dic
       cfg(); setInterval(cfg, 5000);
       fetch('/api/vivo/directo', { cache: 'no-store' }).then(r => r.json()).then(j => { (j.ultimosRegalos || []).slice().reverse().forEach(x => tomar(x, false)); }).catch(() => { });
       let desde = null;
       const leer = async () => {
         try {
+          if (SKX.oculto || document.hidden) return;
           const j = await fetch('/api/vivo' + (desde === null ? '' : '?desde=' + desde), { cache: 'no-store' }).then(r => r.json());
           if (desde !== null && j.ultimo < desde) desde = null;     // Skalix se reinició
           (j.items || []).forEach(x => { if (desde === null) { if (!x.prueba) tomar(x, false); } else tomar(Object.assign({}, x, { t: x.t || Date.now() }), true); });

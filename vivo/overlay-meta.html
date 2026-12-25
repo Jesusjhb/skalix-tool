@@ -1290,11 +1290,16 @@
   function ponerLograda(v) { const s = String(v || '').trim().toLowerCase(), ok = /^#[0-9a-f]{6}$/.test(s) ? s : (/^[0-9a-f]{6}$/.test(s) ? '#' + s : ''); if (ok) document.body.style.setProperty('--lg', ok); else document.body.style.removeProperty('--lg'); }
   // 16 dic 2026 · #376: sonido al cumplir (sonidoCumple = nombre de un archivo de Acciones; vacío = apagado). Mismo mecanismo que sonidoSuma del Extensible: /acciones/archivo/<nombre>.
   // Solo suena en OBS local (no en vista previa ni ?demo) y solo al ver el paso de «no cumplida» a «cumplida» (o una vuelta nueva de una meta encadenada): nunca al abrir ni recargar si ya estaba cumplida.
-  let SON_CUMPLE = { n: '', v: 70 }, ultSonCumple = 0;
+  let SON_CUMPLE = { n: '', v: 70 }, ultSonCumple = 0, elCumple = null;
   function ponerSonidoCumple(m) { SON_CUMPLE = { n: String((m && m.sonidoCumple) || ''), v: Math.max(0, Math.min(100, Number(m && m.volCumple) || 0)) }; }
   function sonarCumple() {
     if (!LOCAL || !SON_CUMPLE.n || Date.now() - ultSonCumple < 1500) return; ultSonCumple = Date.now();
-    try { const a = new Audio('/acciones/archivo/' + encodeURIComponent(SON_CUMPLE.n)); a.volume = SON_CUMPLE.v / 100; a.play().catch(() => { }); } catch { }
+    try {
+      if (!elCumple) { elCumple = new Audio(); elCumple.preload = 'none'; }
+      elCumple.src = '/acciones/archivo/' + encodeURIComponent(SON_CUMPLE.n);
+      elCumple.volume = SON_CUMPLE.v / 100;
+      elCumple.play().catch(() => { });
+    } catch { }
   }
   ponerLograda(P.get('lograda'));
   ponerColor(P.get('color'));
@@ -1305,12 +1310,12 @@
   if (LOCAL) $('lienzo').style.visibility = 'hidden';
   let c1 = Promise.resolve();
   // 10 dic 2026 · 593 tanda 2: antes solo leía la config si faltaba tema, color o fuente en el link; ahora siempre (en OBS), para recibir las animaciones elegidas. Tema, color y fuente del link siguen mandando (cada uno se ignora si viene en el link)
-  if (!P.has('vista') && !SKX_MU) { const t = () => fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then(c => { const m = (c && c.meta) || {}; if (!P.get('tema')) ponerTema(m.temaMeta); if (!P.get('color')) ponerColor(m.colorMeta); if (!P.get('fuente')) ponerFuente(m.fuenteMeta); if (!P.get('lograda')) ponerLograda(m.colorLograda); ponerSonidoCumple(m); anim.config(m); }).catch(() => { }); c1 = t(); setInterval(t, 5000); }
+  if (!P.has('vista') && !SKX_MU) { const t = () => { if (SKX.oculto || document.hidden) return; return fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then(c => { const m = (c && c.meta) || {}; if (!P.get('tema')) ponerTema(m.temaMeta); if (!P.get('color')) ponerColor(m.colorMeta); if (!P.get('fuente')) ponerFuente(m.fuenteMeta); if (!P.get('lograda')) ponerLograda(m.colorLograda); ponerSonidoCumple(m); anim.config(m); }).catch(() => { }); }; c1 = t(); setInterval(t, 5000); }
   if (LOCAL) {
-    const leerPlan = () => fetch(RUTA_PLAN, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+    const leerPlan = () => { if (SKX.oculto || document.hidden) return; return fetch(RUTA_PLAN, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
       if (!d || typeof d.pro !== 'boolean') return;
       const antes = SIN_PRO; SIN_PRO = d.pro === false; if (antes !== SIN_PRO) ponerTema(TEMA_ELEGIDO);
-    }).catch(() => { });
+    }).catch(() => { }); };
     const p1 = leerPlan(); setInterval(leerPlan, 60000);
     Promise.race([Promise.all([c1, p1, PRIMERA]), new Promise(ok => setTimeout(ok, 3000))]) /* 9 dic 2026 · tarjeta 220: en OBS el lienzo espera tambien la primera lectura de la meta (tope 3 s): sin destello de otro estilo o de una meta apagada */.then(() => { $('lienzo').style.visibility = ''; animIniciar(); });   // 10 dic 2026 · 593 tanda 2: la entrada corre cuando ya hay config
   }

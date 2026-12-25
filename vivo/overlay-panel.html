@@ -292,12 +292,12 @@
     setTimeout(paso, 2600);
   } else if (!sinRed) {
     const todoURL = P.has('estilo') && P.has('texto') && P.has('icono');   // con los tres en la URL no hace falta la config
-    const leer = () => fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then(c => poner((c && c.panel) || {})).catch(() => { });
+    const leer = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay', { cache: 'no-store' }).then(r => r.json()).then(c => poner((c && c.panel) || {})).catch(() => { }); };
     // plan: GET /pro/estado → {pro}; sin dato (404, error, null) se respeta lo elegido
-    const leerPlan = () => fetch('/pro/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+    const leerPlan = () => { if (SKX.oculto || document.hidden) return; return fetch('/pro/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
       if (!d || typeof d.pro !== 'boolean') return;
       const antes = act(); SIN_PRO = d.pro === false; if (act() !== antes) pintar();
-    }).catch(() => { });
+    }).catch(() => { }); };
     // OBS local: no se muestra nada (opacity 0) hasta tener config y plan, con tope de 1,5 s: así un estilo Pro no asoma un instante a quien no lo tiene
     document.body.style.opacity = '0';
     Promise.race([Promise.all([todoURL ? null : leer(), leerPlan()]), new Promise(r => setTimeout(r, 1500))]).then(() => { document.body.style.opacity = ''; });

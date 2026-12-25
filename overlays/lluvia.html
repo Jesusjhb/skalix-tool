@@ -357,7 +357,7 @@ const SKXM = (() => {
     let k = 0; const tirar = () => { regalo(R[k % 3]); k++; setTimeout(tirar, k % 3 === 0 ? 7000 : 3600); };
     setTimeout(tirar, 600);
   } else if (!VISTA) {
-    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    const leer = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { }); };
     leer(); setInterval(leer, 5000);
     // 18 nov (1.9.108): con «También con bits y subs de Twitch» (conTwitch) cae plata con eso también
     conectar({ alEvento: (ev) => { if (ev.tipo === 'regalo' || (ev.tipo === 'plata-twitch' && CFG.conTwitch)) regalo(ev); } });

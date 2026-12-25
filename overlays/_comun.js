@@ -103,7 +103,7 @@ function conectar({ alCargar, alEvento }) {
   // onerror; y si el navegador lo da por CLOSED tampoco reconecta solo. Como el overlay no tenia ningun vigia, no
   // se enteraba. Ahora el servidor manda un latido con nombre cada 15 s (no llega a onmessage) y, si pasan 45 s
   // sin oir nada, el overlay cierra el canal, lo abre de nuevo y vuelve a pedir el estado (alCargar).
-  let canal = null, ultimo = Date.now(), caido = false;
+  let canal = null, ultimo = Date.now(), caido = false, enPausa = false, tVigia = 0;
   const oir = () => { ultimo = Date.now(); };
 
   function abrir() {
@@ -132,10 +132,33 @@ function conectar({ alCargar, alEvento }) {
       pedirEstado();
     };
   }
+
+  // 24 dic · Cuando OBS oculta la fuente (body.oculto / pestaña oculta) se cierra el
+  // EventSource para no seguir consumiendo red en reposo; se reabre al volver a verse.
+  function cerrarCanal() {
+    enPausa = true;
+    if (tVigia) { clearInterval(tVigia); tVigia = 0; }
+    if (canal) { try { canal.close(); } catch { } }
+    canal = null;
+  }
+  function reabrirCanal() {
+    if (!enPausa) return;
+    enPausa = false;
+    pedirEstado();
+    tVigia = setInterval(() => {
+      if (!enPausa && Date.now() - ultimo > 45000) { caido = true; abrir(); }
+    }, 10000);
+    abrir();
+  }
+
+  window.addEventListener('skx-oculto', (e) => { if (e.detail === true) cerrarCanal(); else reabrirCanal(); });
+  addEventListener('pagehide', cerrarCanal);
+  addEventListener('pageshow', reabrirCanal);
+
   abrir();
 
-  setInterval(() => {
-    if (Date.now() - ultimo > 45000) { caido = true; abrir(); }
+  tVigia = setInterval(() => {
+    if (!enPausa && Date.now() - ultimo > 45000) { caido = true; abrir(); }
   }, 10000);
 
   return canal;

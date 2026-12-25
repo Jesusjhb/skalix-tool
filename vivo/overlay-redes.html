@@ -402,7 +402,7 @@
     arranco = true; if (cfgPend) { const c0 = cfgPend; cfgPend = null; tomarConfig(c0); }   // 10 dic 2026 · 593: la config que llegó antes de arrancar
     skxMuestra({ guardado: [ID, tomarConfig], ejemplo: () => { if (lista.length > 1) { idx = (idx + 1) % lista.length; poner(idx); } }, ms: 700 });   // 9 dic 2026 · tarjeta 402: el evento de ejemplo pasa a la red siguiente
     if (!DEMO && !VISTA) {
-      const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { });
+      const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.json()).then(tomarConfig).catch(() => { }); };
       cfg(); setInterval(cfg, 5000);
     }
   };

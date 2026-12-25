@@ -231,10 +231,10 @@
     if (e.data.seguidor) alEvento(P.has('o') ? { tipo: 'seguidor', usuario: e.data.seguidor } : { tipo: 'seguidor', prueba: true });   // online es un seguidor real (respeta conSeguidorAsoma); en el editor es la prueba
     if (e.data.regalo) alEvento(Object.assign({}, e.data.regalo, { tipo: 'regalo' }));   // 16 dic · online (o.html) manda {regalo: ev}; alEvento respeta conRegaloAsoma
   });
-  const tic = () => { if (CFG.minutos > 0 && Date.now() >= proximo) { proximo = Date.now() + CFG.minutos * 60000; encolar(); } };
+  const tic = () => { if (SKX.oculto || document.hidden) return; if (CFG.minutos > 0 && Date.now() >= proximo) { proximo = Date.now() + CFG.minutos * 60000; encolar(); } };
   if (DEMO) setTimeout(encolar, 600);
   else if (!VISTA) {
-    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const leer = () => { if (SKX.oculto || document.hidden) return; return fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { }); };
     leer(); setInterval(leer, 5000);
     conectar({ alEvento });
     setInterval(tic, 1000);

@@ -454,7 +454,7 @@ const SKXM = (() => {
     }, 4000);
   } else {
     leer(); setInterval(leer, 10000);
-    const leerCfg = () => fetch('/config-overlay?o=ranking', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(tomarCfg).catch(() => { });
+    const leerCfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=ranking', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(tomarCfg).catch(() => { }); };
     leerCfg(); setInterval(leerCfg, 5000);
   }
   // 9 dic 2026 · tarjeta 402: muestra (galería): ya entra por la rama DEMO (EJEMPLO, sin red). No reacciona a eventos: solo avisa «listo». Lo guardado entra por el postMessage {config} (tomarCfg).

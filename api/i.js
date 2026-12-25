@@ -65,7 +65,7 @@ module.exports = async (req, res) => {
     if (r.ok && j && j.ok && j.codigo) {
       const codigo = String(j.codigo).replace(/[^A-Za-z0-9]/g, '');
       if (codigo) {
-        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
         res.setHeader('Location', `/?ref=${codigo}`);
         return res.status(302).end();
       }

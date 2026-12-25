@@ -522,11 +522,11 @@
   }
   function cerrarRed() { if (es) { es.close(); es = null; } clearInterval(cfgTimer); clearInterval(planTimer); }
   // 25 nov · plan: sin Pro (pro === false) carta, horizontal y duo se dibujan como «oscuro»; si cambia lo que se dibuja, se redibuja
-  const leerPlan = () => (enLinea ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
+  const leerPlan = () => { if (SKX.oculto || document.hidden) return; return (enLinea ? Promise.resolve() : fetch(RUTA_PLAN, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((d) => {
     if (enLinea || !d || typeof d.pro !== 'boolean') return;
     const antes = estiloActual(); SIN_PRO = d.pro === false;
     if (estiloActual() !== antes && estado && estado.visible) { ultimo = ''; dibujar(); }
-  }).catch(() => { }));
+  }).catch(() => { })); };
   function avisos() {
     es = new EventSource('/perfil/eventos?avisos=1');
     es.onmessage = (ev) => {
@@ -585,6 +585,9 @@
   });
   addEventListener('resize', () => { if (nodo) ajustar(!!(estado && limpioP(estado.duo))); });
   addEventListener('skx-liviano', () => { if (estado && estado.visible) { ultimo = ''; dibujar(); } });
+  addEventListener('skx-oculto', (e) => { if (e.detail) cerrarRed(); else avisos(); });
+  addEventListener('pagehide', cerrarRed);
+  addEventListener('pageshow', avisos);
 
   // marcos.json (archivo estático de la propia carpeta de la app): si está, manda sobre la tabla embebida y redibuja una vez
   const leerMarcos = () => fetch('img/marcos/marcos.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((j) => {
@@ -603,7 +606,7 @@
     }
     if (VISTA || REMOTO) return;
     recargar(); avisos();
-    const cfg = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { });
+    const cfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(tomarConfig).catch(() => { }); };
     const c1 = cfg(), p1 = leerPlan();
     cfgTimer = setInterval(cfg, 5000); planTimer = setInterval(leerPlan, 60000);
     Promise.race([Promise.all([c1, p1]), new Promise((ok) => setTimeout(ok, 1500))]).then(() => { entrada = true; if (estado && estado.visible) { ultimo = ''; dibujar(); } });

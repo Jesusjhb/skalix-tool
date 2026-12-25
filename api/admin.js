@@ -25,6 +25,7 @@ const URL_SB = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 // 9 dic · las funciones skalix_admin_* se llaman con la clave de servicio (no con la anon): así la base puede
 // cerrarlas al público y solo este servidor las ejecuta. Igual que api/canjear.js.
 const SERVICIO = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const crypto = require('node:crypto');
 
 // 17 dic 2026 · #501 punto 17 (SQL 56): si esa cuenta o PC paga Pro con la suscripción automática de PayPal, el Pro que se da se superpone
 // con lo que PayPal cobra (ese cobro corre desde el día en que PayPal cobra y no suma). Devuelve el aviso para pausar ese cobro (o cancelarlo
@@ -214,6 +215,11 @@ module.exports = async (req, res) => {
 
 
     if (accion === 'soy') return res.json({ ok: true, admin: true });
+
+    // 1b. segundo límite por identificador de admin (además del HMAC de IP): bloquea fuerza bruta distribuida desde distintas IPs
+    const adminClave = crypto.createHmac('sha256', SERVICIO).update('admin|clave_admin').digest('hex').slice(0, 32) + '|clave_admin';
+    const adminOk = await rpc('skalix_pk_limite', { p_clave: adminClave, p_max: 5, p_seg: 900 });
+    if (!adminOk || !adminOk.ok) return res.status(429).json({ ok: false, motivo: 'Demasiados intentos. Espera un momento.' });
 
     // 2. La clave de admin (la compara Supabase)
     t = String(b.clave_admin || '');

@@ -468,12 +468,17 @@
   let animIniciada = false, animCfgOk = enVista, animReentrar = false, saliendoCaja = false, ocDeseado = false;
   const animIntentar = () => { if (!animIniciada && animCfgOk && st) { animIniciada = true; anim.entra(); } };
   if (!enVista) setTimeout(() => { animCfgOk = true; animIntentar(); }, 2500);   // si el motor no responde, a los 2,5 s
-  let ultSonido = 0;
+  let ultSonido = 0, elSuma = null;
   function sonar() {
     // en la vista previa del editor no suena (las sumas de ejemplo caen cada pocos segundos); en OBS sí
     if (enVista || !cfg.sonidoSuma || Date.now() - ultSonido < 400) return;
     ultSonido = Date.now();
-    try { const a = new Audio('/acciones/archivo/' + encodeURIComponent(cfg.sonidoSuma)); a.volume = Math.max(0, Math.min(1, (Number(cfg.volSuma) || 0) / 100)); a.play().catch(() => { }); } catch { }
+    try {
+      if (!elSuma) { elSuma = new Audio(); elSuma.preload = 'none'; }
+      elSuma.src = '/acciones/archivo/' + encodeURIComponent(cfg.sonidoSuma);
+      elSuma.volume = Math.max(0, Math.min(1, (Number(cfg.volSuma) || 0) / 100));
+      elSuma.play().catch(() => { });
+    } catch { }
   }
   const tomarCfg = (c) => { if (c && c.subathon) { cfg = { ...cfg, ...c.subathon, ...urlCfg }; anim.config(cfg); animCfgOk = true; aplicarPers(cfg); aplicarAvz(cfg); if (st) pintar(); } };
   // ---------- 10 dic 2026 · 297: personalización común (color, color2, fondo, sinfondo, letra, txtTitulo) ----------
@@ -745,6 +750,7 @@
   }
   async function leer() {
     try {
+      if (SKX.oculto || document.hidden) return;
       const j = await fetch('/api/subathon' + (ultima === null ? '' : '?desde=' + ultima), { cache: 'no-store' }).then(r => r.json());
       if (ultima !== null) (j.sumas || []).forEach(suma); else semillaUlt(j.sumas);   // 16 dic · 399: la primera lectura llena la lista de últimos
       ultima = j.ultimaSuma; st = j; base = j.faltaMs; recibido = Date.now();
@@ -753,7 +759,7 @@
   }
   // 19 nov (UX) · los ajustes: en la vista previa llegan por postMessage al tocarlos; en OBS se leen cada 5 s
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarCfg(e.data.config); });
-  if (!enVista) { const leerCfg = () => fetch('/config-overlay?o=subathon', { cache: 'no-store' }).then(r => r.json()).then(tomarCfg).catch(() => { }); leerCfg(); setInterval(leerCfg, 5000); }
+  if (!enVista) { const leerCfg = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=subathon', { cache: 'no-store' }).then(r => r.json()).then(tomarCfg).catch(() => { }); }; leerCfg(); setInterval(leerCfg, 5000); }
   if (P.has('remoto')) {
     addEventListener('message', (e) => {
       if (e.origin !== location.origin || !e.data || !e.data.subathon) return;
@@ -772,8 +778,8 @@
     // 9 dic 2026 · tarjeta 402: el evento de ejemplo suma 1 minuto (con su aviso «+1 min»)
     skxMuestra({ guardado: ['subathon', tomarCfg], ejemplo: () => { base += 60000; st.faltaMs = base; suma({ seg: 60, quien: 'sofi.plays', por: 'seguidor' }); }, ms: 1600 });
   } else { leer(); setInterval(leer, 1500); }
-  setInterval(pintar, 250);
-  setInterval(() => { if (st && msActivo() && (st.estado === 'corriendo' || cfg.alCero === 'negativo')) pintar(); }, 50);   // 16 dic · 363: con milisegundos el reloj se repinta más seguido (solo si están prendidos)
+  setInterval(() => { if (SKX.oculto || document.hidden) return; pintar(); }, 250);
+  setInterval(() => { if (SKX.oculto || document.hidden) return; if (st && msActivo() && (st.estado === 'corriendo' || cfg.alCero === 'negativo')) pintar(); }, 50);   // 16 dic · 363: con milisegundos el reloj se repinta más seguido (solo si están prendidos)
   aplicarAvz(cfg);   // 16 dic · 363 y 399: valores del link de prueba (?ms=1, ?ultimos=3…); sin ellos no cambia nada
   // 25 nov · rendimiento: _comun.js es opcional (da SKX.liviano y body.oculto, que pausa las animaciones cuando OBS no muestra la fuente). Al volver a verse se repinta al instante.
   { const sc = document.createElement('script'); sc.src = '_comun.js'; document.head.appendChild(sc);

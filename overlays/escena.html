@@ -308,7 +308,7 @@ const SKXM = (() => {
   function tomarConfig(c) { if (c && c[ID]) { SKX.aplicarConfig(c, ID); const modo = CFG.modo, est = CFG.estiloEscena; Object.assign(CFG, c[ID]); if (P.get('modo')) CFG.modo = modo; if (P.get('estilo')) CFG.estiloEscena = est; aplicar(); } }
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.config) tomarConfig(e.data.config); });
   if (!(P.has('vista') || P.has('demo'))) {
-    const leer = () => fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { });
+    const leer = () => { if (SKX.oculto || document.hidden) return; fetch('/config-overlay?o=' + ID, { cache: 'no-store' }).then(r => r.json()).then(tomarConfig).catch(() => { }); };
     leer(); setInterval(leer, 5000);
   }
   aplicar();
