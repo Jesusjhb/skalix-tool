@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cookies · Skalix Tool</title>
+<meta name="description" content="Qué cookies y almacenamiento usa Skalix Tool, para qué sirven y cómo gestionarlos.">
+<link rel="canonical" href="https://skalix.com.ar/cookies/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#08060f">
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Unbounded-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fuentes/Geist-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/menu.css">
+<script src="/menu.js" defer></script>
+<style>
+.legal { max-width: 760px; margin: 0 auto; padding: 132px max(16px, env(safe-area-inset-right, 0px)) 88px max(16px, env(safe-area-inset-left, 0px)); }
+.legal-tipo { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--accent-line);
+              background: rgba(149, 0, 255, .08); font: 500 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.legal h1 { margin: 20px 0 0; font: 600 clamp(32px, 5.4vw, 56px)/1.05 var(--display); letter-spacing: -.03em; text-wrap: balance; }
+.legal-bajada { margin: 18px 0 0; font-size: clamp(17px, 1.6vw, 19px); line-height: 1.6; color: var(--text-200); text-wrap: pretty; }
+.legal-fecha { margin: 14px 0 0; font: 500 14px/1.4 var(--mono); color: var(--text-300); }
+.legal-indice { margin-top: 32px; padding: 18px 20px; border-radius: 16px; background: var(--bg-200); border: 1px solid var(--line-100); }
+.legal-indice p { margin: 0 0 8px; font: 500 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-300); }
+.legal-indice ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.legal-indice a { color: var(--text-100); text-decoration: none; }
+.legal-indice a:hover { color: var(--accent-text); }
+.legal section { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line-100); scroll-margin-top: 96px; }
+.legal h2 { margin: 0; font: 600 clamp(22px, 2.6vw, 28px)/1.2 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.legal h3 { margin: 28px 0 0; font: 600 18px/1.3 var(--display); color: var(--text-100); }
+.legal p, .legal li { font-size: 17px; line-height: 1.65; color: var(--text-200); }
+.legal p { margin: 14px 0 0; }
+.legal ul { margin: 14px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.legal strong { color: var(--text-100); font-weight: 600; }
+.legal a { color: var(--accent-text); text-underline-offset: 3px; }
+.legal code { font-family: var(--mono); font-size: .92em; color: var(--text-100); overflow-wrap: anywhere; }
+.legal blockquote { margin: 16px 0 0; padding: 14px 18px; border-left: 3px solid var(--accent-line); background: var(--bg-200); border-radius: 0 12px 12px 0; }
+.legal blockquote p { margin: 0; font-size: 15px; }
+.legal-nota { margin-top: 16px; padding: 16px 18px; border-radius: 14px; background: var(--bg-200); border: 1px solid var(--line-100); }
+.legal-nota p { margin: 0; }
+.legal-correo { font-family: var(--mono); color: var(--text-100); user-select: all; }
+.falta { padding: 0 6px; border-radius: 6px; background: #ff3b5c; color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+
+<nav class="menu" aria-label="Principal">
+  <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="88" height="30" alt="Skalix"></a>
+  <div class="menu-links">
+    <a href="/#funciones">Funciones</a>
+    <a href="/overlays-para-obs/">Overlays</a>
+    <a href="/cambios/">Cambios</a>
+  </div>
+  <a class="btn btn-1 calla" href="/descargar/">Descargar</a>
+</nav>
+
+<main id="contenido" class="legal">
+  <span class="legal-tipo">Cookies</span>
+  <h1>Política de Cookies</h1>
+  <p class="legal-bajada">Esta página explica qué cookies y almacenamiento local usa la web de Skalix Tool (skalix.com.ar), para qué sirven y cómo puedes gestionarlos. Última actualización: 25 de diciembre de 2026.</p>
+  <p class="legal-fecha">Responsable: Jesús Herrera, La Plata, Buenos Aires, Argentina &middot; contacto@<wbr>skalix.com.ar</p>
+
+  <div class="legal-indice">
+    <p>Contenido</p>
+    <ol>
+      <li><a href="#que-son">¿Qué son las cookies?</a></li>
+      <li><a href="#que-usamos">¿Qué usamos en esta web?</a></li>
+      <li><a href="#sesion-admin">Cookie de sesión del panel de administración</a></li>
+      <li><a href="#localstorage">Preferencias guardadas en tu navegador</a></li>
+      <li><a href="#terceros">Servicios de terceros</a></li>
+      <li><a href="#gestionar">Cómo gestionar y desactivar las cookies</a></li>
+      <li><a href="#derechos">Tus derechos sobre tus datos</a></li>
+    </ol>
+  </div>
+
+  <section id="que-son">
+    <h2>¿Qué son las cookies?</h2>
+    <p>Las cookies son archivos pequeños que un sitio web guarda en tu navegador cuando lo visitas. Sirven para recordar preferencias, mantener sesiones abiertas o medir el uso del sitio. Según su origen y propósito pueden ser propias o de terceros, y técnicas (necesarias) o no técnicas (analíticas, publicitarias).</p>
+  </section>
+
+  <section id="que-usamos">
+    <h2>¿Qué usamos en esta web?</h2>
+    <p>La parte pública de Skalix Tool <strong>no instala cookies de rastreo, de publicidad ni de analítica.</strong> No usamos Google Analytics, píxeles de redes sociales ni servicios que perfilen a los visitantes.</p>
+    <p>La única medición de visitas es Vercel Web Analytics, que funciona <strong>sin cookies</strong> y no identifica a los usuarios (se excluye de las áreas privadas: <code>/o/</code>, <code>/overlays/</code>, <code>/vivo/</code>, <code>/cofres/</code>, <code>/torneo/</code>).</p>
+  </section>
+
+  <section id="sesion-admin">
+    <h2>Cookie de sesión del panel de administración</h2>
+    <p>El panel de administrador (<code>/admin</code>) usa una cookie técnica de sesión, <strong>HttpOnly, Secure y SameSite=Strict</strong>, con una vida de 7 a 30 días según el dispositivo. Esta cookie:</p>
+    <ul>
+      <li>no es accesible desde JavaScript (HttpOnly), por lo que scripts de la página no pueden leerla;</li>
+      <li>viaja solo por conexiones seguras (Secure);</li>
+      <li>se envía solo al mismo sitio (SameSite=Strict);</li>
+      <li>sirve únicamente para mantener la sesión del administrador entre peticiones.</li>
+    </ul>
+    <p>Si no accedés al panel de administración, esta cookie no se crea en tu navegador.</p>
+  </section>
+
+  <section id="localstorage">
+    <h2>Preferencias guardadas en tu navegador (localStorage)</h2>
+    <p>Algunas preferencias visuales se guardan en el almacenamiento local de tu navegador (<code>localStorage</code>), no en cookies. Por ejemplo: si cerraste la banderola de avisos (<code>skalix-banderola</code>) y el estado de revelado de secciones al bajar. Estos datos nunca salen de tu dispositivo y no se envían a ningún servidor.</p>
+    <p>Puedes borrarlos en cualquier momento desde la configuración de tu navegador (datos de sitios / almacenamiento local).</p>
+  </section>
+
+  <section id="terceros">
+    <h2>Servicios de terceros</h2>
+    <p>Algunos recursos externos se cargan solo cuando interactuás con ellos (no se instalan cookies por su sola carga):</p>
+    <ul>
+      <li><strong>PayPal</strong> (solo en la página de pago <code>/pagar-pro.html</code>): su SDK se carga al pagar y gestiona la suscripción de Skalix Pro. PayPal es responsable de sus propias cookies.</li>
+      <li><strong>GitHub</strong> (api.github.com): se consulta la última versión del instalador; no envía datos personales.</li>
+      <li><strong>Google Fonts</strong> (solo en la página interna <code>/_publicar.html</code>): fuentes servidas desde Google; puede registrar tu IP. Se prevé reemplazar por las fuentes auto-hospedadas de <code>/fuentes/</code>.</li>
+      <li>Enlaces de salida a Twitch, TikTok, YouTube, Discord, OBS Studio y Aitum Vertical: son solo navegación, no envío automático de datos.</li>
+    </ul>
+    <p>La lista completa de terceros que pueden tratar datos está en la <a href="/privacidad/">página de privacidad</a>.</p>
+  </section>
+
+  <section id="gestionar">
+    <h2>Cómo gestionar y desactivar las cookies</h2>
+    <p>Puedes aceptar, rechazar o eliminar las cookies desde la configuración de tu navegador. Como esta web solo usa la cookie técnica de sesión del administrador (que solo se crea si accedés a <code>/admin</code>), no hay cookies de rastreo que desactivar en la parte pública.</p>
+    <p>Si aceptaste el aviso de cookies y querés retirar ese registro, borrá el ítem <code>skalix-cookies</code> del almacenamiento local de tu navegador o volvé a visitar la web; el aviso volverá a mostrarse.</p>
+  </section>
+
+  <section id="derechos">
+    <h2>Tus derechos sobre tus datos</h2>
+    <p>Podés acceder, rectificar, borrar u oponerte al tratamiento de tus datos personales escribiendo a <span class="legal-correo">contacto@<wbr>skalix.com.ar</span> o usando el <a href="/contacto/">formulario de contacto</a>. Más detalles en la <a href="/privacidad/">página de privacidad</a> (derechos ARCO bajo la Ley 25.326).</p>
+  </section>
+
+  <div class="legal-nota">
+    <p><strong>Esta política no es un contrato.</strong> Se actualiza cuando cambian los datos o las prácticas del sitio. La versión vigente se publica siempre en esta URL.</p>
+  </div>
+</main>
+
+<div class="arrep"><a class="arrep-btn" href="/arrepentimiento/">Botón de arrepentimiento</a></div>
+
+<footer class="pie">
+  <div class="ancho">
+    <div class="pie-cols">
+      <div>
+        <a class="marca" href="/"><img src="/img/skalix-logo.svg" width="118" height="40" alt="Skalix" loading="lazy"></a>
+        <p>Hecho por SkalixFN para transmitir en Twitch y TikTok al mismo tiempo, y después compartido.</p>
+      </div>
+      <div>
+        <h2>La app</h2>
+        <a href="/descargar/">Descargar</a>
+        <a href="/precios/">Precios</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/releases">Todas las versiones</a>
+        <a href="/cambios/">Qué cambió</a>
+        <a href="/multistream-twitch-tiktok/">Multistream Twitch y TikTok</a>
+        <a href="/como-hacer-live-en-tiktok/">Cómo hacer un LIVE en TikTok</a>
+        <a href="/live-tiktok-desde-pc/">TikTok LIVE desde la PC</a>
+        <a href="/aitum-vertical-obs/">Aitum Vertical en OBS</a>
+        <a href="/tiktok-live-studio/">TikTok LIVE Studio</a>
+        <a href="/overlays-para-obs/">Overlays para OBS</a>
+        <a href="/regalos-tiktok-monedas/">Regalos de TikTok</a>
+        <a href="/calculadora-obs/">Calculadora de OBS</a>
+        <a href="/chat-y-voz/">Chat unido y voz</a>
+      </div>
+      <div>
+        <h2>El proyecto</h2>
+        <a href="/sobre-skalix/">Sobre Skalix</a>
+        <a href="/contacto/">Contacto</a>
+        <a href="/para-tu-canal/">Para tu canal</a>
+        <a href="/sobre-skalix/#cafe">Invítame un café</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool">Repositorio</a>
+        <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
+        <a href="/privacidad/">Privacidad</a>
+        <a href="/terminos/">Términos de uso</a>
+        <a href="/cookies/">Cookies</a>
+        <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
+      </div>
+      <div>
+        <h2>Hace falta</h2>
+        <a href="https://obsproject.com/">OBS Studio</a>
+        <a href="https://aitum.tv/download/vertical">Aitum Vertical</a>
+      </div>
+      <div>
+        <h2>Skalix</h2>
+        <a href="https://www.twitch.tv/skalixfn">Twitch</a>
+        <a href="https://www.tiktok.com/@imskalix">TikTok</a>
+        <a href="https://www.youtube.com/@imskalix">YouTube</a>
+        <a href="https://discord.gg/ek8UEJ2tbP">Discord</a>
+      </div>
+    </div>
+    <div class="firma" aria-hidden="true"><b>SKALIX TOOL</b></div>
+    <div class="pie-abajo">
+      <span>Skalix Tool · gratis, para Windows</span>
+      <span class="mono"><span class="ver">v1.9.167</span> · Windows 10 y 11</span>
+    </div>
+    <p class="aviso-epic">Skalix Tool es un proyecto de fans, no oficial. Se descarga y se usa gratis; el plan Pro es opcional y no trae imágenes del juego. Las imágenes del juego (rangos, espíritus, cofres) y la marca Fortnite son de Epic Games, Inc.<br><span lang="en">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</span></p>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    try {
+      if (localStorage.getItem('skalix-cookies') === 'aceptado') return;
+    } catch (e) { return; }
+    var banner = document.createElement('div');
+    banner.id = 'banner-cookies';
+    banner.style.position = 'fixed';
+    banner.style.bottom = '0';
+    banner.style.left = '0';
+    banner.style.right = '0';
+    banner.style.background = 'rgba(14, 11, 22, .95)';
+    banner.style.borderTop = '1px solid var(--line-200)';
+    banner.style.padding = '14px 24px';
+    banner.style.display = 'flex';
+    banner.style.flexDirection = 'column';
+    banner.style.gap = '10px';
+    banner.style.zIndex = '200';
+    banner.style.fontFamily = 'var(--sans)';
+    banner.style.fontSize = '14px';
+    banner.style.lineHeight = '1.5';
+    banner.style.color = 'var(--text-200)';
+    banner.innerHTML = '<div style="max-width:1200px;margin:0 auto;">Usamos solo una cookie técnica de sesión para el panel de administración. La web pública no usa cookies de rastreo ni publicidad. <a href="/cookies/" style="color:var(--accent-text);text-decoration:underline">Ver política de cookies</a></div><div style="max-width:1200px;margin:0 auto;display:flex;gap:8px;justify-content:flex-end;"><button id="btn-aceptar-cookies" style="min-height:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(177,68,255,.55);background:rgba(149,0,255,.12);color:#f6f4fa;font:600 15px/1 var(--sans);cursor:pointer;">Entendido</button></div>';
+    document.body.appendChild(banner);
+    document.getElementById('btn-aceptar-cookies').addEventListener('click', function () {
+      try { localStorage.setItem('skalix-cookies', 'aceptado'); } catch (e) {}
+      banner.remove();
+    });
+  })();
+</script>
+</body>
+</html>

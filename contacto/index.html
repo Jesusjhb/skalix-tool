@@ -118,6 +118,15 @@
 .con-skalix p { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--text-100); max-width: 62ch; }
 .nota { max-width: 1080px; margin: 24px auto 0; text-align: left; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
 .dos-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-datos { margin-top: 20px; display: grid; gap: 14px; max-width: 700px; }
+.grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.campo { display: grid; gap: 6px; font-size: 15.5px; line-height: 1.55; color: var(--text-200); }
+.campo span { color: var(--text-300); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.campo input, .campo select, .campo textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-200); background: #0b0814; color: var(--text-100); font: 400 16px/1.4 var(--sans); }
+.campo textarea { min-height: 110px; resize: vertical; }
+.campo input:focus, .campo select:focus, .campo textarea:focus { outline: 2px solid var(--accent-text); outline-offset: 2px; border-color: transparent; }
+@media (max-width: 640px) {
+  .grupos { grid-template-columns: minmax(0, 1fr); }
 /* 17 dic 2026 · #88: un correo para cada tema */
 .correos { margin: 32px auto 0; max-width: 880px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; text-align: left; }
 .correos a { display: block; padding: 18px 20px; border-radius: 16px; background: #0b0814; border: 1px solid rgba(190, 150, 255, .16); color: var(--text-100); text-decoration: none; }
@@ -243,6 +252,25 @@
     </div>
   </section>
 
+  <section class="seccion" id="borrar-datos">
+    <div class="ancho centro">
+      <span class="ceja rev">Tus datos</span>
+      <h2 class="rev">Ver, corregir o borrar tus datos</h2>
+      <p class="rev">Pide gratis que te mostremos qué tenemos de ti, que corrijamos algo o que lo borremos. Escribe con tu usuario de Twitch o de TikTok. Te respondemos a <b>contacto@skalix.com.ar</b>.</p>
+      <form class="form-datos rev" id="form-borrar" novalidate>
+        <div class="grupos rev">
+          <label class="campo rev"><span>Tu usuario de Twitch o TikTok</span><input type="text" name="usuario" required></label>
+          <label class="campo rev"><span>Tu correo para la respuesta</span><input type="email" name="respuesta" required></label>
+          <label class="campo rev" style="grid-column: 1 / -1;"><span>Qué querés hacer</span><select name="accion" required><option value="">Elegí una</option><option value="ver">Ver qué datos tengo</option><option value="corregir">Corregir mis datos</option><option value="borrar">Borrar mis datos</option></select></label>
+          <label class="campo rev" style="grid-column: 1 / -1;"><span>Detalles (opcional)</span><textarea name="detalles" rows="4"></textarea></label>
+        </div>
+        <p class="rev nota">No mandes claves de emisión ni contraseñas. Si lo necesitamos, te pedimos una prueba de que la cuenta es tuya.</p>
+        <button type="submit" class="btn btn-1 rev">Enviar la solicitud</button>
+      </form>
+      <p class="rev letra-chica">También podés escribirnos directamente a <b>contacto@skalix.com.ar</b> con tu usuario de Twitch o de TikTok.</p>
+    </div>
+  </section>
+
   <section class="seccion">
     <div class="panel cierre rev">
       <h2>¿Lo pruebas?</h2>
@@ -291,6 +319,7 @@
         <a href="https://github.com/Jesusjhb/skalix-tool/issues">Reportar algo</a>
         <a href="/privacidad/">Privacidad</a>
         <a href="/terminos/">Términos de uso</a>
+        <a href="/cookies/">Cookies</a>
         <a href="mailto:contacto@skalix.com.ar">contacto@<wbr>skalix.com.ar</a>
       </div>
       <div>
@@ -352,5 +381,26 @@
   })();
 </script>
 
+<script>
+  // Formulario de derechos (acceso / rectificación / borrado): se envía por el correo del usuario.
+  (function () {
+    var form = document.getElementById('form-borrar');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(form);
+      var subject = 'Solicitud de datos de usuario · Skalix Tool · ' + fd.get('accion');
+      var body = [
+        'Usuario de Twitch/TikTok: ' + fd.get('usuario'),
+        'Correo para responder: ' + fd.get('respuesta'),
+        'Acción: ' + fd.get('accion'),
+        'Detalles: ' + (fd.get('detalles') || '(sin detalles)')
+      ].join('%0A');
+      location.href = 'mailto:contacto@skalix.com.ar?subject=' + encodeURIComponent(subject) + '&body=' + body;
+    });
+  })();
+</script>
+
+<script defer src="/cookies-banner.js"></script>
 </body>
 </html>
